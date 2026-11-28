@@ -15,6 +15,7 @@
 
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/UserModel');
 const { getSystemConfig } = require('../models/SystemConfigModel');
 const { logAdminAction } = require('../models/AdminLogModel');
@@ -1010,6 +1011,134 @@ async function verifyLogin2FA(req, res) {
   }
 }
 
+/**
+ * POST /api/users/google
+ * Autentica o registra un usuario verificando el idToken oficial de Google OAuth.
+ */
+async function googleAuth(req, res) {
+  try {
+    const sysConfig = await getSystemConfig();
+    const { idToken } = req.body || {};
+
+    if (typeof idToken !== 'string' || !idToken.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Se requiere el token de verificación de Google',
+      });
+    }
+
+    const clientId = (process.env.GOOGLE_CLIENT_ID || sysConfig.googleClientId || '').trim();
+    if (!clientId) {
+      return res.status(503).json({
+        success: false,
+        code: 'GOOGLE_AUTH_UNCONFIGURED',
+        message: 'El acceso con Google aún no está configurado en el servidor.',
+      });
+    }
+
+    const oauthClient = new OAuth2Client(clientId);
+    let payload;
+    try {
+      const ticket = await oauthClient.verifyIdToken({
+        idToken: idToken.trim(),
+        audience: clientId,
+      });
+      payload = ticket.getPayload();
+    } catch (verifyErr) {
+      logAuthEvent('GOOGLE_LOGIN_INVALID_TOKEN', 'unknown', req.ip, false);
+      return res.status(401).json({
+        success: false,
+        code: 'GOOGLE_TOKEN_INVALID',
+        message: 'No pudimos validar tu sesión de Google. Intenta de nuevo.',
+      });
+    }
+
+    if (!payload?.sub || !payload?.email || payload.email_verified !== true) {
+      return res.status(401).json({
+        success: false,
+        code: 'GOOGLE_EMAIL_UNVERIFIED',
+        message: 'Tu cuenta de Google debe tener un correo verificado.',
+      });
+    }
+
+    const normalizedEmail = String(payload.email).trim().toLowerCase();
+    const googleSub = String(payload.sub).trim();
+    const displayName = String(payload.name || normalizedEmail.split('@')[0] || 'Usuario')
+      .trim()
+      .slice(0, 100);
+    const pictureUrl = typeof payload.picture === 'string' ? payload.picture.trim().slice(0, 500) : '';
+
+    let user = await User.findOne({
+      $or: [{ googleId: googleSub }, { email: normalizedEmail }],
+    }).select('+password');
+
+    if (user) {
+      if (user.isSuspended) {
+        logAuthEvent('GOOGLE_LOGIN_SUSPENDED', normalizedEmail, req.ip, false);
+        return res.status(403).json({
+          success: false,
+          code: 'ACCOUNT_SUSPENDED',
+          message: 'Tu cuenta ha sido suspendida. Contacta al administrador.',
+        });
+      }
+
+      user.googleId = googleSub;
+      user.authProvider = user.password ? 'both' : 'google';
+      user.isVerified = true;
+      if (!user.avatar && pictureUrl) {
+        user.avatar = pictureUrl;
+      }
+      await user.save();
+    } else {
+      if (!sysConfig.registrationEnabled) {
+        return res.status(403).json({
+          success: false,
+          code: 'REGISTRATION_DISABLED',
+          message: 'El registro de nuevas cuentas está pausado temporalmente.',
+        });
+      }
+
+      user = await User.create({
+        name: displayName.length >= 2 ? displayName : 'Pasajero RutaQuilla',
+        email: normalizedEmail,
+        googleId: googleSub,
+        authProvider: 'google',
+        avatar: pictureUrl,
+        isVerified: true,
+      });
+    }
+
+    const token = generateToken(user);
+    logAuthEvent('GOOGLE_LOGIN_SUCCESS', normalizedEmail, req.ip, true);
+
+    res.json({
+      success: true,
+      message: 'Inicio de sesión con Google exitoso',
+      data: {
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          isPremium: user.isPremium,
+          contributions: user.contributions,
+          avatar: user.avatar || '',
+          xp: user.xp || 0,
+          level: user.level || 1,
+          authProvider: user.authProvider,
+        },
+        token,
+      },
+    });
+  } catch (error) {
+    console.error('Error en googleAuth:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error interno al autenticar con Google',
+    });
+  }
+}
+
 module.exports = {
   getFormToken,
   register,
@@ -1017,6 +1146,7 @@ module.exports = {
   verifyLogin2FA,
   resendCode,
   login,
+  googleAuth,
   getProfile,
   upgradeToPremium,
   forgotPassword,

@@ -46,6 +46,12 @@ const SystemConfigSchema = new mongoose.Schema(
       trim: true,
       maxlength: 120,
     },
+    googleClientId: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 160,
+    },
     reportsEnabled: {
       type: Boolean,
       default: true,
@@ -80,12 +86,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.1.3', trim: true },
-      androidVersionCode: { type: Number, default: 6 },
+      versionName: { type: String, default: '2.2.0', trim: true },
+      androidVersionCode: { type: Number, default: 7 },
       title: { type: String, default: 'Nueva versión de RutaQuilla', trim: true },
       summary: {
         type: String,
-        default: 'Guía visual para instalar la app en Android sin dudas y activación automática de actualizaciones en un paso.',
+        default: 'Botón Mi Ubicación estilo mapa, pantalla de Comunidad y Foros, y acceso rápido con Google.',
         trim: true,
       },
       downloadUrl: {
@@ -122,28 +128,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.1.3',
-  androidVersionCode: 6,
-  title: 'RutaQuilla 2.1.3 ya está disponible',
-  summary: 'Guía visual para instalar la app en Android sin dudas y activación automática de actualizaciones en un paso.',
+  versionName: '2.2.0',
+  androidVersionCode: 7,
+  title: 'RutaQuilla 2.2.0 ya está disponible',
+  summary: 'Botón Mi Ubicación estilo mapa, nueva pantalla de Comunidad y Foros, y acceso con Google.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
-  publishedAt: '2026-11-27',
+  publishedAt: '2026-11-28',
   highlights: [
     {
-      category: 'Mejoras',
-      text: 'Tutorial paso a paso al descargar RutaQuilla desde la web móvil para que instalar sea rápido y claro.',
-    },
-    {
-      category: 'Seguridad',
-      text: 'Guía de permiso único dentro de la app Android que desaparece automáticamente una vez activado.',
-    },
-    {
       category: 'Diseño',
-      text: 'Pines más sutiles para indicar dónde subir y bajar del bus, además de guía visual de caminata.',
+      text: 'Botón flotante Mi Ubicación para centrarte en el mapa y fijar tu punto de partida con un toque.',
     },
     {
       category: 'Rutas',
-      text: 'Recorridos urbanos verificados para evitar trazados irregulares en el mapa.',
+      text: 'Nueva pantalla de Comunidad y Foros para preguntar qué bus te sirve, avisar desvíos y compartir rutas.',
+    },
+    {
+      category: 'Seguridad',
+      text: 'Opción para registrarte e iniciar sesión directamente con tu cuenta de Google en web y Android.',
+    },
+    {
+      category: 'Mejoras',
+      text: 'Interfaz más limpia sin recargar el mapa mientras navegas por la ciudad.',
     },
   ],
 };
@@ -195,6 +201,7 @@ function normalizeConfigDoc(doc) {
     adminLogin2FA: Boolean(doc?.adminLogin2FA),
     turnstileEnabled: Boolean(doc?.turnstileEnabled),
     turnstileSiteKey: typeof doc?.turnstileSiteKey === 'string' ? doc.turnstileSiteKey.trim() : '',
+    googleClientId: typeof doc?.googleClientId === 'string' ? doc.googleClientId.trim() : '',
     reportsEnabled: doc?.reportsEnabled !== false,
     capturesEnabled: doc?.capturesEnabled !== false,
     maxFreeSearches: Number.isFinite(Number(doc?.maxFreeSearches))
@@ -272,6 +279,10 @@ async function updateSystemConfig(patch = {}, adminEmail = '') {
 
   if (patch.turnstileSiteKey !== undefined) {
     safeSet.turnstileSiteKey = String(patch.turnstileSiteKey || '').trim().slice(0, 120);
+  }
+
+  if (patch.googleClientId !== undefined) {
+    safeSet.googleClientId = String(patch.googleClientId || '').trim().slice(0, 160);
   }
 
   if (patch.maxFreeSearches !== undefined) {

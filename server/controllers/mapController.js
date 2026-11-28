@@ -999,6 +999,7 @@ async function getPublicConfig(req, res) {
         adminLogin2FA: cfg.adminLogin2FA,
         turnstileEnabled: cfg.turnstileEnabled,
         turnstileSiteKey: cfg.turnstileSiteKey || (process.env.TURNSTILE_SITE_KEY || '').trim(),
+        googleClientId: (process.env.GOOGLE_CLIENT_ID || cfg.googleClientId || '').trim(),
         reportsEnabled: cfg.reportsEnabled,
         capturesEnabled: cfg.capturesEnabled,
         maxFreeSearches: cfg.maxFreeSearches,

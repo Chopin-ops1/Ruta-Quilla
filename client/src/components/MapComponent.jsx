@@ -18,7 +18,8 @@ import * as maplibregl from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
-  Crosshair,
+  LocateFixed,
+  Navigation,
   MapPin,
   Plus,
   Minus,
@@ -291,6 +292,11 @@ export default function MapComponent({
   onToggleRoadSafety,
   roadSafetyPoints = [],
   loadingRoadSafety = false,
+  locateBottomOffset = 44,
+  compactLocateFab = false,
+  hideLocateFab = false,
+  onRequestGPS,
+  onUseLocationAsOrigin,
 }) {
   const { isPremium } = useAuth();
   const { isDark } = useTheme();
@@ -310,6 +316,12 @@ export default function MapComponent({
   const [mapZoom, setMapZoom] = useState(DEFAULT_ZOOM);
   const [mapBearing, setMapBearing] = useState(0);
   const [routeDirectionFilter, setRouteDirectionFilter] = useState('all');
+  const [locatingGPS, setLocatingGPS] = useState(false);
+  const [showOriginPrompt, setShowOriginPrompt] = useState(false);
+  const [originSetting, setOriginSetting] = useState(false);
+  const originPromptTimerRef = useRef(null);
+  const locateLongPressTimerRef = useRef(null);
+  const locateLongPressTriggeredRef = useRef(false);
 
   // Refs for fresh closures inside event handlers
   const poiIconsRef = useRef({});
@@ -2063,14 +2075,93 @@ export default function MapComponent({
     map.easeTo({ pitch: next3D ? 48 : 0, duration: 500 });
   };
 
-  const handleRecenterGPS = () => {
+  useEffect(() => {
+    return () => {
+      if (originPromptTimerRef.current) clearTimeout(originPromptTimerRef.current);
+      if (locateLongPressTimerRef.current) clearTimeout(locateLongPressTimerRef.current);
+    };
+  }, []);
+
+  const revealOriginPrompt = () => {
+    if (!onUseLocationAsOrigin) return;
+    setShowOriginPrompt(true);
+    if (originPromptTimerRef.current) clearTimeout(originPromptTimerRef.current);
+    originPromptTimerRef.current = setTimeout(() => {
+      setShowOriginPrompt(false);
+    }, 5500);
+  };
+
+  const resolveFreshGPS = async () => {
+    if (locatingGPS) return userPosition || null;
+    setLocatingGPS(true);
+    try {
+      const requested = onRequestGPS
+        ? await onRequestGPS({ notifyIfUnavailable: true })
+        : null;
+      return requested || userPosition || null;
+    } finally {
+      setLocatingGPS(false);
+    }
+  };
+
+  const handleUseOriginFromFab = async (presetPos = null) => {
+    if (!onUseLocationAsOrigin || originSetting) return;
+    setOriginSetting(true);
+    setShowOriginPrompt(false);
+    if (originPromptTimerRef.current) clearTimeout(originPromptTimerRef.current);
+    try {
+      const pos = presetPos || userPosition || (await resolveFreshGPS());
+      if (!pos) return;
+      const map = mapRef.current;
+      if (map) {
+        map.flyTo({
+          center: [pos.lng, pos.lat],
+          zoom: Math.max(map.getZoom(), 16),
+          duration: 750,
+        });
+      }
+      await onUseLocationAsOrigin(pos);
+    } finally {
+      setOriginSetting(false);
+    }
+  };
+
+  const handleRecenterGPS = async () => {
+    const pos = await resolveFreshGPS();
+    if (!pos) return;
     const map = mapRef.current;
-    if (!map || !userPosition) return;
-    map.flyTo({
-      center: [userPosition.lng, userPosition.lat],
-      zoom: 15.5,
-      duration: 900,
-    });
+    if (map) {
+      map.flyTo({
+        center: [pos.lng, pos.lat],
+        zoom: Math.max(map.getZoom(), 16),
+        duration: 850,
+      });
+    }
+    revealOriginPrompt();
+  };
+
+  const clearLocateLongPress = () => {
+    if (locateLongPressTimerRef.current) {
+      clearTimeout(locateLongPressTimerRef.current);
+      locateLongPressTimerRef.current = null;
+    }
+  };
+
+  const handleLocatePointerDown = () => {
+    clearLocateLongPress();
+    locateLongPressTriggeredRef.current = false;
+    locateLongPressTimerRef.current = setTimeout(() => {
+      locateLongPressTriggeredRef.current = true;
+      handleUseOriginFromFab();
+    }, 500);
+  };
+
+  const handleLocateClick = () => {
+    if (locateLongPressTriggeredRef.current) {
+      locateLongPressTriggeredRef.current = false;
+      return;
+    }
+    handleRecenterGPS();
   };
 
   const handleSelectCategory = (catId) => {
@@ -2232,16 +2323,6 @@ export default function MapComponent({
             style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.02em' }}
           >
             {is3D ? '2D' : '3D'}
-          </button>
-          <button
-            type="button"
-            className={`map-dock-btn${userPosition ? ' text-cyan' : ''}`}
-            onClick={handleRecenterGPS}
-            disabled={!userPosition}
-            title={userPosition ? 'Centrar en mi ubicación' : 'Ubicación GPS no disponible'}
-            aria-label="Centrar en mi ubicación"
-          >
-            <Crosshair size={16} />
           </button>
           <button
             type="button"
@@ -2436,6 +2517,101 @@ export default function MapComponent({
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Botón flotante Mi Ubicación estilo Google Maps + píldora "Usar como origen" */}
+      {!hideLocateFab && !pinMode && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: locateBottomOffset,
+            right: compactLocateFab ? 10 : 16,
+            zIndex: 1100,
+            display: 'flex',
+            flexDirection: 'row-reverse',
+            alignItems: 'center',
+            gap: 8,
+            pointerEvents: 'none',
+            transition: 'bottom 0.25s ease',
+          }}
+        >
+          <button
+            type="button"
+            id="locate-me-fab-btn"
+            onClick={handleLocateClick}
+            onPointerDown={handleLocatePointerDown}
+            onPointerUp={clearLocateLongPress}
+            onPointerLeave={clearLocateLongPress}
+            onPointerCancel={clearLocateLongPress}
+            disabled={locatingGPS || originSetting}
+            title="Centrar en mi ubicación (mantén presionado para usar como origen)"
+            aria-label="Centrar en mi ubicación"
+            style={{
+              pointerEvents: 'auto',
+              width: compactLocateFab ? 40 : 44,
+              height: compactLocateFab ? 40 : 44,
+              borderRadius: '50%',
+              border: `1px solid ${
+                userPosition
+                  ? 'rgba(59, 139, 240, 0.45)'
+                  : 'var(--border-color)'
+              }`,
+              background: 'var(--bg-card)',
+              color: userPosition ? '#3B8BF0' : 'var(--text-primary)',
+              boxShadow: 'var(--shadow-md)',
+              cursor: locatingGPS || originSetting ? 'wait' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'transform 0.15s ease, border-color 0.15s ease, color 0.15s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'translateY(-1px)';
+              e.currentTarget.style.borderColor = '#3B8BF0';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'translateY(0)';
+              e.currentTarget.style.borderColor = userPosition
+                ? 'rgba(59, 139, 240, 0.45)'
+                : 'var(--border-color)';
+            }}
+          >
+            {locatingGPS || originSetting ? (
+              <Loader2 size={compactLocateFab ? 17 : 19} className="animate-spin" />
+            ) : (
+              <LocateFixed size={compactLocateFab ? 18 : 20} />
+            )}
+          </button>
+
+          {showOriginPrompt && onUseLocationAsOrigin && !isLiveNav && (
+            <button
+              type="button"
+              id="use-gps-origin-pill"
+              onClick={() => handleUseOriginFromFab()}
+              className="animate-fade-in"
+              style={{
+                pointerEvents: 'auto',
+                height: compactLocateFab ? 34 : 36,
+                padding: compactLocateFab ? '0 11px' : '0 13px',
+                borderRadius: 999,
+                border: '1px solid rgba(59, 139, 240, 0.4)',
+                background: 'var(--bg-card)',
+                color: 'var(--text-primary)',
+                fontSize: compactLocateFab ? 11.5 : 12,
+                fontWeight: 600,
+                boxShadow: 'var(--shadow-md)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Navigation size={13} color="#3B8BF0" />
+              <span>Usar como origen</span>
+            </button>
+          )}
         </div>
       )}
 

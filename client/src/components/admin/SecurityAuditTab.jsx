@@ -379,6 +379,29 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
               </div>
             </div>
 
+            {/* Acceso con Google OAuth */}
+            <div className="p-3 rounded-xl space-y-2" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[12px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                  Inicio de sesión con Google (Web y Android)
+                </span>
+                <span className="text-[10px]" style={{ color: config.googleClientId ? 'var(--mangle)' : 'var(--text-muted)' }}>
+                  {config.googleClientId ? '✓ Client ID configurado' : 'Opcional'}
+                </span>
+              </div>
+              <input
+                type="text"
+                maxLength={160}
+                placeholder="Web Client ID de Google Cloud (ej. 1234567890-abc.apps.googleusercontent.com)"
+                value={config.googleClientId || ''}
+                onChange={(e) => setConfig((prev) => ({ ...prev, googleClientId: e.target.value }))}
+                className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+              />
+              <p className="text-[10px] m-0 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                Pega aquí el <strong>Client ID de Aplicación Web</strong> creado en Google Cloud Console (o usa <code>GOOGLE_CLIENT_ID</code> en Render) para activar el botón de Google al instante.
+              </p>
+            </div>
+
             {/* Banner Global de Aviso en la Página */}
             <div className="p-3 rounded-xl space-y-2.5" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
               <div className="flex items-center justify-between gap-2 flex-wrap">

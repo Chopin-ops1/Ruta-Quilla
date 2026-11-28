@@ -4,7 +4,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
-const { getFormToken, register, verifyEmail, verifyLogin2FA, resendCode, login, getProfile, upgradeToPremium, forgotPassword, resetPassword } = require('../controllers/userController');
+const { getFormToken, register, verifyEmail, verifyLogin2FA, resendCode, login, googleAuth, getProfile, upgradeToPremium, forgotPassword, resetPassword } = require('../controllers/userController');
 const { verifyToken, requireAdmin } = require('../middleware/authMiddleware');
 
 const registerLimiter = rateLimit({
@@ -42,6 +42,9 @@ router.post('/reset-password', resetPassword);
 
 // POST /api/users/login - Inicio de sesión (público)
 router.post('/login', login);
+
+// POST /api/users/google - Inicio de sesión / registro con Google OAuth (público)
+router.post('/google', googleAuth);
 
 // GET /api/users/profile - Perfil del usuario autenticado (protegido)
 router.get('/profile', verifyToken, getProfile);

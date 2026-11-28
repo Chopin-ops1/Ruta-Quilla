@@ -21,6 +21,7 @@ import { useAuth } from './context/AuthContext';
 import { useToast } from './context/ToastContext';
 import { routesAPI, mapsAPI, reportAPI } from './services/api';
 import { getCurrentPosition, startTracking, stopTracking } from './services/gpsService';
+import { reverseGeocode } from './services/routingService';
 import { isNativeApp } from './utils/platform';
 import { fxRouteFound, fxPinDrop } from './utils/soundAndHaptics';
 import UpdateChangelogModal from './components/UpdateChangelogModal';
@@ -409,16 +410,49 @@ export default function App() {
     }
   }, [installPromptEvent]);
 
-  const handleRequestGPS = useCallback(async () => {
+  const handleRequestGPS = useCallback(async ({ notifyIfUnavailable = false } = {}) => {
     try {
       const pos = await getCurrentPosition();
       setUserPosition(pos);
       return pos;
     } catch (err) {
       console.log('📍 Ubicación no disponible:', err.message);
+      if (notifyIfUnavailable) {
+        toast.warning('Activa el GPS o permite el acceso a tu ubicación para centrar el mapa');
+      }
       return null;
     }
-  }, []);
+  }, [toast]);
+
+  const handleUseLocationAsOrigin = useCallback(async (pos) => {
+    if (!pos || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lng)) return;
+    fxPinDrop();
+    const initialOrigin = {
+      lat: pos.lat,
+      lng: pos.lng,
+      displayName: 'Mi ubicación',
+      _t: Date.now(),
+    };
+    setOriginFromMap(initialOrigin);
+    setPreviewOrigin({ lat: pos.lat, lng: pos.lng, displayName: 'Mi ubicación' });
+    toast.success('Ubicación fijada como punto de partida');
+
+    try {
+      const address = await reverseGeocode(pos.lat, pos.lng);
+      if (address && address !== 'Ubicación en el mapa') {
+        setOriginFromMap((prev) =>
+          prev && prev._t === initialOrigin._t ? { ...prev, displayName: address } : prev
+        );
+        setPreviewOrigin((prev) =>
+          prev && prev.lat === pos.lat && prev.lng === pos.lng
+            ? { ...prev, displayName: address }
+            : prev
+        );
+      }
+    } catch {
+      // Mantiene "Mi ubicación" como etiqueta legible
+    }
+  }, [toast]);
 
   const ensureTransmetroStopsLoaded = useCallback(async () => {
     if (transmetroStops.length > 0 || loadingTransmetroStops) return;
@@ -839,6 +873,7 @@ export default function App() {
         onAdminClick={isAdmin ? goToAdmin : undefined}
         routeCount={routes.length}
         canInstallPWA={Boolean(installPromptEvent)}
+        onOpenCommunity={() => setShowCommunity(true)}
         onInstallPWA={handleInstallPWA}
         onOpenChangelog={handleOpenManualChangelog}
         hasAndroidUpdate={androidUpdateAvailable}
@@ -1063,6 +1098,11 @@ export default function App() {
               onToggleRoadSafety={handleToggleRoadSafety}
               roadSafetyPoints={roadSafetyPoints}
               loadingRoadSafety={loadingRoadSafety}
+              locateBottomOffset={liveNavOption ? 214 : fabBottom}
+              compactLocateFab={!isDesktop}
+              hideLocateFab={hideMobileMapChrome}
+              onRequestGPS={handleRequestGPS}
+              onUseLocationAsOrigin={handleUseLocationAsOrigin}
             />
           )}
         </main>
@@ -1152,7 +1192,7 @@ export default function App() {
           routes={routes}
           userPosition={userPosition}
           onReportCreated={loadActiveReports}
-          bottomOffset={fabBottom}
+          bottomOffset={fabBottom + (isDesktop ? 56 : 50)}
           compact={!isDesktop}
           reportTrigger={reportTrigger}
           onClearReportTrigger={() => setReportTrigger(null)}
@@ -1174,7 +1214,7 @@ export default function App() {
         onClick={() => setShowCommunity(true)}
         style={{
           position: 'fixed',
-          bottom: fabBottom + (isDesktop ? 54 : 48),
+          bottom: fabBottom + (isDesktop ? 110 : 98),
           right: isDesktop ? 16 : 10,
           zIndex: 1100,
           width: isDesktop ? 44 : 40,
@@ -1205,10 +1245,21 @@ export default function App() {
       </button>
       )}
 
-      {/* Community Hub (ranking + feed + profile) */}
+      {/* Community & Forum Secondary Screen */}
       <CommunityHub
         isOpen={showCommunity}
         onClose={() => setShowCommunity(false)}
+        routes={routes}
+        onRequireLogin={() => handleOpenLogin('capture')}
+        onSelectRouteFromForum={(routeId) => {
+          const found = routes.find((r) => r._id === routeId);
+          if (found) {
+            setShowCommunity(false);
+            handleRouteSelect(found);
+          } else {
+            toast.info('Esta ruta ya no figura en el catálogo activo');
+          }
+        }}
       />
       </>
       )}

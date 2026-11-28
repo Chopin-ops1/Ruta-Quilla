@@ -349,6 +349,13 @@ export const usersAPI = {
       body: JSON.stringify(credentials),
     }, 1, 15000),
 
+  /** Iniciar sesión o registrarse con Google */
+  googleAuth: (idToken) =>
+    apiRequest('/users/google', {
+      method: 'POST',
+      body: JSON.stringify({ idToken }),
+    }, 1, 15000),
+
   /** Obtener perfil del usuario autenticado */
   getProfile: () => apiRequest('/users/profile'),
 
@@ -515,13 +522,37 @@ export const adminAPI = {
     }),
 };
 
-// ---- Community (Quilla XP) ----
+// ---- Community (Quilla XP + Foro) ----
 export const communityAPI = {
   getLeaderboard: (limit = 10) => apiRequest(`/community/leaderboard?limit=${limit}`),
   getProfile: () => apiRequest('/community/me'),
   getLevels: () => apiRequest('/community/levels'),
   getPublicProfile: (id) => apiRequest(`/community/user/${id}`),
   getFeed: (limit = 20) => apiRequest(`/community/feed?limit=${limit}`),
+  getForumPosts: (params = {}) => {
+    const clean = Object.fromEntries(
+      Object.entries(params || {}).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const qs = new URLSearchParams(clean).toString();
+    return apiRequest(`/community/forum${qs ? `?${qs}` : ''}`);
+  },
+  getForumPost: (id) => apiRequest(`/community/forum/${id}`),
+  createForumPost: (data) =>
+    apiRequest('/community/forum', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  replyForumPost: (id, body) =>
+    apiRequest(`/community/forum/${id}/reply`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+  toggleForumUpvote: (id) => apiRequest(`/community/forum/${id}/upvote`, { method: 'POST' }),
+  toggleForumResolved: (id) => apiRequest(`/community/forum/${id}/resolve`, { method: 'PATCH' }),
+  toggleForumPinned: (id) => apiRequest(`/community/forum/${id}/pin`, { method: 'PATCH' }),
+  deleteForumPost: (id) => apiRequest(`/community/forum/${id}`, { method: 'DELETE' }),
+  deleteForumReply: (id, replyId) =>
+    apiRequest(`/community/forum/${id}/reply/${replyId}`, { method: 'DELETE' }),
 };
 
 // ---- Reports (Incidencias en tiempo real) ----

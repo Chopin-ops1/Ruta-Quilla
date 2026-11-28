@@ -4,33 +4,33 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.1.3';
-export const LOCAL_ANDROID_VERSION_CODE = 6;
+export const LOCAL_APP_VERSION = '2.2.0';
+export const LOCAL_ANDROID_VERSION_CODE = 7;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.1.3 ya está disponible',
-  summary: 'Guía visual para instalar la app en Android sin dudas y activación automática de actualizaciones en un paso.',
+  title: 'RutaQuilla 2.2.0 ya está disponible',
+  summary: 'Botón Mi Ubicación estilo mapa, nueva pantalla de Comunidad y Foros, y acceso rápido con Google.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-11-27',
+  publishedAt: '2026-11-28',
   highlights: [
     {
-      category: 'Mejoras',
-      text: 'Tutorial paso a paso al descargar RutaQuilla desde la web móvil para que instalar sea rápido y claro.',
-    },
-    {
-      category: 'Seguridad',
-      text: 'Guía de permiso único dentro de la app Android que desaparece automáticamente una vez activado.',
-    },
-    {
       category: 'Diseño',
-      text: 'Pines más sutiles para indicar dónde subir y bajar del bus, además de guía visual de caminata.',
+      text: 'Botón flotante Mi Ubicación para centrarte en el mapa y fijar tu punto de partida con un toque.',
     },
     {
       category: 'Rutas',
-      text: 'Recorridos urbanos verificados para evitar trazados irregulares en el mapa.',
+      text: 'Nueva pantalla de Comunidad y Foros para preguntar qué bus te sirve, avisar desvíos y compartir rutas.',
+    },
+    {
+      category: 'Seguridad',
+      text: 'Opción para registrarte e iniciar sesión directamente con tu cuenta de Google en web y Android.',
+    },
+    {
+      category: 'Mejoras',
+      text: 'Interfaz más limpia sin recargar el mapa mientras navegas por la ciudad.',
     },
   ],
 };

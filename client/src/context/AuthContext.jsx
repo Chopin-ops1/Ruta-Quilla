@@ -26,6 +26,7 @@ const DEFAULT_PUBLIC_CONFIG = {
   requireEmailVerification: true,
   turnstileEnabled: false,
   turnstileSiteKey: '',
+  googleClientId: '',
   reportsEnabled: true,
   capturesEnabled: true,
   maxFreeSearches: DEFAULT_FREE_SEARCHES,
@@ -183,6 +184,24 @@ export function AuthProvider({ children }) {
   }, []);
 
   /**
+   * Iniciar sesión o registrarse con Google OAuth.
+   */
+  const loginWithGoogle = useCallback(async (idToken) => {
+    setError(null);
+    try {
+      const response = await usersAPI.googleAuth(idToken);
+      if (response.data?.token) {
+        setToken(response.data.token);
+        setUser(response.data.user);
+      }
+      return response;
+    } catch (err) {
+      setError(err.message || 'No pudimos autenticar tu cuenta de Google');
+      throw err;
+    }
+  }, []);
+
+  /**
    * Cerrar sesión.
    */
   const logout = useCallback(() => {
@@ -250,6 +269,7 @@ export function AuthProvider({ children }) {
     verifyTwoFactor,
     resendCode,
     login,
+    loginWithGoogle,
     logout,
     upgradeToPremium,
     clearError: () => setError(null),

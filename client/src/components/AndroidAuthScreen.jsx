@@ -32,6 +32,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { usersAPI } from '../services/api';
 import { fxTap, fxLoginSuccess } from '../utils/soundAndHaptics';
+import { getGoogleClientId, signInWithGoogleNative } from '../utils/googleAuth';
 
 const COMMON_EMAIL_TYPOS = {
   'gmai.com': 'gmail.com',
@@ -158,10 +159,12 @@ export default function AndroidAuthScreen({ onShowLegal }) {
   const [turnstileToken, setTurnstileToken] = useState('');
   const turnstileRef = useRef(null);
   const turnstileWidgetIdRef = useRef(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const {
     login,
     register,
+    loginWithGoogle,
     verifyEmail: verifyEmailFn,
     verifyTwoFactor: verifyTwoFactorFn,
     resendCode: resendCodeFn,
@@ -171,6 +174,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
   } = useAuth();
   const toast = useToast();
 
+  const googleClientId = getGoogleClientId(publicConfig);
   const emailSuggestion = mode === 'register' ? getSuggestedEmail(email) : null;
   const registrationDisabled = mode === 'register' && publicConfig?.registrationEnabled === false;
 
@@ -243,6 +247,27 @@ export default function AndroidAuthScreen({ onShowLegal }) {
     const timer = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [resendCooldown]);
+
+  const handleGoogleLogin = async () => {
+    if (!googleClientId || googleLoading || isSubmitting) return;
+    fxTap();
+    setLocalError('');
+    setGoogleLoading(true);
+    try {
+      const nativeRes = await signInWithGoogleNative(googleClientId);
+      const authRes = await loginWithGoogle(nativeRes.idToken);
+      fxLoginSuccess();
+      const userName = authRes?.data?.user?.name || nativeRes?.name || 'viajero';
+      toast.success(`¡Bienvenido, ${userName}!`);
+    } catch (err) {
+      const msg = err?.message || '';
+      if (!/cancel/i.test(msg)) {
+        setLocalError(msg || 'No pudimos conectar tu cuenta de Google.');
+      }
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -990,6 +1015,70 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                     </>
                   )}
                 </button>
+
+                {Boolean(googleClientId) && !registrationDisabled && (
+                  <div className="mt-3">
+                    <div className="flex items-center gap-2.5 my-2">
+                      <div className="flex-1 h-px" style={{ background: 'var(--border-color)' }} />
+                      <span
+                        className="text-[10.5px] font-semibold uppercase tracking-wider"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        o continúa con
+                      </span>
+                      <div className="flex-1 h-px" style={{ background: 'var(--border-color)' }} />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleGoogleLogin}
+                      disabled={googleLoading || isSubmitting}
+                      className="rq-pressable w-full flex items-center justify-center gap-2.5 rounded-full font-semibold text-[13.5px] transition-all"
+                      style={{
+                        padding: '11.5px 14px',
+                        background: 'var(--bg-elevated)',
+                        border: '1px solid var(--border-color)',
+                        color: 'var(--text-primary)',
+                        opacity: googleLoading ? 0.68 : 1,
+                      }}
+                    >
+                      {googleLoading ? (
+                        <Loader2 size={16} className="animate-spin" />
+                      ) : (
+                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z" />
+                          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z" />
+                          <path fill="#FBBC05" d="M5.28 14.29A7.19 7.19 0 0 1 4.9 12c0-.8.14-1.57.38-2.29V6.61H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.1z" />
+                          <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.43-3.43C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1C6.23 6.86 8.88 4.75 12 4.75z" />
+                        </svg>
+                      )}
+                      <span>{googleLoading ? 'Conectando con Google...' : 'Continuar con Google'}</span>
+                    </button>
+
+                    {mode === 'register' && (
+                      <p className="mt-2 text-[10.5px] text-center leading-snug" style={{ color: 'var(--text-muted)' }}>
+                        Al continuar con Google aceptas la{' '}
+                        <button
+                          type="button"
+                          onClick={() => onShowLegal?.('privacy')}
+                          className="underline font-semibold"
+                          style={{ color: 'var(--brand)' }}
+                        >
+                          Privacidad
+                        </button>{' '}
+                        y{' '}
+                        <button
+                          type="button"
+                          onClick={() => onShowLegal?.('terms')}
+                          className="underline font-semibold"
+                          style={{ color: 'var(--brand)' }}
+                        >
+                          Términos
+                        </button>.
+                      </p>
+                    )}
+                  </div>
+                )}
               </form>
             </>
           )}

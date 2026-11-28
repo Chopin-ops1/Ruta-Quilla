@@ -5,7 +5,7 @@
  */
 
 import { useState, useRef, useEffect } from 'react';
-import { User, Crown, LogOut, Menu, X, ChevronDown, Shield, Sun, Moon, Search, Layers, Download, Volume2, VolumeX, Smartphone, Sparkles } from 'lucide-react';
+import { User, Crown, LogOut, Menu, X, ChevronDown, Shield, Sun, Moon, Search, Layers, Download, Volume2, VolumeX, Smartphone, Sparkles, MessageSquare } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { isNativeApp } from '../utils/platform';
@@ -22,8 +22,9 @@ export default function Header({
   onInstallPWA,
   onOpenChangelog,
   hasAndroidUpdate = false,
-  appVersion = '2.1.3',
+  appVersion = '2.2.0',
   onDownloadAndroid,
+  onOpenCommunity,
 }) {
   const { user, isAuthenticated, isPremium, logout, remainingFreeSearches, maxFreeSearches } = useAuth();
   const { isDark, toggleTheme } = useTheme();
@@ -304,6 +305,28 @@ export default function Header({
           </button>
         )}
 
+        {onOpenCommunity && (
+          <button
+            type="button"
+            onClick={() => {
+              fxTap();
+              onOpenCommunity();
+            }}
+            id="community-header-btn"
+            aria-label="Comunidad y Foro"
+            title="Comunidad y Foro Quilla"
+            className="rq-chip hidden md:inline-flex"
+            style={{
+              height: 30,
+              padding: '0 9px',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <MessageSquare size={13} color="var(--brand)" />
+            <span style={{ fontSize: 11.5, fontWeight: 600 }}>Comunidad</span>
+          </button>
+        )}
+
         <button
           onClick={toggleTheme}
           id="theme-toggle-btn"
@@ -509,6 +532,35 @@ export default function Header({
                         NUEVA
                       </span>
                     )}
+                  </button>
+                )}
+
+                {onOpenCommunity && (
+                  <button
+                    type="button"
+                    className="flex sm:hidden"
+                    onClick={() => {
+                      fxTap();
+                      setShowUserMenu(false);
+                      onOpenCommunity();
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '10px 14px',
+                      alignItems: 'center',
+                      gap: 9,
+                      border: 'none',
+                      borderBottom: '1px solid var(--border-color)',
+                      background: 'transparent',
+                      color: 'var(--text-primary)',
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <MessageSquare size={14} color="var(--brand)" />
+                    Comunidad y Foro
                   </button>
                 )}
 

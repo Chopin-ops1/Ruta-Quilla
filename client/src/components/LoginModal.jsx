@@ -27,8 +27,15 @@ import {
   Check,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { usersAPI } from '../services/api';
+import {
+  getGoogleClientId,
+  loadGoogleIdentityScript,
+  signInWithGoogleNative,
+} from '../utils/googleAuth';
+import { isNativeApp } from '../utils/platform';
 
 const COMMON_EMAIL_TYPOS = {
   'gmai.com': 'gmail.com',
@@ -168,9 +175,14 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
   const turnstileRef = useRef(null);
   const turnstileWidgetIdRef = useRef(null);
 
+  // Google OAuth state
+  const googleBtnRef = useRef(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
   const {
     login,
     register,
+    loginWithGoogle,
     verifyEmail: verifyEmailFn,
     verifyTwoFactor: verifyTwoFactorFn,
     resendCode: resendCodeFn,
@@ -178,7 +190,9 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
     publicConfig,
     refreshPublicConfig,
   } = useAuth();
+  const { theme } = useTheme();
   const toast = useToast();
+  const googleClientId = getGoogleClientId(publicConfig);
   const emailSuggestion = mode === 'register' ? getSuggestedEmail(email) : null;
   const registrationDisabled = mode === 'register' && publicConfig?.registrationEnabled === false;
 
@@ -262,6 +276,99 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
       } catch (_) {}
     };
   }, [isOpen, mode, verifyStep, forgotStep, resetStep, publicConfig?.turnstileEnabled, publicConfig?.turnstileSiteKey]);
+
+  // Renderizar botón oficial de Google Identity Services en Web cuando haya Client ID configurado
+  useEffect(() => {
+    if (
+      !isOpen ||
+      isNativeApp() ||
+      !googleClientId ||
+      verifyStep ||
+      twoFactorStep ||
+      forgotStep ||
+      resetStep ||
+      registrationDisabled
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    loadGoogleIdentityScript().then((loaded) => {
+      if (cancelled || !loaded || !googleBtnRef.current || !window.google?.accounts?.id) return;
+      try {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          auto_select: false,
+          callback: async (resp) => {
+            if (!resp?.credential) return;
+            setLocalError('');
+            setGoogleLoading(true);
+            try {
+              const authRes = await loginWithGoogle(resp.credential);
+              const userName = authRes?.data?.user?.name || 'viajero';
+              toast.success(`¡Bienvenido, ${userName}!`);
+              onClose();
+            } catch (err) {
+              setLocalError(err?.message || 'No pudimos autenticar tu cuenta de Google.');
+            } finally {
+              setGoogleLoading(false);
+            }
+          },
+        });
+
+        googleBtnRef.current.innerHTML = '';
+        const containerWidth = Math.min(Math.max(googleBtnRef.current.offsetWidth || 320, 220), 400);
+        window.google.accounts.id.renderButton(googleBtnRef.current, {
+          type: 'standard',
+          theme: theme === 'dark' ? 'filled_black' : 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'pill',
+          locale: 'es',
+          width: containerWidth,
+        });
+      } catch {
+        // Silencioso si el dominio aún no está autorizado en Google Console
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isOpen,
+    googleClientId,
+    theme,
+    mode,
+    verifyStep,
+    twoFactorStep,
+    forgotStep,
+    resetStep,
+    registrationDisabled,
+    loginWithGoogle,
+    toast,
+    onClose,
+  ]);
+
+  const handleNativeGoogleAuth = async () => {
+    if (!googleClientId || googleLoading) return;
+    setLocalError('');
+    setGoogleLoading(true);
+    try {
+      const nativeRes = await signInWithGoogleNative(googleClientId);
+      const authRes = await loginWithGoogle(nativeRes.idToken);
+      const userName = authRes?.data?.user?.name || 'viajero';
+      toast.success(`¡Bienvenido, ${userName}!`);
+      onClose();
+    } catch (err) {
+      const msg = err?.message || '';
+      if (!/cancel/i.test(msg)) {
+        setLocalError(msg || 'No pudimos iniciar sesión con Google.');
+      }
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   // Resend cooldown timer
   useEffect(() => {
@@ -1108,6 +1215,80 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
               : <>{mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta'} <ArrowRight size={16} /></>
             }
           </button>
+
+          {/* Google OAuth (solo visible cuando Google Client ID está configurado y registro activo) */}
+          {Boolean(googleClientId) && !registrationDisabled && (
+            <div style={{ marginTop: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                <div style={{ flex: 1, height: 1, background: 'var(--border-color)' }} />
+                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  o continúa con
+                </span>
+                <div style={{ flex: 1, height: 1, background: 'var(--border-color)' }} />
+              </div>
+
+              {isNativeApp() ? (
+                <button
+                  type="button"
+                  onClick={handleNativeGoogleAuth}
+                  disabled={googleLoading || isSubmitting}
+                  style={{
+                    width: '100%',
+                    padding: '11px 14px',
+                    borderRadius: 999,
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 10,
+                    cursor: googleLoading ? 'wait' : 'pointer',
+                    opacity: googleLoading ? 0.7 : 1,
+                  }}
+                >
+                  {googleLoading ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z" />
+                      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z" />
+                      <path fill="#FBBC05" d="M5.28 14.29A7.19 7.19 0 0 1 4.9 12c0-.8.14-1.57.38-2.29V6.61H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.1z" />
+                      <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.43-3.43C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1C6.23 6.86 8.88 4.75 12 4.75z" />
+                    </svg>
+                  )}
+                  <span>{googleLoading ? 'Conectando con Google...' : 'Continuar con Google'}</span>
+                </button>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                  <div
+                    ref={googleBtnRef}
+                    style={{
+                      width: '100%',
+                      minHeight: 42,
+                      display: 'flex',
+                      justifyContent: 'center',
+                      opacity: googleLoading ? 0.6 : 1,
+                      pointerEvents: googleLoading ? 'none' : 'auto',
+                    }}
+                  />
+                  {googleLoading && (
+                    <span style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <Loader2 size={12} className="animate-spin" /> Conectando con tu cuenta...
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {mode === 'register' && (
+                <p style={{ marginTop: 8, fontSize: 10.5, color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.4 }}>
+                  Al continuar con Google aceptas nuestra Política de Privacidad y Términos de Uso.
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Footer with legal links */}
           <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border-color)', textAlign: 'center' }}>

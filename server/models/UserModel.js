@@ -40,12 +40,23 @@ const userSchema = new mongoose.Schema({
       'Por favor ingresa un email válido',
     ],
   },
-  // Contraseña (se hashea automáticamente con pre-save hook)
+  // Contraseña (se hashea automáticamente con pre-save hook; opcional para cuentas Google)
   password: {
     type: String,
-    required: [true, 'La contraseña es requerida'],
+    required: [function() { return this.authProvider !== 'google'; }, 'La contraseña es requerida'],
     minlength: [6, 'La contraseña debe tener al menos 6 caracteres'],
     select: false, // No incluir en queries por defecto (seguridad)
+  },
+  googleId: {
+    type: String,
+    unique: true,
+    sparse: true,
+    index: true,
+  },
+  authProvider: {
+    type: String,
+    enum: ['local', 'google', 'both'],
+    default: 'local',
   },
   /**
    * Rol del usuario en el sistema freemium:
@@ -250,8 +261,8 @@ userSchema.pre('save', async function(next) {
   }
   this.level = newLevel;
 
-  // Solo hashear si la contraseña fue modificada
-  if (!this.isModified('password')) return next();
+  // Solo hashear si la contraseña existe y fue modificada
+  if (!this.password || !this.isModified('password')) return next();
   
   try {
     const salt = await bcrypt.genSalt(12);
@@ -269,6 +280,7 @@ userSchema.pre('save', async function(next) {
  * @returns {Promise<boolean>} true si coincide, false si no
  */
 userSchema.methods.comparePassword = async function(candidatePassword) {
+  if (!this.password) return false;
   return bcrypt.compare(candidatePassword, this.password);
 };
 
