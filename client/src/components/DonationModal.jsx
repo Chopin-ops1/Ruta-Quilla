@@ -4,9 +4,9 @@
  * ============================================
  *
  * Permite a los usuarios apoyar voluntariamente el mantenimiento
- * de servidores, mapas y desarrollo de RutaQuilla mediante enlace
- * de pago (Wompi, Mercado Pago, Ko-fi, PayPal) o transferencias
- * en Colombia (Nequi, Daviplata, Llave Bre-B).
+ * de servidores, mapas y desarrollo de RutaQuilla mediante
+ * Llave Bre-B / Nequi Negocios (con código QR), transferencias
+ * en Colombia o enlace de pago directo (Ko-fi, Wompi, etc.).
  */
 
 import { useState } from 'react';
@@ -19,6 +19,8 @@ import {
   Server,
   ShieldCheck,
   Smartphone,
+  QrCode,
+  KeyRound,
 } from 'lucide-react';
 import { fxTap, fxRouteFound } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
@@ -32,8 +34,8 @@ const DEFAULT_DONATION = {
   primaryLabel: 'Realizar donación',
   nequiNumber: '',
   daviplataNumber: '',
-  llaveBreB: '',
-  accountHolder: '',
+  llaveBreB: '0093752088',
+  accountHolder: 'Rutaquilla · Daniel Barraza',
 };
 
 export default function DonationModal({
@@ -55,8 +57,21 @@ export default function DonationModal({
 function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
   const toast = useToast();
   const [copiedKey, setCopiedKey] = useState(null);
+  const [showQr, setShowQr] = useState(false);
 
-  const cfg = { ...DEFAULT_DONATION, ...(donationConfig || {}) };
+  const cfg = {
+    ...DEFAULT_DONATION,
+    ...(donationConfig || {}),
+    llaveBreB:
+      donationConfig && donationConfig.llaveBreB !== undefined
+        ? donationConfig.llaveBreB || DEFAULT_DONATION.llaveBreB
+        : DEFAULT_DONATION.llaveBreB,
+    accountHolder:
+      donationConfig && donationConfig.accountHolder !== undefined
+        ? donationConfig.accountHolder || DEFAULT_DONATION.accountHolder
+        : DEFAULT_DONATION.accountHolder,
+  };
+
   const safeUrl = /^https:\/\//i.test(String(cfg.primaryUrl || '').trim())
     ? String(cfg.primaryUrl).trim()
     : '';
@@ -64,10 +79,11 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
   const transferMethods = [
     cfg.nequiNumber && { id: 'nequi', label: 'Nequi', value: cfg.nequiNumber, accent: '#E5484D' },
     cfg.daviplataNumber && { id: 'daviplata', label: 'Daviplata', value: cfg.daviplataNumber, accent: '#FFC21A' },
-    cfg.llaveBreB && { id: 'breb', label: 'Llave Bre-B / Banco', value: cfg.llaveBreB, accent: '#3B8BF0' },
   ].filter(Boolean);
 
-  const hasAnyMethod = Boolean(safeUrl || transferMethods.length > 0);
+  const hasBreB = Boolean(String(cfg.llaveBreB || '').trim());
+  const hasAnyMethod = Boolean(safeUrl || hasBreB || transferMethods.length > 0);
+  const showOfficialQr = hasBreB && String(cfg.llaveBreB).trim() === '0093752088';
 
   const handleCopy = async (id, label, value) => {
     fxTap();
@@ -76,7 +92,7 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
         await navigator.clipboard.writeText(value);
       }
       setCopiedKey(id);
-      toast.success(`${label} copiado al portapapeles`);
+      toast.success(`${label} copiada al portapapeles`);
       setTimeout(() => setCopiedKey(null), 2400);
     } catch {
       toast.info(`${label}: ${value}`);
@@ -98,7 +114,7 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
       aria-labelledby="rq-donation-title"
     >
       <div
-        className="w-full max-w-[450px] rounded-2xl overflow-hidden animate-slide-up"
+        className="w-full max-w-[460px] rounded-2xl overflow-hidden animate-slide-up"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -149,15 +165,13 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
         </div>
 
         {/* Cuerpo */}
-        <div className="p-4 sm:p-5 space-y-3.5 max-h-[68vh] overflow-y-auto">
+        <div className="p-4 sm:p-5 space-y-3.5 max-h-[70vh] overflow-y-auto">
           <p className="text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
             {cfg.message}
           </p>
 
           {/* Destino del apoyo */}
-          <div
-            className="grid grid-cols-2 gap-2"
-          >
+          <div className="grid grid-cols-2 gap-2">
             <div
               className="p-2.5 rounded-xl flex items-center gap-2"
               style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
@@ -178,18 +192,116 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
             </div>
           </div>
 
-          {/* Medios de transferencia Colombia */}
-          {transferMethods.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="rq-section-label">Transferencia directa (Colombia)</span>
+          {/* Tarjeta destacada Bre-B · Nequi Negocios */}
+          {hasBreB && (
+            <div
+              className="p-3.5 rounded-xl space-y-2.5"
+              style={{
+                background: 'var(--bg-surface)',
+                border: '1px solid color-mix(in srgb, var(--mangle) 38%, var(--border-color))',
+                borderLeft: '4px solid var(--mangle)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="font-mono text-[10px] font-extrabold uppercase px-2 py-0.5 rounded"
+                    style={{ background: 'var(--mangle-soft)', color: 'var(--mangle)' }}
+                  >
+                    Bre-B · Nequi Negocios
+                  </span>
+                  <span className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                    Desde cualquier banco
+                  </span>
+                </div>
                 {cfg.accountHolder && (
-                  <span className="text-[11px] font-semibold truncate" style={{ color: 'var(--text-secondary)' }}>
-                    Titular: {cfg.accountHolder}
+                  <span className="text-[10.5px] font-semibold truncate" style={{ color: 'var(--text-secondary)' }}>
+                    {cfg.accountHolder}
                   </span>
                 )}
               </div>
 
+              <div
+                className="p-2.5 rounded-lg flex items-center justify-between gap-2"
+                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <KeyRound size={15} color="var(--brand)" className="flex-shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-mono uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                      Llave Bre-B
+                    </div>
+                    <div className="font-mono text-[15px] font-extrabold tracking-wider truncate" style={{ color: 'var(--brand)' }}>
+                      {cfg.llaveBreB}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  {showOfficialQr && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        fxTap();
+                        setShowQr((v) => !v);
+                      }}
+                      className="rq-chip"
+                      style={{
+                        padding: '5px 9px',
+                        fontSize: 11,
+                        color: showQr ? 'var(--mangle)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      <QrCode size={12} />
+                      {showQr ? 'Ocultar QR' : 'Ver QR'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('breb', 'Llave Bre-B', cfg.llaveBreB)}
+                    className="rq-chip"
+                    style={{
+                      padding: '5px 10px',
+                      fontSize: 11,
+                      color: copiedKey === 'breb' ? 'var(--mangle)' : 'var(--brand)',
+                      borderColor: 'color-mix(in srgb, var(--brand) 38%, var(--border-color))',
+                    }}
+                  >
+                    {copiedKey === 'breb' ? <Check size={12} /> : <Copy size={12} />}
+                    {copiedKey === 'breb' ? 'Copiada' : 'Copiar'}
+                  </button>
+                </div>
+              </div>
+
+              {showOfficialQr && showQr && (
+                <div
+                  className="pt-1 flex flex-col items-center text-center animate-fade-in"
+                >
+                  <div
+                    className="p-2.5 rounded-xl bg-white"
+                    style={{
+                      border: '1px solid var(--border-color)',
+                      boxShadow: 'var(--shadow-sm)',
+                    }}
+                  >
+                    <img
+                      src="/breb-qr.png"
+                      alt="Código QR Bre-B Nequi Negocios RutaQuilla"
+                      style={{ width: 172, height: 172, display: 'block', borderRadius: 6 }}
+                    />
+                  </div>
+                  <p className="text-[10.5px] m-0 mt-2" style={{ color: 'var(--text-muted)' }}>
+                    Escanea desde Nequi, Bancolombia, Daviplata o cualquier app con Bre-B
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Otros medios de transferencia (Nequi / Daviplata) */}
+          {transferMethods.length > 0 && (
+            <div className="space-y-2">
+              <span className="rq-section-label">Otras cuentas directas</span>
               {transferMethods.map((m) => {
                 const isCopied = copiedKey === m.id;
                 return (
@@ -238,7 +350,7 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
                 color: 'var(--text-primary)',
               }}
             >
-              Aún no se han configurado los medios de aporte desde el panel administrativo. Muy pronto podrás apoyarnos por Nequi, Daviplata o enlace de pago seguro.
+              Aún no se han configurado los medios de aporte desde el panel administrativo.
             </div>
           )}
 

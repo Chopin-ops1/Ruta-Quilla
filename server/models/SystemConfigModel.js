@@ -123,8 +123,8 @@ const SystemConfigSchema = new mongoose.Schema(
       primaryLabel: { type: String, default: 'Realizar donación', trim: true, maxlength: 45 },
       nequiNumber: { type: String, default: '', trim: true, maxlength: 40 },
       daviplataNumber: { type: String, default: '', trim: true, maxlength: 40 },
-      llaveBreB: { type: String, default: '', trim: true, maxlength: 80 },
-      accountHolder: { type: String, default: '', trim: true, maxlength: 80 },
+      llaveBreB: { type: String, default: '0093752088', trim: true, maxlength: 80 },
+      accountHolder: { type: String, default: 'Rutaquilla · Daniel Barraza', trim: true, maxlength: 80 },
     },
     updatedBy: {
       type: String,
@@ -226,8 +226,8 @@ function normalizeDonation(raw) {
     primaryLabel: String(d.primaryLabel || 'Realizar donación').trim().slice(0, 45) || 'Realizar donación',
     nequiNumber: String(d.nequiNumber || '').trim().slice(0, 40),
     daviplataNumber: String(d.daviplataNumber || '').trim().slice(0, 40),
-    llaveBreB: String(d.llaveBreB || '').trim().slice(0, 80),
-    accountHolder: String(d.accountHolder || '').trim().slice(0, 80),
+    llaveBreB: (d.llaveBreB === undefined ? '0093752088' : String(d.llaveBreB || '')).trim().slice(0, 80),
+    accountHolder: (d.accountHolder === undefined ? 'Rutaquilla · Daniel Barraza' : String(d.accountHolder || '')).trim().slice(0, 80),
   };
 }
 
