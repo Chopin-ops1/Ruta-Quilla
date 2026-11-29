@@ -3,10 +3,10 @@
  * RutaQuilla - Modal de Donaciones y Apoyo
  * ============================================
  *
- * Permite a los usuarios apoyar voluntariamente el mantenimiento
- * de servidores, mapas y desarrollo de RutaQuilla mediante
- * Llave Bre-B / Nequi Negocios (con código QR), transferencias
- * en Colombia o enlace de pago directo (Ko-fi, Wompi, etc.).
+ * Presenta en secciones independientes y bien espaciadas:
+ * 1. Ko-fi (tarjeta débito/crédito o PayPal)
+ * 2. Llave Bre-B / Nequi Negocios (copiado en 1 toque + QR)
+ * 3. Otras cuentas directas (Nequi / Daviplata)
  */
 
 import { useState } from 'react';
@@ -21,6 +21,7 @@ import {
   Smartphone,
   QrCode,
   KeyRound,
+  Coffee,
 } from 'lucide-react';
 import { fxTap, fxRouteFound } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
@@ -31,7 +32,7 @@ const DEFAULT_DONATION = {
   message:
     'RutaQuilla es gratuita e independiente. Tu aporte voluntario nos ayuda a cubrir servidores, mapas y mantener la plataforma funcionando para toda Barranquilla.',
   primaryUrl: '',
-  primaryLabel: 'Realizar donación',
+  primaryLabel: 'Apoyar en Ko-fi',
   nequiNumber: '',
   daviplataNumber: '',
   llaveBreB: '0093752088',
@@ -114,7 +115,7 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
       aria-labelledby="rq-donation-title"
     >
       <div
-        className="w-full max-w-[460px] rounded-2xl overflow-hidden animate-slide-up"
+        className="w-full max-w-[470px] rounded-2xl overflow-hidden animate-slide-up"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -164,180 +165,224 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
           </button>
         </div>
 
-        {/* Cuerpo */}
-        <div className="p-4 sm:p-5 space-y-3.5 max-h-[70vh] overflow-y-auto">
-          <p className="text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
-            {cfg.message}
-          </p>
+        {/* Cuerpo con secciones bien separadas */}
+        <div className="p-4 sm:p-5 space-y-5 max-h-[72vh] overflow-y-auto">
+          <div className="space-y-3">
+            <p className="text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
+              {cfg.message}
+            </p>
 
-          {/* Destino del apoyo */}
-          <div className="grid grid-cols-2 gap-2">
-            <div
-              className="p-2.5 rounded-xl flex items-center gap-2"
-              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
-            >
-              <Server size={14} color="var(--brand)" className="flex-shrink-0" />
-              <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>
-                Servidores 24/7 y mapas
-              </span>
-            </div>
-            <div
-              className="p-2.5 rounded-xl flex items-center gap-2"
-              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
-            >
-              <Smartphone size={14} color="var(--mangle)" className="flex-shrink-0" />
-              <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>
-                Mejoras web y Android
-              </span>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div
+                className="p-2.5 rounded-xl flex items-center gap-2"
+                style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+              >
+                <Server size={14} color="var(--brand)" className="flex-shrink-0" />
+                <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  Servidores 24/7 y mapas
+                </span>
+              </div>
+              <div
+                className="p-2.5 rounded-xl flex items-center gap-2"
+                style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+              >
+                <Smartphone size={14} color="var(--mangle)" className="flex-shrink-0" />
+                <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  Mejoras web y Android
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Tarjeta destacada Bre-B · Nequi Negocios */}
+          {/* Apartado 1: Ko-fi */}
+          {safeUrl && (
+            <div className="space-y-2 pt-1" style={{ borderTop: '1px solid var(--border-color)' }}>
+              <span className="rq-section-label block pt-2">Plataforma internacional (Tarjeta / PayPal)</span>
+              <div
+                className="p-3.5 rounded-xl space-y-3"
+                style={{
+                  background: 'var(--bg-surface)',
+                  border: '1px solid color-mix(in srgb, var(--caribe) 35%, var(--border-color))',
+                  borderLeft: '4px solid var(--caribe)',
+                }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span
+                      className="font-mono text-[10px] font-extrabold uppercase px-2 py-0.5 rounded inline-flex items-center gap-1"
+                      style={{ background: 'var(--caribe-soft)', color: 'var(--caribe)' }}
+                    >
+                      <Coffee size={11} />
+                      Ko-fi · RutaQuilla
+                    </span>
+                    <p className="text-[12px] leading-snug m-0 mt-2" style={{ color: 'var(--text-secondary)' }}>
+                      Aporta desde <strong style={{ color: 'var(--text-primary)' }}>$1 USD</strong> con tarjeta débito/crédito o PayPal de forma segura.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleOpenExternal}
+                  className="rq-btn-primary w-full py-2.5 px-4 text-xs font-bold inline-flex items-center justify-center gap-2"
+                >
+                  <Coffee size={14} />
+                  {cfg.primaryLabel || 'Apoyar en Ko-fi'}
+                  <ExternalLink size={12} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Apartado 2: Llave Bre-B · Nequi Negocios */}
           {hasBreB && (
-            <div
-              className="p-3.5 rounded-xl space-y-2.5"
-              style={{
-                background: 'var(--bg-surface)',
-                border: '1px solid color-mix(in srgb, var(--mangle) 38%, var(--border-color))',
-                borderLeft: '4px solid var(--mangle)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5">
+            <div className="space-y-2 pt-1" style={{ borderTop: '1px solid var(--border-color)' }}>
+              <span className="rq-section-label block pt-2">Llave Bre-B · Transferencia inmediata</span>
+              <div
+                className="p-3.5 rounded-xl space-y-3"
+                style={{
+                  background: 'var(--bg-surface)',
+                  border: '1px solid color-mix(in srgb, var(--mangle) 38%, var(--border-color))',
+                  borderLeft: '4px solid var(--mangle)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span
                     className="font-mono text-[10px] font-extrabold uppercase px-2 py-0.5 rounded"
                     style={{ background: 'var(--mangle-soft)', color: 'var(--mangle)' }}
                   >
                     Bre-B · Nequi Negocios
                   </span>
-                  <span className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-                    Desde cualquier banco
-                  </span>
-                </div>
-                {cfg.accountHolder && (
-                  <span className="text-[10.5px] font-semibold truncate" style={{ color: 'var(--text-secondary)' }}>
-                    {cfg.accountHolder}
-                  </span>
-                )}
-              </div>
-
-              <div
-                className="p-2.5 rounded-lg flex items-center justify-between gap-2"
-                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <KeyRound size={15} color="var(--brand)" className="flex-shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-[9.5px] font-mono uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                      Llave Bre-B
-                    </div>
-                    <div className="font-mono text-[15px] font-extrabold tracking-wider truncate" style={{ color: 'var(--brand)' }}>
-                      {cfg.llaveBreB}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 flex-shrink-0">
-                  {showOfficialQr && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        fxTap();
-                        setShowQr((v) => !v);
-                      }}
-                      className="rq-chip"
-                      style={{
-                        padding: '5px 9px',
-                        fontSize: 11,
-                        color: showQr ? 'var(--mangle)' : 'var(--text-secondary)',
-                      }}
-                    >
-                      <QrCode size={12} />
-                      {showQr ? 'Ocultar QR' : 'Ver QR'}
-                    </button>
+                  {cfg.accountHolder && (
+                    <span className="text-[11px] font-semibold truncate" style={{ color: 'var(--text-secondary)' }}>
+                      {cfg.accountHolder}
+                    </span>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('breb', 'Llave Bre-B', cfg.llaveBreB)}
-                    className="rq-chip"
-                    style={{
-                      padding: '5px 10px',
-                      fontSize: 11,
-                      color: copiedKey === 'breb' ? 'var(--mangle)' : 'var(--brand)',
-                      borderColor: 'color-mix(in srgb, var(--brand) 38%, var(--border-color))',
-                    }}
-                  >
-                    {copiedKey === 'breb' ? <Check size={12} /> : <Copy size={12} />}
-                    {copiedKey === 'breb' ? 'Copiada' : 'Copiar'}
-                  </button>
                 </div>
-              </div>
 
-              {showOfficialQr && showQr && (
                 <div
-                  className="pt-1 flex flex-col items-center text-center animate-fade-in"
+                  className="p-2.5 rounded-lg flex items-center justify-between gap-2"
+                  style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
                 >
-                  <div
-                    className="p-2.5 rounded-xl bg-white"
-                    style={{
-                      border: '1px solid var(--border-color)',
-                      boxShadow: 'var(--shadow-sm)',
-                    }}
-                  >
-                    <img
-                      src="/breb-qr.png"
-                      alt="Código QR Bre-B Nequi Negocios RutaQuilla"
-                      style={{ width: 172, height: 172, display: 'block', borderRadius: 6 }}
-                    />
-                  </div>
-                  <p className="text-[10.5px] m-0 mt-2" style={{ color: 'var(--text-muted)' }}>
-                    Escanea desde Nequi, Bancolombia, Daviplata o cualquier app con Bre-B
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Otros medios de transferencia (Nequi / Daviplata) */}
-          {transferMethods.length > 0 && (
-            <div className="space-y-2">
-              <span className="rq-section-label">Otras cuentas directas</span>
-              {transferMethods.map((m) => {
-                const isCopied = copiedKey === m.id;
-                return (
-                  <div
-                    key={m.id}
-                    className="p-2.5 rounded-xl flex items-center justify-between gap-2"
-                    style={{
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-color)',
-                      borderLeft: `3px solid ${m.accent}`,
-                    }}
-                  >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div
+                      className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                      style={{ background: 'var(--plate-bg)', color: 'var(--plate-fg)' }}
+                    >
+                      <KeyRound size={14} />
+                    </div>
                     <div className="min-w-0">
-                      <div className="text-[10.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
-                        {m.label}
+                      <div className="text-[9.5px] font-mono uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                        Llave Bre-B
                       </div>
-                      <div className="font-mono text-[13px] font-bold truncate" style={{ color: 'var(--text-primary)' }}>
-                        {m.value}
+                      <div className="font-mono text-[15px] font-extrabold tracking-wider truncate" style={{ color: 'var(--text-primary)' }}>
+                        {cfg.llaveBreB}
                       </div>
                     </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    {showOfficialQr && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          fxTap();
+                          setShowQr((v) => !v);
+                        }}
+                        className="rq-chip"
+                        style={{
+                          padding: '5px 9px',
+                          fontSize: 11,
+                          color: showQr ? 'var(--mangle)' : 'var(--text-secondary)',
+                        }}
+                      >
+                        <QrCode size={12} />
+                        {showQr ? 'Ocultar QR' : 'Ver QR'}
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => handleCopy(m.id, m.label, m.value)}
+                      onClick={() => handleCopy('breb', 'Llave Bre-B', cfg.llaveBreB)}
                       className="rq-chip"
                       style={{
                         padding: '5px 10px',
                         fontSize: 11,
-                        color: isCopied ? 'var(--mangle)' : 'var(--brand)',
+                        color: copiedKey === 'breb' ? 'var(--mangle)' : 'var(--text-primary)',
+                        borderColor: 'color-mix(in srgb, var(--brand) 45%, var(--border-color))',
                       }}
                     >
-                      {isCopied ? <Check size={12} /> : <Copy size={12} />}
-                      {isCopied ? 'Copiado' : 'Copiar'}
+                      {copiedKey === 'breb' ? <Check size={12} /> : <Copy size={12} />}
+                      {copiedKey === 'breb' ? 'Copiada' : 'Copiar'}
                     </button>
                   </div>
-                );
-              })}
+                </div>
+
+                {showOfficialQr && showQr && (
+                  <div className="pt-1 flex flex-col items-center text-center animate-fade-in">
+                    <div
+                      className="p-2.5 rounded-xl bg-white"
+                      style={{
+                        border: '1px solid var(--border-color)',
+                        boxShadow: 'var(--shadow-sm)',
+                      }}
+                    >
+                      <img
+                        src="/breb-qr.png"
+                        alt="Código QR Bre-B Nequi Negocios RutaQuilla"
+                        style={{ width: 172, height: 172, display: 'block', borderRadius: 6 }}
+                      />
+                    </div>
+                    <p className="text-[10.5px] m-0 mt-2" style={{ color: 'var(--text-muted)' }}>
+                      Escanea desde Nequi, Bancolombia, Daviplata o cualquier app con Bre-B
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Apartado 3: Nequi / Daviplata */}
+          {transferMethods.length > 0 && (
+            <div className="space-y-2.5 pt-1" style={{ borderTop: '1px solid var(--border-color)' }}>
+              <span className="rq-section-label block pt-2">Cuentas directas (Colombia)</span>
+              <div className="space-y-2.5">
+                {transferMethods.map((m) => {
+                  const isCopied = copiedKey === m.id;
+                  return (
+                    <div
+                      key={m.id}
+                      className="p-3 rounded-xl flex items-center justify-between gap-2"
+                      style={{
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--border-color)',
+                        borderLeft: `4px solid ${m.accent}`,
+                      }}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[10.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+                          {m.label}
+                        </div>
+                        <div className="font-mono text-[14px] font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+                          {m.value}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(m.id, m.label, m.value)}
+                        className="rq-chip"
+                        style={{
+                          padding: '5px 10px',
+                          fontSize: 11,
+                          color: isCopied ? 'var(--mangle)' : 'var(--text-primary)',
+                        }}
+                      >
+                        {isCopied ? <Check size={12} /> : <Copy size={12} />}
+                        {isCopied ? 'Copiado' : 'Copiar'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -354,7 +399,10 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
             </div>
           )}
 
-          <div className="flex items-start gap-2 text-[10.5px] leading-snug" style={{ color: 'var(--text-muted)' }}>
+          <div
+            className="pt-3 flex items-start gap-2 text-[10.5px] leading-snug"
+            style={{ color: 'var(--text-muted)', borderTop: '1px solid var(--border-color)' }}
+          >
             <ShieldCheck size={13} color="var(--mangle)" className="flex-shrink-0 mt-0.5" />
             <span>
               Aporte 100% voluntario y no obligatorio para usar RutaQuilla.{' '}
@@ -375,9 +423,9 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
           </div>
         </div>
 
-        {/* Acciones */}
+        {/* Footer limpio */}
         <div
-          className="px-5 py-3.5 flex items-center justify-between gap-2.5"
+          className="px-5 py-3 flex items-center justify-end"
           style={{ background: 'var(--bg-surface)', borderTop: '1px solid var(--border-color)' }}
         >
           <button
@@ -386,34 +434,10 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
               fxTap();
               onClose?.();
             }}
-            className="rq-btn-secondary px-3.5 py-2 text-xs font-semibold"
+            className="rq-btn-secondary px-4 py-2 text-xs font-semibold"
           >
             Cerrar
           </button>
-
-          {safeUrl ? (
-            <button
-              type="button"
-              onClick={handleOpenExternal}
-              className="rq-btn-primary px-4 py-2 text-xs font-bold flex-1 inline-flex items-center justify-center gap-1.5"
-            >
-              <Heart size={13} />
-              {cfg.primaryLabel || 'Realizar donación'}
-              <ExternalLink size={12} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                fxTap();
-                onClose?.();
-              }}
-              className="rq-btn-primary px-4 py-2 text-xs font-bold flex-1 inline-flex items-center justify-center gap-1.5"
-            >
-              <Heart size={13} />
-              Gracias por apoyar el proyecto
-            </button>
-          )}
         </div>
       </div>
     </div>
