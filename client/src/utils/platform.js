@@ -14,6 +14,32 @@ export function isAndroidPlatform() {
   );
 }
 
+export function isIOSBrowser() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  return navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
+}
+
+export function isAndroidBrowser() {
+  if (typeof navigator === 'undefined' || isNativeApp()) return false;
+  return /Android/i.test(navigator.userAgent || '');
+}
+
+export function isGoogleInAppBrowser() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /\bGSA\/|; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(ua);
+}
+
+export function isStandalonePWA() {
+  if (typeof window === 'undefined') return false;
+  return Boolean(
+    window.matchMedia?.('(display-mode: standalone)')?.matches ||
+    window.navigator?.standalone === true
+  );
+}
+
 /**
  * Comparte un resumen de ruta usando el menú nativo del teléfono o WhatsApp.
  */

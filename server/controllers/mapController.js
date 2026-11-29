@@ -11,6 +11,8 @@
 const axios = require('axios');
 const Route = require('../models/RouteModel');
 const { getSystemConfig } = require('../models/SystemConfigModel');
+const RiskZone = require('../models/RiskZoneModel');
+const { getEffectiveRouteFare } = require('../utils/colombiaFare');
 const { issueFormToken } = require('../services/emailSecurityService');
 const { isValidCoord } = require('../middleware/security');
 const { getAllPhysicalStops } = require('../services/transmetroStopsService');
@@ -541,7 +543,7 @@ async function downloadOfflineMap(req, res) {
         destino: route.destino || '',
         color: route.color,
         type: route.type,
-        fare: route.fare || 3700,
+        fare: getEffectiveRouteFare(route),
       };
 
       if (route.ida?.trazado?.coordinates?.length >= 2) {
@@ -1009,6 +1011,7 @@ async function getPublicConfig(req, res) {
           text: cfg.bannerText,
         },
         appRelease: cfg.appRelease,
+        donation: cfg.donation,
         formToken: issueFormToken(),
       },
     });
@@ -1017,6 +1020,92 @@ async function getPublicConfig(req, res) {
     res.status(500).json({
       success: false,
       message: 'Error al obtener configuración pública',
+    });
+  }
+}
+
+/**
+ * GET /api/maps/risk-zones
+ * Lista las zonas de riesgo activas en Barranquilla y área metropolitana.
+ */
+async function getRiskZones(req, res) {
+  try {
+    const zones = await RiskZone.find({ active: true })
+      .sort({ verified: -1, createdAt: -1 })
+      .limit(200)
+      .lean();
+
+    res.json({
+      success: true,
+      data: zones,
+    });
+  } catch (error) {
+    console.error('Error listando zonas de riesgo:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al obtener zonas de riesgo',
+    });
+  }
+}
+
+/**
+ * POST /api/maps/risk-zones
+ * Crea una nueva zona de riesgo en el mapa (usuario autenticado).
+ */
+async function createRiskZone(req, res) {
+  try {
+    const { name, category, severity, description, scheduleNote, lat, lng, radiusMeters } = req.body || {};
+
+    const numLat = Number(lat);
+    const numLng = Number(lng);
+    if (!Number.isFinite(numLat) || !Number.isFinite(numLng) || numLat < 10.8 || numLat > 11.15 || numLng < -75.0 || numLng > -74.68) {
+      return res.status(400).json({
+        success: false,
+        message: 'La ubicación debe estar dentro de Barranquilla y su área metropolitana',
+      });
+    }
+
+    const cleanName = typeof name === 'string' ? name.trim().slice(0, 90) : '';
+    if (cleanName.length < 3) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ingresa un nombre o sector válido (mínimo 3 caracteres)',
+      });
+    }
+
+    const validCategories = ['inundacion', 'inseguridad', 'vial', 'obra', 'otro'];
+    const validSeverities = ['bajo', 'medio', 'alto'];
+    const safeCategory = validCategories.includes(category) ? category : 'inundacion';
+    const safeSeverity = validSeverities.includes(severity) ? severity : 'medio';
+    const safeDesc = typeof description === 'string' ? description.trim().slice(0, 260) : '';
+    const safeSchedule = typeof scheduleNote === 'string' ? scheduleNote.trim().slice(0, 100) : '';
+    const rawRadius = Number(radiusMeters);
+    const safeRadius = Number.isFinite(rawRadius) ? Math.max(50, Math.min(1500, Math.round(rawRadius))) : 180;
+
+    const zone = await RiskZone.create({
+      name: cleanName,
+      category: safeCategory,
+      severity: safeSeverity,
+      description: safeDesc,
+      scheduleNote: safeSchedule,
+      location: { type: 'Point', coordinates: [numLng, numLat] },
+      radiusMeters: safeRadius,
+      active: true,
+      verified: req.user?.role === 'admin',
+      createdBy: req.user._id,
+      createdByName: req.user?.name || 'Pasajero',
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Zona de riesgo agregada al mapa',
+      data: zone,
+    });
+  } catch (error) {
+    console.error('Error creando zona de riesgo:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al guardar la zona de riesgo',
     });
   }
 }
@@ -1032,5 +1121,7 @@ module.exports = {
   getMapCacheStats,
   clearMapCaches,
   getPublicConfig,
+  getRiskZones,
+  createRiskZone,
   normalizeBarranquillaQuery,
 };

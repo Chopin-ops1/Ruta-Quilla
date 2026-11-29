@@ -124,104 +124,205 @@ function sanitizeEmailHeader(str) {
 }
 
 /**
- * Plantilla HTML profesional para el email de verificación.
+ * Renderiza la plantilla base v4 ("Señalética de tránsito caribeña") para correos transaccionales.
+ * Usa tablas HTML y colores sólidos para máxima compatibilidad en Zoho Mail, Gmail y Outlook.
  */
-function getVerificationEmailHTML(userName, code) {
-  const safeName = escapeHtml(userName);
-  const safeCode = escapeHtml(code);
-  return `
-<!DOCTYPE html>
+function renderRutaQuillaEmailLayout({
+  preheader = '',
+  badgeLabel = 'NOTIFICACIÓN',
+  accentColor = '#FFC21A',
+  badgeBg = '#221E12',
+  badgeBorder = '#4D3D14',
+  title = '',
+  introHtml = '',
+  bodyHtml = '',
+  securityNoteHtml = '',
+}) {
+  const safePreheader = escapeHtml(preheader);
+  const safeBadge = escapeHtml(badgeLabel);
+  const safeTitle = escapeHtml(title);
+
+  return `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <title>${safeTitle} — RutaQuilla</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #0B1120; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #0B1120; min-height: 100vh;">
+<body style="margin: 0; padding: 0; background-color: #0D1014; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #F2EFE8;">
+  <!-- Preheader oculto para vista previa de bandeja -->
+  <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: #0D1014;">
+    ${safePreheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #0D1014; width: 100%;">
     <tr>
-      <td align="center" style="padding: 40px 16px;">
-        <table role="presentation" width="100%" style="max-width: 480px; border-radius: 24px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.5);">
-          
-          <!-- Gradient top bar -->
-          <tr>
-            <td style="height: 4px; background: linear-gradient(90deg, #F59E0B, #06B6D4, #8B5CF6);"></td>
-          </tr>
-          
-          <!-- Main content -->
-          <tr>
-            <td style="background: linear-gradient(145deg, #111827 0%, #0B1120 100%); padding: 40px 36px;">
-              
-              <!-- Logo -->
-              <div style="text-align: center; margin-bottom: 28px;">
-                <div style="display: inline-block; width: 64px; height: 64px; border-radius: 18px; background: linear-gradient(135deg, #F59E0B, #D97706); text-align: center; line-height: 64px; font-size: 30px; box-shadow: 0 8px 24px rgba(245,158,11,0.35);">
-                  🚌
-                </div>
-              </div>
+      <td align="center" style="padding: 32px 14px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 480px; background-color: #1A1F27; border: 1px solid #262C36; border-radius: 16px; overflow: hidden;">
 
-              <!-- Title -->
-              <h1 style="margin: 0 0 8px; text-align: center; font-size: 24px; font-weight: 700; color: #F1F5F9; letter-spacing: -0.02em;">
-                Verifica tu cuenta
+          <!-- Barra superior de señalética (Brand / Mangle / Caribe) -->
+          <tr>
+            <td style="padding: 0; line-height: 0; font-size: 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td width="46%" height="4" style="background-color: #FFC21A; font-size: 0; line-height: 0;">&nbsp;</td>
+                  <td width="27%" height="4" style="background-color: #1F9D6B; font-size: 0; line-height: 0;">&nbsp;</td>
+                  <td width="27%" height="4" style="background-color: #3B8BF0; font-size: 0; line-height: 0;">&nbsp;</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Cabecera de marca RutaQuilla v4 -->
+          <tr>
+            <td style="background-color: #14181E; padding: 18px 26px; border-bottom: 1px solid #262C36;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="left" valign="middle">
+                    <span style="font-size: 17px; font-weight: 800; color: #F2EFE8; letter-spacing: -0.02em; vertical-align: middle;">Ruta</span><span style="display: inline-block; margin-left: 3px; padding: 2px 7px; background-color: #14171C; color: #FFC21A; border: 1px solid #4A3D17; border-left: 3px solid #FFC21A; border-radius: 5px; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; vertical-align: middle;">Quilla</span>
+                  </td>
+                  <td align="right" valign="middle">
+                    <span style="display: inline-block; padding: 4px 9px; background-color: ${badgeBg}; color: ${accentColor}; border: 1px solid ${badgeBorder}; border-radius: 6px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">
+                      ${safeBadge}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Cuerpo principal -->
+          <tr>
+            <td style="padding: 28px 26px 24px; background-color: #1A1F27;">
+              <h1 style="margin: 0 0 8px; font-size: 22px; font-weight: 800; color: #F2EFE8; letter-spacing: -0.02em; line-height: 1.25;">
+                ${safeTitle}
               </h1>
-              <p style="margin: 0 0 30px; text-align: center; font-size: 14px; color: #64748B; line-height: 1.6;">
-                Hola <strong style="color: #94A3B8;">${safeName}</strong>, usa este código para completar tu registro en RutaQuilla.
+              <p style="margin: 0 0 22px; font-size: 14px; color: #A3A9B4; line-height: 1.55;">
+                ${introHtml}
               </p>
 
-              <!-- Code box -->
-              <div style="background: rgba(245,158,11,0.06); border: 2px solid rgba(245,158,11,0.2); border-radius: 16px; padding: 24px; text-align: center; margin-bottom: 28px;">
-                <p style="margin: 0 0 8px; font-size: 11px; color: #64748B; text-transform: uppercase; letter-spacing: 0.15em; font-weight: 600;">
-                  Tu código de verificación
-                </p>
-                <div style="font-size: 36px; font-weight: 800; color: #F59E0B; letter-spacing: 8px; font-family: 'Courier New', monospace; text-shadow: 0 0 20px rgba(245,158,11,0.3);">
-                  ${safeCode}
-                </div>
-                <p style="margin: 12px 0 0; font-size: 12px; color: #475569;">
-                  Este código expira en <strong style="color: #F59E0B;">15 minutos</strong>
-                </p>
-              </div>
+              ${bodyHtml}
 
-              <!-- Instructions -->
-              <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; margin-bottom: 28px;">
-                <p style="margin: 0 0 10px; font-size: 12px; font-weight: 600; color: #94A3B8;">
-                  📋 Instrucciones:
-                </p>
-                <ol style="margin: 0; padding-left: 20px; font-size: 12px; color: #64748B; line-height: 1.8;">
-                  <li>Copia el código de arriba</li>
-                  <li>Vuelve a RutaQuilla</li>
-                  <li>Pégalo en el campo de verificación</li>
-                  <li>¡Listo! Tu cuenta estará activa</li>
-                </ol>
-              </div>
+              ${securityNoteHtml ? `
+              <p style="margin: 20px 0 0; font-size: 11.5px; color: #6E7581; text-align: center; line-height: 1.55;">
+                ${securityNoteHtml}
+              </p>` : ''}
+            </td>
+          </tr>
 
-              <!-- Security notice -->
-              <p style="margin: 0; font-size: 11px; color: #334155; text-align: center; line-height: 1.6;">
-                🔒 Si no solicitaste este código, ignora este correo.<br>
-                Tu cuenta no se activará hasta que verifiques.
+          <!-- Pie de página -->
+          <tr>
+            <td style="background-color: #14181E; padding: 16px 26px; border-top: 1px solid #262C36; text-align: center;">
+              <p style="margin: 0; font-size: 11.5px; color: #A3A9B4; line-height: 1.5;">
+                <strong style="color: #F2EFE8;">RutaQuilla</strong> · Transporte público de Barranquilla y Área Metropolitana
+              </p>
+              <p style="margin: 4px 0 0; font-size: 10.5px; color: #6E7581;">
+                <a href="https://rutaquilla.me" style="color: #3B8BF0; text-decoration: none; font-weight: 600;">rutaquilla.me</a> · Correo automático, por favor no respondas a este mensaje.
               </p>
             </td>
           </tr>
 
-          <!-- Footer -->
-          <tr>
-            <td style="background: rgba(255,255,255,0.02); padding: 20px 36px; border-top: 1px solid rgba(255,255,255,0.06);">
-              <p style="margin: 0; text-align: center; font-size: 11px; color: #334155;">
-                <strong style="color: #475569;">RutaQuilla</strong> — Transporte inteligente para Barranquilla 🇨🇴
-              </p>
-              <p style="margin: 6px 0 0; text-align: center; font-size: 10px; color: #1E293B;">
-                Este es un correo automático. No respondas a este mensaje.
-              </p>
-            </td>
-          </tr>
-
-          <!-- Bottom gradient bar -->
-          <tr>
-            <td style="height: 3px; background: linear-gradient(90deg, #F59E0B, #06B6D4, #8B5CF6);"></td>
-          </tr>
         </table>
       </td>
     </tr>
   </table>
 </body>
 </html>`;
+}
+
+/**
+ * Renderiza el bloque de código OTP en formato placa de señalética v4.
+ */
+function renderOtpCodeBox({
+  label,
+  code,
+  expiryText,
+  accentColor = '#FFC21A',
+  expiryColor = '#FFC21A',
+}) {
+  const safeLabel = escapeHtml(label);
+  const safeCode = escapeHtml(code);
+  const safeExpiry = escapeHtml(expiryText);
+
+  return `
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #14181E; border: 1px solid #262C36; border-left: 4px solid ${accentColor}; border-radius: 12px; margin-bottom: 18px;">
+    <tr>
+      <td align="center" style="padding: 22px 16px;">
+        <p style="margin: 0 0 10px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 10.5px; font-weight: 700; color: #6E7581; text-transform: uppercase; letter-spacing: 0.14em;">
+          ${safeLabel}
+        </p>
+        <div style="display: inline-block; padding: 10px 10px 10px 18px; background-color: #0D1014; border: 1px solid #262C36; border-radius: 10px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 34px; font-weight: 800; color: ${accentColor}; letter-spacing: 8px; line-height: 1.15;">
+          ${safeCode}
+        </div>
+        <p style="margin: 12px 0 0; font-size: 12px; color: #A3A9B4;">
+          ${safeExpiry}
+        </p>
+      </td>
+    </tr>
+  </table>`;
+}
+
+/**
+ * Plantilla HTML v4 para el email de verificación de cuenta.
+ */
+function getVerificationEmailHTML(userName, code) {
+  const safeName = escapeHtml(userName || 'viajero');
+  const otpBox = renderOtpCodeBox({
+    label: 'Código de verificación',
+    code,
+    expiryText: 'Este código expira en 15 minutos',
+    accentColor: '#FFC21A',
+  });
+
+  const stepsBox = `
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #14181E; border: 1px solid #262C36; border-radius: 12px;">
+    <tr>
+      <td style="padding: 16px 18px;">
+        <p style="margin: 0 0 12px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 10.5px; font-weight: 700; color: #A3A9B4; text-transform: uppercase; letter-spacing: 0.08em;">
+          Cómo activar tu cuenta
+        </p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td width="26" valign="top" style="padding-bottom: 9px;">
+              <span style="display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 5px; background-color: #FFC21A; color: #14171C; font-size: 11px; font-weight: 800;">1</span>
+            </td>
+            <td valign="middle" style="padding-bottom: 9px; font-size: 12.5px; color: #A3A9B4; line-height: 1.45;">
+              Copia el código de 6 dígitos de arriba.
+            </td>
+          </tr>
+          <tr>
+            <td width="26" valign="top" style="padding-bottom: 9px;">
+              <span style="display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 5px; background-color: #FFC21A; color: #14171C; font-size: 11px; font-weight: 800;">2</span>
+            </td>
+            <td valign="middle" style="padding-bottom: 9px; font-size: 12.5px; color: #A3A9B4; line-height: 1.45;">
+              Vuelve a <strong style="color: #F2EFE8;">RutaQuilla</strong> (web o app Android) e ingrésalo en la casilla de verificación.
+            </td>
+          </tr>
+          <tr>
+            <td width="26" valign="top">
+              <span style="display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 5px; background-color: #1F9D6B; color: #F2EFE8; font-size: 11px; font-weight: 800;">✓</span>
+            </td>
+            <td valign="middle" style="font-size: 12.5px; color: #A3A9B4; line-height: 1.45;">
+              ¡Listo! Ya podrás planificar rutas sin límites y participar en la comunidad.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>`;
+
+  return renderRutaQuillaEmailLayout({
+    preheader: `Tu código de verificación RutaQuilla es ${code}. Expira en 15 minutos.`,
+    badgeLabel: 'VERIFICACIÓN',
+    accentColor: '#FFC21A',
+    badgeBg: '#221E12',
+    badgeBorder: '#4D3D14',
+    title: 'Verifica tu cuenta',
+    introHtml: `Hola <strong style="color: #F2EFE8;">${safeName}</strong>, ingresa este código para confirmar tu correo y activar tu cuenta en RutaQuilla.`,
+    bodyHtml: `${otpBox}${stepsBox}`,
+    securityNoteHtml: 'Si no creaste una cuenta en RutaQuilla, puedes ignorar este correo de forma segura.',
+  });
 }
 
 /**
@@ -234,7 +335,7 @@ function getVerificationEmailHTML(userName, code) {
 async function sendVerificationEmail(to, userName, code) {
   const safeSubjectName = sanitizeEmailHeader(userName);
   const safeSubjectCode = sanitizeEmailHeader(code);
-  const subject = `🚌 Tu código de verificación: ${safeSubjectCode} — RutaQuilla`;
+  const subject = `Tu código de verificación: ${safeSubjectCode} — RutaQuilla`;
   const html = getVerificationEmailHTML(userName, code);
   const text = `Hola ${safeSubjectName}, tu código de verificación en RutaQuilla es: ${safeSubjectCode}. Este código expira en 15 minutos.`;
 
@@ -275,49 +376,50 @@ async function verifyConnection() {
  * Incluye incentivo para apoyar el proyecto.
  */
 async function sendQuillaBuilderEmail(to, userName) {
-  const safeName = escapeHtml(userName);
+  const safeName = escapeHtml(userName || 'viajero');
   const safeSubjectName = sanitizeEmailHeader(userName);
-  const subject = `⚡ ¡${safeSubjectName}, alcanzaste Quilla Builder! — RutaQuilla`;
-  const html = `
-<!DOCTYPE html>
-<html lang="es">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background-color:#0B1120;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#0B1120;min-height:100vh;">
-    <tr><td align="center" style="padding:40px 16px;">
-      <table role="presentation" width="100%" style="max-width:480px;border-radius:24px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
-        <tr><td style="height:4px;background:linear-gradient(90deg,#F59E0B,#06B6D4,#8B5CF6);"></td></tr>
-        <tr><td style="background:linear-gradient(145deg,#111827,#0B1120);padding:40px 36px;">
-          <div style="text-align:center;margin-bottom:28px;">
-            <div style="display:inline-block;width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,#F59E0B,#D97706);text-align:center;line-height:64px;font-size:30px;box-shadow:0 8px 24px rgba(245,158,11,0.35);">⚡</div>
-          </div>
-          <h1 style="margin:0 0 8px;text-align:center;font-size:24px;font-weight:700;color:#F1F5F9;">¡Eres Quilla Builder!</h1>
-          <p style="margin:0 0 20px;text-align:center;font-size:14px;color:#64748B;line-height:1.6;">
-            <strong style="color:#F59E0B;">${safeName}</strong>, alcanzaste <strong style="color:#F59E0B;">500 XP</strong> contribuyendo a la comunidad de transporte de Barranquilla.
-          </p>
-          <div style="background:rgba(245,158,11,0.06);border:2px solid rgba(245,158,11,0.2);border-radius:16px;padding:24px;text-align:center;margin-bottom:24px;">
-            <p style="margin:0 0 8px;font-size:28px;">🏆</p>
-            <p style="margin:0;font-size:14px;color:#E2E8F0;font-weight:600;">Has desbloqueado la insignia</p>
-            <p style="margin:4px 0 0;font-size:16px;color:#F59E0B;font-weight:700;">⚡ Quilla Builder</p>
-          </div>
-          <p style="margin:0 0 20px;font-size:13px;color:#94A3B8;text-align:center;line-height:1.6;">
-            Gracias a personas como tú, RutaQuilla está construyendo el mapa de transporte público más completo de Barranquilla. 🇨🇴
-          </p>
-          <div style="background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.2);border-radius:12px;padding:16px;text-align:center;">
-            <p style="margin:0 0 6px;font-size:12px;color:#8B5CF6;font-weight:600;">¿Quieres apoyar el proyecto?</p>
-            <p style="margin:0;font-size:11px;color:#64748B;">Como Quilla Builder, tienes un <strong style="color:#F59E0B;">30% de descuento</strong> en Quilla-Pass. Contacta al equipo para activarlo.</p>
-          </div>
-        </td></tr>
-        <tr><td style="background:rgba(255,255,255,0.02);padding:20px 36px;border-top:1px solid rgba(255,255,255,0.06);">
-          <p style="margin:0;text-align:center;font-size:11px;color:#334155;"><strong style="color:#475569;">RutaQuilla</strong> — Transporte inteligente para Barranquilla 🇨🇴</p>
-        </td></tr>
-        <tr><td style="height:3px;background:linear-gradient(90deg,#F59E0B,#06B6D4,#8B5CF6);"></td></tr>
-      </table>
-    </td></tr>
+  const subject = `¡${safeSubjectName}, alcanzaste Quilla Builder! — RutaQuilla`;
+
+  const bodyHtml = `
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #14181E; border: 1px solid #262C36; border-left: 4px solid #1F9D6B; border-radius: 12px; margin-bottom: 16px;">
+    <tr>
+      <td align="center" style="padding: 22px 18px;">
+        <p style="margin: 0 0 6px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 10.5px; font-weight: 700; color: #1F9D6B; text-transform: uppercase; letter-spacing: 0.12em;">
+          Insignia desbloqueada
+        </p>
+        <p style="margin: 0; font-size: 20px; font-weight: 800; color: #FFC21A;">
+          ⚡ Quilla Builder · 500 XP
+        </p>
+        <p style="margin: 8px 0 0; font-size: 13px; color: #A3A9B4; line-height: 1.5;">
+          Gracias a tus reportes y aportes, el mapa del transporte colectivo de Barranquilla es más preciso para todos.
+        </p>
+      </td>
+    </tr>
   </table>
-</body>
-</html>`;
-  const text = `¡Felicidades ${userName}! Alcanzaste 500 XP en RutaQuilla y desbloqueaste la insignia Quilla Builder. Gracias por contribuir al transporte público de Barranquilla.`;
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #14181E; border: 1px solid #262C36; border-radius: 12px;">
+    <tr>
+      <td align="center" style="padding: 16px 18px;">
+        <p style="margin: 0 0 4px; font-size: 12.5px; font-weight: 700; color: #F2EFE8;">
+          Beneficio exclusivo de comunidad
+        </p>
+        <p style="margin: 0; font-size: 12px; color: #A3A9B4; line-height: 1.5;">
+          Como Quilla Builder tienes un <strong style="color: #FFC21A;">30% de descuento</strong> en Quilla-Pass. Escríbenos para activarlo.
+        </p>
+      </td>
+    </tr>
+  </table>`;
+
+  const html = renderRutaQuillaEmailLayout({
+    preheader: `¡Felicidades ${safeSubjectName}! Alcanzaste 500 XP y desbloqueaste Quilla Builder en RutaQuilla.`,
+    badgeLabel: 'QUILLA BUILDER',
+    accentColor: '#1F9D6B',
+    badgeBg: '#12221B',
+    badgeBorder: '#1D4D38',
+    title: '¡Alcanzaste Quilla Builder!',
+    introHtml: `<strong style="color: #FFC21A;">${safeName}</strong>, llegaste a <strong style="color: #F2EFE8;">500 XP</strong> contribuyendo a la comunidad de transporte de Barranquilla.`,
+    bodyHtml,
+  });
+  const text = `¡Felicidades ${safeSubjectName}! Alcanzaste 500 XP en RutaQuilla y desbloqueaste la insignia Quilla Builder. Gracias por contribuir al transporte público de Barranquilla.`;
 
   try {
     const info = await sendMailPayload({ to, subject, html, text });
@@ -333,49 +435,31 @@ async function sendQuillaBuilderEmail(to, userName) {
  * Envía el código de recuperación de contraseña (expira en 15 minutos).
  */
 async function sendPasswordResetEmail(to, userName, code) {
-  const safeName = escapeHtml(userName);
-  const safeCode = escapeHtml(code);
+  const safeName = escapeHtml(userName || 'viajero');
   const safeSubjectCode = sanitizeEmailHeader(code);
   const safeSubjectName = sanitizeEmailHeader(userName);
 
+  const otpBox = renderOtpCodeBox({
+    label: 'Código de recuperación',
+    code,
+    expiryText: 'Este código expira en 15 minutos',
+    accentColor: '#3B8BF0',
+  });
+
   const mailOptions = {
     to,
-    subject: `🔐 Código de recuperación: ${safeSubjectCode} — RutaQuilla`,
-    html: `
-<!DOCTYPE html>
-<html lang="es">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background-color:#070C17;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#070C17;min-height:100vh;">
-    <tr><td align="center" style="padding:40px 16px;">
-      <table role="presentation" width="100%" style="max-width:480px;border-radius:24px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
-        <tr><td style="height:4px;background:linear-gradient(90deg,#F59E0B,#06B6D4,#8B5CF6);"></td></tr>
-        <tr><td style="background:linear-gradient(145deg,#131E32,#070C17);padding:40px 36px;">
-          <div style="text-align:center;margin-bottom:24px;">
-            <div style="display:inline-block;width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,#06B6D4,#0891B2);text-align:center;line-height:64px;font-size:30px;box-shadow:0 8px 24px rgba(6,182,212,0.3);">🔐</div>
-          </div>
-          <h1 style="margin:0 0 8px;text-align:center;font-size:22px;font-weight:700;color:#F8FAFC;">Recuperar contraseña</h1>
-          <p style="margin:0 0 28px;text-align:center;font-size:14px;color:#94A3B8;line-height:1.6;">
-            Hola <strong style="color:#F8FAFC;">${safeName}</strong>, recibimos una solicitud para restablecer tu contraseña en RutaQuilla.
-          </p>
-          <div style="background:rgba(6,182,212,0.08);border:2px solid rgba(6,182,212,0.25);border-radius:16px;padding:24px;text-align:center;margin-bottom:24px;">
-            <p style="margin:0 0 8px;font-size:11px;color:#94A3B8;text-transform:uppercase;letter-spacing:0.15em;font-weight:600;">Código de recuperación</p>
-            <div style="font-size:36px;font-weight:800;color:#06B6D4;letter-spacing:8px;font-family:'Courier New',monospace;">${safeCode}</div>
-            <p style="margin:12px 0 0;font-size:12px;color:#64748B;">Este código expira en <strong style="color:#F59E0B;">15 minutos</strong></p>
-          </div>
-          <p style="margin:0;font-size:11px;color:#64748B;text-align:center;line-height:1.6;">
-            Si no solicitaste este cambio, puedes ignorar este correo. Tu contraseña actual no ha cambiado.
-          </p>
-        </td></tr>
-        <tr><td style="background:rgba(255,255,255,0.02);padding:20px 36px;border-top:1px solid rgba(255,255,255,0.06);">
-          <p style="margin:0;text-align:center;font-size:11px;color:#64748B;"><strong style="color:#94A3B8;">RutaQuilla</strong> — Transporte inteligente para Barranquilla 🇨🇴</p>
-        </td></tr>
-        <tr><td style="height:3px;background:linear-gradient(90deg,#F59E0B,#06B6D4,#8B5CF6);"></td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`,
+    subject: `Código de recuperación: ${safeSubjectCode} — RutaQuilla`,
+    html: renderRutaQuillaEmailLayout({
+      preheader: `Tu código de recuperación RutaQuilla es ${code}. Expira en 15 minutos.`,
+      badgeLabel: 'RECUPERACIÓN',
+      accentColor: '#3B8BF0',
+      badgeBg: '#121E2E',
+      badgeBorder: '#244775',
+      title: 'Restablece tu contraseña',
+      introHtml: `Hola <strong style="color: #F2EFE8;">${safeName}</strong>, recibimos una solicitud para crear una nueva contraseña en tu cuenta de RutaQuilla.`,
+      bodyHtml: otpBox,
+      securityNoteHtml: 'Si no solicitaste este cambio, ignora este mensaje. Tu contraseña actual seguirá intacta.',
+    }),
     text: `Hola ${safeSubjectName}, tu código para restablecer contraseña en RutaQuilla es: ${safeSubjectCode}. Expira en 15 minutos.`,
   };
 
@@ -393,42 +477,31 @@ async function sendPasswordResetEmail(to, userName, code) {
  * Envía el código OTP de segundo factor (2FA) al iniciar sesión como Administrador.
  */
 async function sendAdminLoginOtpEmail(to, userName, code) {
-  const safeName = escapeHtml(userName);
-  const safeCode = escapeHtml(code);
+  const safeName = escapeHtml(userName || 'Administrador');
   const safeSubjectCode = sanitizeEmailHeader(code);
   const safeSubjectName = sanitizeEmailHeader(userName);
 
+  const otpBox = renderOtpCodeBox({
+    label: 'Código de acceso 2FA',
+    code,
+    expiryText: 'Válido durante 10 minutos · Uso único',
+    accentColor: '#FFC21A',
+  });
+
   const mailOptions = {
     to,
-    subject: `🛡️ Código de acceso Admin: ${safeSubjectCode} — RutaQuilla`,
-    html: `
-<!DOCTYPE html>
-<html lang="es">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background-color:#0B1120;font-family:'Segoe UI',Tahoma,Geneva,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#0B1120;min-height:100vh;">
-    <tr><td align="center" style="padding:40px 16px;">
-      <table role="presentation" width="100%" style="max-width:480px;border-radius:20px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
-        <tr><td style="height:4px;background:linear-gradient(90deg,#FFC21A,#E5484D);"></td></tr>
-        <tr><td style="background:#14171C;padding:36px 32px;">
-          <h1 style="margin:0 0 8px;text-align:center;font-size:21px;font-weight:700;color:#F8FAFC;">Acceso de Administrador (2FA)</h1>
-          <p style="margin:0 0 24px;text-align:center;font-size:13.5px;color:#94A3B8;line-height:1.55;">
-            Hola <strong style="color:#F8FAFC;">${safeName}</strong>, ingresa este código de seguridad para completar tu inicio de sesión en el Centro de Control de RutaQuilla.
-          </p>
-          <div style="background:rgba(255,194,26,0.08);border:2px solid rgba(255,194,26,0.3);border-radius:14px;padding:20px;text-align:center;margin-bottom:20px;">
-            <p style="margin:0 0 6px;font-size:11px;color:#94A3B8;text-transform:uppercase;letter-spacing:0.14em;font-weight:600;">Código 2FA</p>
-            <div style="font-size:34px;font-weight:800;color:#FFC21A;letter-spacing:8px;font-family:'Courier New',monospace;">${safeCode}</div>
-            <p style="margin:10px 0 0;font-size:12px;color:#94A3B8;">Válido durante <strong style="color:#FFC21A;">10 minutos</strong></p>
-          </div>
-          <p style="margin:0;font-size:11px;color:#64748B;text-align:center;line-height:1.5;">
-            Si no fuiste tú quien intentó ingresar, cambia tu contraseña de inmediato.
-          </p>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`,
+    subject: `Código de acceso Admin: ${safeSubjectCode} — RutaQuilla`,
+    html: renderRutaQuillaEmailLayout({
+      preheader: `Código 2FA de acceso administrativo: ${code}. Válido por 10 minutos.`,
+      badgeLabel: 'ADMIN · 2FA',
+      accentColor: '#E5484D',
+      badgeBg: '#2A1417',
+      badgeBorder: '#5C2125',
+      title: 'Verificación de Administrador',
+      introHtml: `Hola <strong style="color: #F2EFE8;">${safeName}</strong>, ingresa este código de seguridad para completar tu acceso al Centro de Control de RutaQuilla.`,
+      bodyHtml: otpBox,
+      securityNoteHtml: 'Si no intentaste iniciar sesión en el panel administrativo, cambia tu contraseña de inmediato.',
+    }),
     text: `Hola ${safeSubjectName}, tu código 2FA de acceso administrativo en RutaQuilla es: ${safeSubjectCode}. Expira en 10 minutos.`,
   };
 

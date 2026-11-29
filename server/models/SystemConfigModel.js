@@ -110,6 +110,22 @@ const SystemConfigSchema = new mongoose.Schema(
         default: undefined,
       },
     },
+    donation: {
+      enabled: { type: Boolean, default: true },
+      title: { type: String, default: 'Apoya a RutaQuilla', trim: true, maxlength: 90 },
+      message: {
+        type: String,
+        default: 'RutaQuilla es gratuita e independiente. Tu aporte voluntario nos ayuda a pagar servidores, mapas y mantener la app activa para toda Barranquilla.',
+        trim: true,
+        maxlength: 320,
+      },
+      primaryUrl: { type: String, default: '', trim: true, maxlength: 260 },
+      primaryLabel: { type: String, default: 'Realizar donación', trim: true, maxlength: 45 },
+      nequiNumber: { type: String, default: '', trim: true, maxlength: 40 },
+      daviplataNumber: { type: String, default: '', trim: true, maxlength: 40 },
+      llaveBreB: { type: String, default: '', trim: true, maxlength: 80 },
+      accountHolder: { type: String, default: '', trim: true, maxlength: 80 },
+    },
     updatedBy: {
       type: String,
       default: '',
@@ -192,6 +208,29 @@ function normalizeAppRelease(raw) {
   };
 }
 
+function normalizeDonation(raw) {
+  const d = raw && typeof raw === 'object' ? raw : {};
+  const rawUrl = String(d.primaryUrl || '').trim().slice(0, 260);
+  const safeUrl = /^https:\/\//i.test(rawUrl) ? rawUrl : '';
+  return {
+    enabled: d.enabled !== false,
+    title: String(d.title || 'Apoya a RutaQuilla').trim().slice(0, 90) || 'Apoya a RutaQuilla',
+    message:
+      String(
+        d.message ||
+          'RutaQuilla es gratuita e independiente. Tu aporte voluntario nos ayuda a pagar servidores, mapas y mantener la app activa para toda Barranquilla.'
+      )
+        .trim()
+        .slice(0, 320),
+    primaryUrl: safeUrl,
+    primaryLabel: String(d.primaryLabel || 'Realizar donación').trim().slice(0, 45) || 'Realizar donación',
+    nequiNumber: String(d.nequiNumber || '').trim().slice(0, 40),
+    daviplataNumber: String(d.daviplataNumber || '').trim().slice(0, 40),
+    llaveBreB: String(d.llaveBreB || '').trim().slice(0, 80),
+    accountHolder: String(d.accountHolder || '').trim().slice(0, 80),
+  };
+}
+
 function normalizeConfigDoc(doc) {
   return {
     registrationEnabled: doc?.registrationEnabled !== false,
@@ -216,6 +255,7 @@ function normalizeConfigDoc(doc) {
           .filter(Boolean)
       : [],
     appRelease: normalizeAppRelease(doc?.appRelease),
+    donation: normalizeDonation(doc?.donation),
     updatedBy: doc?.updatedBy || '',
     updatedAt: doc?.updatedAt || null,
   };
@@ -337,6 +377,10 @@ async function updateSystemConfig(patch = {}, adminEmail = '') {
       publishedAt: String(ar.publishedAt || new Date().toISOString().slice(0, 10)).trim().slice(0, 24),
       highlights: cleanedHighlights.length > 0 ? cleanedHighlights : DEFAULT_APP_RELEASE.highlights,
     };
+  }
+
+  if (patch.donation && typeof patch.donation === 'object') {
+    safeSet.donation = normalizeDonation(patch.donation);
   }
 
   if (adminEmail) {

@@ -18,6 +18,7 @@ import {
   Unlock,
   UserX,
   Bot,
+  Heart,
 } from 'lucide-react';
 import { adminAPI } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -647,6 +648,196 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                   className="rq-input w-full px-2.5 py-1.5 text-xs leading-relaxed"
                 />
               </div>
+            </div>
+
+            {/* Donaciones y Apoyo al Proyecto */}
+            <div className="p-3 rounded-xl space-y-2.5" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Heart size={14} color="var(--mangle)" />
+                  <span className="text-[12px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                    Donaciones y Apoyo al Proyecto
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      donation: {
+                        ...(prev.donation || {}),
+                        enabled: prev.donation?.enabled === false,
+                      },
+                    }))
+                  }
+                  className="rq-chip"
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: 10.5,
+                    background: config.donation?.enabled !== false ? 'var(--mangle-soft)' : 'var(--bg-card)',
+                    color: config.donation?.enabled !== false ? 'var(--mangle)' : 'var(--text-muted)',
+                  }}
+                >
+                  {config.donation?.enabled !== false ? 'Apartado Visible' : 'Apartado Oculto'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Título del apartado
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={90}
+                    placeholder="Apoya a RutaQuilla"
+                    value={config.donation?.title || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        donation: { ...(prev.donation || {}), title: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Titular de cuentas (opcional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    placeholder="Ej. Daniel Barraza / RutaQuilla"
+                    value={config.donation?.accountHolder || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        donation: { ...(prev.donation || {}), accountHolder: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                  Mensaje para los usuarios
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={320}
+                  placeholder="Explica cómo el aporte ayuda a mantener servidores, mapas y el proyecto activo."
+                  value={config.donation?.message || ''}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      donation: { ...(prev.donation || {}), message: e.target.value },
+                    }))
+                  }
+                  className="rq-input w-full px-2.5 py-1.5 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Número Nequi
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    placeholder="Ej. 300 123 4567"
+                    value={config.donation?.nequiNumber || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        donation: { ...(prev.donation || {}), nequiNumber: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Número Daviplata
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    placeholder="Ej. 300 123 4567"
+                    value={config.donation?.daviplataNumber || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        donation: { ...(prev.donation || {}), daviplataNumber: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Llave Bre-B / Bancolombia
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    placeholder="Ej. @rutaquilla o número llave"
+                    value={config.donation?.llaveBreB || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        donation: { ...(prev.donation || {}), llaveBreB: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="sm:col-span-2">
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Enlace de pago directo (HTTPS: Wompi, Mercado Pago, Ko-fi, PayPal, Vaki...)
+                  </label>
+                  <input
+                    type="url"
+                    maxLength={260}
+                    placeholder="https://checkout.wompi.co/l/..."
+                    value={config.donation?.primaryUrl || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        donation: { ...(prev.donation || {}), primaryUrl: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Texto del botón principal
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={45}
+                    placeholder="Realizar donación"
+                    value={config.donation?.primaryLabel || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        donation: { ...(prev.donation || {}), primaryLabel: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
+              <p className="text-[10px] m-0" style={{ color: 'var(--text-muted)' }}>
+                Recuerda presionar <strong>Guardar y Aplicar</strong> arriba después de actualizar tus datos de donación.
+              </p>
             </div>
           </>
         )}

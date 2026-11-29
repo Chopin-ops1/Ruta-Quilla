@@ -26,6 +26,7 @@ import {
   ArrowUp, CornerDownRight, Target,
 } from 'lucide-react';
 import { fxBoardBus, fxAlightAlert, fxArrived } from '../utils/soundAndHaptics';
+import { getEffectiveRouteFare, formatCop } from '../utils/colombiaFare';
 
 // Phases enum
 const PHASE = {
@@ -448,7 +449,11 @@ export default function LiveNavigation({
 
             <div style={{ flex: 1 }} />
             <span className="tabular-nums" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--brand)' }}>
-              ${navigationOption?.route?.fare?.toLocaleString() || '3,700'}
+              {formatCop(
+                navigationOption?.isTransfer
+                  ? (navigationOption?.route?.fare || getEffectiveRouteFare(navigationOption?.route))
+                  : getEffectiveRouteFare(navigationOption?.route)
+              )}
             </span>
           </div>
 

@@ -29,6 +29,9 @@ const {
   purgeUnverifiedUsersAdmin,
   revokeAllUserSessionsAdmin,
   unlockAllAccountsAdmin,
+  getRiskZonesAdmin,
+  updateRiskZoneAdmin,
+  deleteRiskZoneAdmin,
 } = require('../controllers/adminController');
 const { verifyToken, requireAdmin } = require('../middleware/authMiddleware');
 const { validateObjectId } = require('../middleware/security');
@@ -67,5 +70,10 @@ router.get('/composites', getCompositeRoutes);
 router.get('/composites/:id', validateObjectId, getCompositeById);
 router.delete('/composites/:id', validateObjectId, deleteComposite);
 router.post('/composites/:id/promote', validateObjectId, promoteComposite);
+
+// Risk zones moderation
+router.get('/risk-zones', getRiskZonesAdmin);
+router.patch('/risk-zones/:id', validateObjectId, updateRiskZoneAdmin);
+router.delete('/risk-zones/:id', validateObjectId, deleteRiskZoneAdmin);
 
 module.exports = router;

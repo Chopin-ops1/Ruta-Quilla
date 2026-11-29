@@ -113,54 +113,63 @@
     </header>
 
     <main class="wrap">
-      <h1>Política de Privacidad de RutaQuilla</h1>
-      <p class="updated">Última actualización: 28 de noviembre de 2026 · Barranquilla, Colombia</p>
+      <h1>Política de Privacidad y Tratamiento de Datos de RutaQuilla</h1>
+      <p class="updated">Última actualización: 29 de noviembre de 2026 · Barranquilla, Colombia</p>
 
       <section>
-        <h2>1. Información general y responsable</h2>
+        <h2>1. Responsable del tratamiento y canales de contacto</h2>
         <p>
-          <strong>RutaQuilla</strong> (<a href="https://rutaquilla.me">https://rutaquilla.me</a>) es una plataforma web y
-          aplicación móvil Android diseñada para ayudar a los ciudadanos y visitantes de Barranquilla a consultar
-          rutas de transporte público colectivo, ubicar paraderos y compartir reportes comunitarios de movilidad.
+          <strong>RutaQuilla</strong> (<a href="https://rutaquilla.me">https://rutaquilla.me</a>) es una plataforma
+          ciudadana independiente (web, PWA y aplicación oficial Android) para consultar rutas de transporte público
+          colectivo, paraderos y avisos comunitarios en Barranquilla y su área metropolitana.
         </p>
         <p>
-          Si tienes preguntas sobre esta Política de Privacidad o deseas ejercer tus derechos sobre tus datos
-          personales, puedes escribirnos a:
+          El responsable del tratamiento de datos personales es el equipo titular del proyecto RutaQuilla en
+          Barranquilla, Atlántico, Colombia. Canal oficial para consultas, reclamos y ejercicio de derechos de Habeas Data:
           <a href="mailto:barrazaseguradaniel@gmail.com">barrazaseguradaniel@gmail.com</a>.
         </p>
       </section>
 
       <section>
-        <h2>2. Datos que recopilamos y finalidad de uso</h2>
+        <h2>2. Marco legal colombiano aplicable</h2>
+        <p>Esta política cumple con la normatividad vigente de la República de Colombia:</p>
+        <ul>
+          <li><strong>Constitución Política de Colombia (Art. 15):</strong> derecho al Habeas Data e intimidad personal.</li>
+          <li><strong>Ley Estatutaria 1581 de 2012</strong> y <strong>Decreto 1377 de 2013</strong> (compilado en el <strong>Decreto Único 1074 de 2015</strong>), bajo vigilancia de la Superintendencia de Industria y Comercio (<strong>SIC</strong>).</li>
+          <li><strong>Ley 1266 de 2008</strong>, <strong>Ley 1273 de 2009</strong> (seguridad informática) y <strong>Ley 2300 de 2023</strong> (canales autorizados de contacto).</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>3. Datos que recopilamos y finalidad de uso</h2>
         <p>Solo recopilamos la información estrictamente necesaria para el funcionamiento de RutaQuilla:</p>
         <ul>
           <li>
-            <strong>Datos de cuenta e inicio de sesión con Google (OAuth 2.0):</strong> cuando eliges registrarte o
-            iniciar sesión mediante tu cuenta de Google, solicitamos únicamente los permisos básicos de identidad
-            (<code>openid</code>, <code>userinfo.email</code> y <code>userinfo.profile</code>) para obtener tu nombre,
-            dirección de correo electrónico y fotografía de perfil opcional. Usamos estos datos exclusivamente para
-            autenticar tu cuenta, mostrar tu nombre en tus publicaciones del foro comunitario y guardar tu progreso en
-            el sistema de puntos Quilla XP.
+            <strong>Registro local o inicio de sesión con Google (OAuth 2.0):</strong> en el registro tradicional
+            solicitamos nombre, correo y contraseña (almacenada con hash <code>bcrypt</code>). Cuando eliges iniciar
+            sesión con Google, solicitamos únicamente los permisos básicos (<code>openid</code>,
+            <code>userinfo.email</code> y <code>userinfo.profile</code>) para autenticarte, mostrar tu nombre en el
+            foro y guardar tu progreso Quilla XP.
           </li>
           <li>
-            <strong>Ubicación geográfica (GPS):</strong> la aplicación web y la app Android solicitan acceso a tu
-            ubicación únicamente cuando presionas el botón de ubicación, calculas una ruta desde tu posición actual o
-            inicias voluntariamente la grabación de un recorrido GPS. Las coordenadas no se venden ni se rastrean en
-            segundo plano fuera de esas acciones.
+            <strong>Ubicación geográfica (GPS):</strong> la app web y Android acceden a tu ubicación únicamente cuando
+            presionas <em>Mi Ubicación</em>, calculas una ruta o inicias voluntariamente la grabación GPS de un recorrido
+            (incluyendo segundo plano en Android solo mientras dure la captura activa). Las consultas puntuales no se
+            guardan como historial de ubicación.
           </li>
           <li>
-            <strong>Aportes comunitarios:</strong> reportes de desvíos, incidentes viales, publicaciones y respuestas en
-            el foro ciudadano que decidas enviar voluntariamente dentro de la plataforma.
+            <strong>Aportes comunitarios y seguridad:</strong> reportes en vivo, zonas de riesgo marcadas en el mapa,
+            publicaciones en el foro y datos técnicos mínimos (IP, tipo de dispositivo y tokens anti-bot) para
+            prevenir abuso o suplantación.
           </li>
         </ul>
       </section>
 
       <section>
-        <h2>3. Uso, almacenamiento y protección de los datos</h2>
+        <h2>4. Uso limitado de datos de Google y seguridad</h2>
         <p>
-          Los datos de tu cuenta se almacenan en servidores seguros con cifrado en tránsito (HTTPS/TLS) y tokens de
-          sesión firmados. <strong>RutaQuilla no vende, alquila ni comercializa tus datos personales o tu correo de
-          Google con terceros ni con redes publicitarias.</strong>
+          Los datos se transmiten cifrados (HTTPS/TLS) con tokens JWT firmados y códigos OTP en hash SHA-256.
+          <strong>RutaQuilla no vende, alquila ni comercializa tus datos personales ni tu correo de Google con terceros ni redes publicitarias.</strong>
         </p>
         <p>
           El uso y la transferencia de información recibida desde las APIs de Google por parte de RutaQuilla cumple con
@@ -169,20 +178,26 @@
       </section>
 
       <section>
-        <h2>4. Cookies y almacenamiento local</h2>
+        <h2>5. Menores de edad y almacenamiento local</h2>
         <p>
-          Utilizamos almacenamiento local del navegador (<code>localStorage</code>) para recordar tu tema visual
-          (claro/oscuro), mantener tu sesión iniciada y guardar temporalmente las rutas consultadas para funcionamiento
-          rápido en conexiones móviles.
+          Conforme al artículo 7 de la Ley 1581 de 2012, las cuentas registradas están dirigidas a mayores de 14 años
+          (menores de 18 años requieren autorización de su representante legal). Usamos <code>localStorage</code> y
+          caché local únicamente para mantener tu sesión, tema visual, preferencias y rutas offline; no usamos cookies
+          publicitarias de terceros.
         </p>
       </section>
 
       <section>
-        <h2>5. Tus derechos y eliminación de cuenta</h2>
+        <h2>6. Derechos ARCO, plazos PQR y transferencia internacional</h2>
         <p>
-          De acuerdo con la Ley 1581 de 2012 de Protección de Datos Personales (Colombia), puedes solicitar en cualquier
-          momento el acceso, actualización o eliminación definitiva de tu cuenta y datos asociados enviando un correo a
-          <a href="mailto:barrazaseguradaniel@gmail.com">barrazaseguradaniel@gmail.com</a> desde el correo registrado.
+          De acuerdo con la Ley 1581 de 2012 puedes conocer, actualizar, rectificar o suprimir tus datos y revocar tu
+          autorización escribiendo a <a href="mailto:barrazaseguradaniel@gmail.com">barrazaseguradaniel@gmail.com</a>
+          con el asunto «Solicitud Habeas Data — RutaQuilla». Las consultas se atienden en máximo <strong>10 días hábiles</strong>
+          (Art. 14) y los reclamos en máximo <strong>15 días hábiles</strong> (Art. 15).
+        </p>
+        <p>
+          Conforme al artículo 26 de la Ley 1581 de 2012, nuestros proveedores tecnológicos en la nube (MongoDB Atlas,
+          Render y Zoho Mail) pueden operar servidores fuera de Colombia bajo estándares de seguridad y confidencialidad.
         </p>
       </section>
     </main>

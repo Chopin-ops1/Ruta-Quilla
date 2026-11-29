@@ -32,6 +32,7 @@ import { searchPlaces, reverseGeocode, isCoordinateString } from '../services/ro
 import { getCurrentPosition } from '../services/gpsService';
 import { useToast } from '../context/ToastContext';
 import { shareRouteSummary } from '../utils/platform';
+import { getEffectiveRouteFare, getTodayBarranquillaFare, formatCop } from '../utils/colombiaFare';
 import { fxTap, fxSearchStart, fxRouteFound, fxPinDrop } from '../utils/soundAndHaptics';
 
 const QUICK_DESTINATIONS = [
@@ -967,8 +968,13 @@ export default function RouteNavigator({
                               <div
                                 className="tabular-nums"
                                 style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--brand)', marginTop: 4 }}
+                                title={getTodayBarranquillaFare().label}
                               >
-                                ${opt.route.fare?.toLocaleString()}
+                                {formatCop(
+                                  opt.isTransfer
+                                    ? (opt.route.fare || getEffectiveRouteFare(opt.route))
+                                    : getEffectiveRouteFare(opt.route)
+                                )}
                               </div>
                             </div>
                           </div>

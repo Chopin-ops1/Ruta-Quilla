@@ -2,6 +2,7 @@
  * RutaQuilla - Router de Mapas
  */
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const router = express.Router();
 const {
   downloadOfflineMap,
@@ -12,8 +13,21 @@ const {
   getTransmetroStops,
   getRoadSafetyLayer,
   getPublicConfig,
+  getRiskZones,
+  createRiskZone,
 } = require('../controllers/mapController');
 const { verifyToken, requirePremium } = require('../middleware/authMiddleware');
+
+const riskZoneCreateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  message: {
+    success: false,
+    message: 'Has registrado varias zonas recientemente. Intenta en unos minutos.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 // GET /api/maps/public-config - Configuración pública en vivo + formToken anti-bot
 router.get('/public-config', getPublicConfig);
@@ -32,6 +46,12 @@ router.get('/transmetro-stops', getTransmetroStops);
 
 // GET /api/maps/road-safety - Capa opcional de seguridad vial (datos.gov.co)
 router.get('/road-safety', getRoadSafetyLayer);
+
+// GET /api/maps/risk-zones - Zonas de riesgo activas en Barranquilla
+router.get('/risk-zones', getRiskZones);
+
+// POST /api/maps/risk-zones - Agregar nueva zona de riesgo (usuario autenticado)
+router.post('/risk-zones', verifyToken, riskZoneCreateLimiter, createRiskZone);
 
 // GET /api/maps/download - Descarga de mapa offline (SOLO PREMIUM)
 // El middleware requirePremium bloquea usuarios free

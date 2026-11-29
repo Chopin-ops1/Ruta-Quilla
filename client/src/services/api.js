@@ -391,6 +391,16 @@ export const mapsAPI = {
   /** Capa opcional de seguridad vial: semáforos y fotodetección (datos.gov.co) */
   getRoadSafety: () => apiRequest('/maps/road-safety', {}, 1),
 
+  /** Zonas de riesgo activas en Barranquilla */
+  getRiskZones: () => apiRequest('/maps/risk-zones', {}, 1),
+
+  /** Crear nueva zona de riesgo en el mapa */
+  createRiskZone: (data) =>
+    apiRequest('/maps/risk-zones', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   /** Configuración pública en vivo (banner, límites freemium, flags anti-bot/registro) */
   getPublicConfig: () => apiRequest('/maps/public-config', {}, 1),
 };
@@ -519,6 +529,22 @@ export const adminAPI = {
     apiRequest(`/admin/composites/${id}/promote`, {
       method: 'POST',
       body: JSON.stringify(data),
+    }),
+
+  /** List all risk zones for moderation */
+  getRiskZones: () => apiRequest('/admin/risk-zones'),
+
+  /** Update or verify/toggle a risk zone */
+  updateRiskZone: (id, data) =>
+    apiRequest(`/admin/risk-zones/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  /** Delete a risk zone */
+  deleteRiskZone: (id) =>
+    apiRequest(`/admin/risk-zones/${id}`, {
+      method: 'DELETE',
     }),
 };
 

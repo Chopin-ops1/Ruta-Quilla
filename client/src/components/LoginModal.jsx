@@ -846,6 +846,24 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
                   >
                     {resendCooldown > 0 ? `Reenviar en ${resendCooldown}s` : 'Reenviar código'}
                   </button>
+                  <div style={{ marginTop: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVerifyStep(false);
+                        setVerifyCode(['', '', '', '', '', '']);
+                        setLocalError('');
+                        setMode('register');
+                      }}
+                      style={{
+                        background: 'none', border: 'none', cursor: 'pointer',
+                        color: 'var(--text-muted)', fontSize: 11.5, fontWeight: 500,
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      ¿Escribiste mal tu correo? Corregir
+                    </button>
+                  </div>
                 </>
               )}
             </div>

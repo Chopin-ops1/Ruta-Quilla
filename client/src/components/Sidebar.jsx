@@ -37,12 +37,15 @@ import {
   AlertTriangle,
   Flag,
   RefreshCw,
+  HelpCircle,
+  Heart,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { mapsAPI, routesAPI } from '../services/api';
 import { getRouteLength } from '../utils/geoUtils';
 import { safeColor } from '../utils/sanitize';
 import { isNativeApp } from '../utils/platform';
+import { getTodayBarranquillaFare, getEffectiveRouteFare, formatCop } from '../utils/colombiaFare';
 import RouteNavigator from './RouteNavigator';
 
 function ScheduleRow({ label, block }) {
@@ -443,9 +446,12 @@ function SelectedRouteFicha({
             </div>
           </div>
           <div className="text-center">
-            <div className="rq-section-label">Tarifa</div>
-            <div className="text-[11px] font-bold tabular-nums mt-0.5" style={{ color: 'var(--brand)' }}>
-              $3.7k / $3.8k
+            <div className="rq-section-label">Pasaje hoy</div>
+            <div className="text-[12px] font-bold tabular-nums mt-0.5" style={{ color: 'var(--brand)' }}>
+              {formatCop(getEffectiveRouteFare(route))}
+            </div>
+            <div className="text-[9.5px] font-mono" style={{ color: 'var(--text-muted)' }}>
+              {getTodayBarranquillaFare().shortLabel}
             </div>
           </div>
         </div>
@@ -718,6 +724,9 @@ export default function Sidebar({
   onPreviewDestinationChange,
   activeReports = [],
   onDownloadAndroid,
+  onOpenFaq,
+  onOpenDonation,
+  donationEnabled = true,
 }) {
   const { isPremium, isAuthenticated } = useAuth();
   const [filterType, setFilterType] = useState('all');
@@ -1154,6 +1163,27 @@ export default function Sidebar({
                     </button>
                   )}
                 </div>
+
+                {/* Banner compacto de tarifa vigente hoy */}
+                {(() => {
+                  const todayFare = getTodayBarranquillaFare();
+                  return (
+                    <div
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg mb-2"
+                      style={{
+                        background: todayFare.isSundayOrHoliday ? 'var(--brand-soft)' : 'var(--bg-card)',
+                        border: `1px solid ${todayFare.isSundayOrHoliday ? 'color-mix(in srgb, var(--brand) 38%, var(--border-color))' : 'var(--border-color)'}`,
+                      }}
+                    >
+                      <span className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                        Pasaje hoy · {todayFare.label}
+                      </span>
+                      <span className="font-mono text-[11.5px] font-bold tabular-nums" style={{ color: 'var(--brand)' }}>
+                        {todayFare.formatted}
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 {/* Filtros por sistema */}
                 <div style={{ display: 'flex', gap: 5, marginBottom: 10, flexWrap: 'wrap' }}>
@@ -1890,6 +1920,43 @@ export default function Sidebar({
               <p className="text-[10.5px] mt-1.5 text-center" style={{ color: 'var(--carnaval)' }}>
                 {offlineError}
               </p>
+            )}
+          </div>
+        )}
+
+        {(onOpenFaq || (donationEnabled && onOpenDonation)) && (
+          <div
+            className="px-3 py-2 flex items-center gap-2"
+            style={{ borderTop: '1px solid var(--border-color)', background: 'var(--bg-surface)' }}
+          >
+            {onOpenFaq && (
+              <button
+                type="button"
+                id="sidebar-faq-btn"
+                onClick={onOpenFaq}
+                className="rq-chip flex-1 justify-center"
+                style={{ padding: '6px 8px', fontSize: 11 }}
+              >
+                <HelpCircle size={12} color="var(--caribe)" />
+                <span>Ayuda / FAQ</span>
+              </button>
+            )}
+            {donationEnabled && onOpenDonation && (
+              <button
+                type="button"
+                id="sidebar-donate-btn"
+                onClick={onOpenDonation}
+                className="rq-chip flex-1 justify-center"
+                style={{
+                  padding: '6px 8px',
+                  fontSize: 11,
+                  color: 'var(--mangle)',
+                  borderColor: 'color-mix(in srgb, var(--mangle) 35%, var(--border-color))',
+                }}
+              >
+                <Heart size={12} />
+                <span>Apoyar proyecto</span>
+              </button>
             )}
           </div>
         )}

@@ -29,6 +29,7 @@ import AndroidInstallGuideModal, {
   shouldSkipInstallGuide,
   triggerApkDownload,
 } from './components/AndroidInstallGuideModal';
+import AndroidAppInviteBanner from './components/AndroidAppInviteBanner';
 import {
   LOCAL_APP_VERSION,
   LOCAL_ANDROID_VERSION_CODE,
@@ -50,6 +51,9 @@ import IncidentReporter from './components/IncidentReporter';
 import CommunityHub from './components/CommunityHub';
 import ReportActionPanel from './components/ReportActionPanel';
 import LiveNavigation from './components/LiveNavigation';
+import RiskZoneModal from './components/RiskZoneModal';
+import FaqModal from './components/FaqModal';
+import DonationModal from './components/DonationModal';
 
 // Lazy load AdminPanel — only downloaded when admin navigates to /admin
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
@@ -103,6 +107,15 @@ export default function App() {
   const [showRoadSafety, setShowRoadSafety] = useState(false);
   const [roadSafetyPoints, setRoadSafetyPoints] = useState([]);
   const [loadingRoadSafety, setLoadingRoadSafety] = useState(false);
+
+  const [showRiskZones, setShowRiskZones] = useState(false);
+  const [riskZones, setRiskZones] = useState([]);
+  const [loadingRiskZones, setLoadingRiskZones] = useState(false);
+  const [showRiskZoneModal, setShowRiskZoneModal] = useState(false);
+  const [riskZoneCoords, setRiskZoneCoords] = useState(null);
+
+  const [showFaq, setShowFaq] = useState(false);
+  const [showDonation, setShowDonation] = useState(false);
 
   // ---- Contextual route report trigger ----
   const [reportTrigger, setReportTrigger] = useState(null);
@@ -502,6 +515,41 @@ export default function App() {
     });
   }, [ensureRoadSafetyLoaded]);
 
+  const loadRiskZones = useCallback(async ({ force = false } = {}) => {
+    if ((!force && riskZones.length > 0) || loadingRiskZones) return;
+    setLoadingRiskZones(true);
+    try {
+      const res = await mapsAPI.getRiskZones();
+      setRiskZones(res?.data || []);
+    } catch (err) {
+      console.error('Error cargando zonas de riesgo:', err);
+      toast.error('No se pudieron cargar las zonas de riesgo');
+    } finally {
+      setLoadingRiskZones(false);
+    }
+  }, [riskZones.length, loadingRiskZones, toast]);
+
+  const handleToggleRiskZones = useCallback((forcedValue) => {
+    setShowRiskZones((prev) => {
+      const next = typeof forcedValue === 'boolean' ? forcedValue : !prev;
+      if (next) loadRiskZones();
+      return next;
+    });
+  }, [loadRiskZones]);
+
+  const handleStartAddRiskZone = useCallback(() => {
+    if (!isAuthenticated) {
+      toast.warning('Inicia sesión para agregar zonas de riesgo en el mapa');
+      setLoginReason(null);
+      setShowLogin(true);
+      return;
+    }
+    setShowRiskZones(true);
+    loadRiskZones();
+    setPinMode('riskZone');
+    if (!isDesktop) setMenuOpen(false);
+  }, [isAuthenticated, isDesktop, loadRiskZones, toast]);
+
   /**
    * Load sponsored locations (only for free users).
    */
@@ -620,6 +668,11 @@ export default function App() {
       setDestFromMap({ ...coords });
       setPreviewDestination({ ...coords });
       setPinMode(null);
+    } else if (pinMode === 'riskZone') {
+      fxPinDrop();
+      setRiskZoneCoords({ lat: coords.lat, lng: coords.lng });
+      setPinMode(null);
+      setShowRiskZoneModal(true);
     }
   }, [pinMode]);
 
@@ -755,11 +808,15 @@ export default function App() {
 
     const backSub = CapApp.addListener('backButton', () => {
       if (showLegal) { setShowLegal(null); return; }
+      if (showRiskZoneModal) { setShowRiskZoneModal(false); return; }
+      if (showFaq) { setShowFaq(false); return; }
+      if (showDonation) { setShowDonation(false); return; }
       if (showLogin) { handleCloseLogin(); return; }
       if (showCommunity) { setShowCommunity(false); return; }
       if (selectedReport) { setSelectedReport(null); return; }
       if (showCaptureConfig) { setShowCaptureConfig(false); return; }
       if (liveNavOption) { handleCancelLiveNav(); return; }
+      if (pinMode) { setPinMode(null); return; }
       if (!isDesktop && menuOpen) { setMenuOpen(false); return; }
       if (navigationResult) { handleClearNavigation(); return; }
       if (selectedRoute) { handleClearSelectedRoute(); return; }
@@ -770,9 +827,10 @@ export default function App() {
       backSub.then((h) => h.remove()).catch(() => {});
     };
   }, [
-    nativeApp, showLegal, showLogin, showCommunity, selectedReport, showCaptureConfig,
-    liveNavOption, isDesktop, menuOpen, navigationResult, selectedRoute,
-    handleCloseLogin, handleCancelLiveNav, handleClearNavigation, handleClearSelectedRoute,
+    nativeApp, showLegal, showRiskZoneModal, showFaq, showDonation, showLogin, showCommunity,
+    selectedReport, showCaptureConfig, liveNavOption, pinMode, isDesktop, menuOpen,
+    navigationResult, selectedRoute, handleCloseLogin, handleCancelLiveNav,
+    handleClearNavigation, handleClearSelectedRoute,
   ]);
 
   if (nativeApp && authLoading) {
@@ -879,6 +937,9 @@ export default function App() {
         hasAndroidUpdate={androidUpdateAvailable}
         appVersion={installedVersionInfo.versionName}
         onDownloadAndroid={handleRequestAndroidDownload}
+        onOpenFaq={() => setShowFaq(true)}
+        onOpenDonation={() => setShowDonation(true)}
+        donationEnabled={publicConfig?.donation?.enabled !== false}
       />
 
       <div className="flex-1 flex relative overflow-hidden" style={{ marginTop: 56 }}>
@@ -886,6 +947,9 @@ export default function App() {
           routes={routes}
           isOpen={menuOpen}
           onDownloadAndroid={handleRequestAndroidDownload}
+          onOpenFaq={() => setShowFaq(true)}
+          onOpenDonation={() => setShowDonation(true)}
+          donationEnabled={publicConfig?.donation?.enabled !== false}
           onRouteSelect={handleRouteSelect}
           selectedRoute={selectedRoute}
           loadingRouteId={loadingRouteId}
@@ -1098,6 +1162,11 @@ export default function App() {
               onToggleRoadSafety={handleToggleRoadSafety}
               roadSafetyPoints={roadSafetyPoints}
               loadingRoadSafety={loadingRoadSafety}
+              showRiskZones={showRiskZones}
+              onToggleRiskZones={handleToggleRiskZones}
+              riskZones={riskZones}
+              loadingRiskZones={loadingRiskZones}
+              onStartAddRiskZone={handleStartAddRiskZone}
               locateBottomOffset={liveNavOption ? 214 : fabBottom}
               compactLocateFab={!isDesktop}
               hideLocateFab={hideMobileMapChrome}
@@ -1133,6 +1202,61 @@ export default function App() {
       )}
 
       <StorageNotice onShowPrivacy={() => setShowLegal('privacy')} />
+
+      <AndroidAppInviteBanner
+        blocked={Boolean(
+          showLogin ||
+          showLegal ||
+          showFaq ||
+          showDonation ||
+          showRiskZoneModal ||
+          releaseModal.open ||
+          showInstallGuide ||
+          showCommunity ||
+          liveNavOption ||
+          isCapturing ||
+          navigationResult ||
+          selectedRoute ||
+          hideMobileMapChrome ||
+          currentPage === 'admin'
+        )}
+        bottomOffset={hasQuickBar ? 148 : 16}
+        onOpenInstallGuide={() => setShowInstallGuide(true)}
+      />
+
+      <RiskZoneModal
+        isOpen={showRiskZoneModal}
+        initialCoords={riskZoneCoords}
+        userPosition={userPosition}
+        onPickOnMap={() => {
+          setShowRiskZoneModal(false);
+          setPinMode('riskZone');
+        }}
+        onClose={() => setShowRiskZoneModal(false)}
+        onCreated={(zone) => {
+          setShowRiskZones(true);
+          if (zone && zone._id) {
+            setRiskZones((prev) => [zone, ...prev.filter((z) => z._id !== zone._id)]);
+          } else {
+            loadRiskZones({ force: true });
+          }
+        }}
+      />
+
+      <FaqModal
+        isOpen={showFaq}
+        onClose={() => setShowFaq(false)}
+        onOpenInstallGuide={() => setShowInstallGuide(true)}
+        onShowLegal={setShowLegal}
+        onOpenDonation={publicConfig?.donation?.enabled !== false ? () => setShowDonation(true) : undefined}
+      />
+
+      <DonationModal
+        isOpen={showDonation}
+        donationConfig={publicConfig?.donation}
+        onClose={() => setShowDonation(false)}
+        onShowLegal={setShowLegal}
+      />
 
       <UpdateChangelogModal
         isOpen={releaseModal.open}

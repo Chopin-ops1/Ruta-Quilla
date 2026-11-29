@@ -5,7 +5,7 @@
  */
 
 import { useState, useRef, useEffect } from 'react';
-import { User, Crown, LogOut, Menu, X, ChevronDown, Shield, Sun, Moon, Search, Layers, Download, Volume2, VolumeX, Smartphone, Sparkles, MessageSquare } from 'lucide-react';
+import { User, Crown, LogOut, Menu, X, ChevronDown, Shield, Sun, Moon, Search, Layers, Download, Volume2, VolumeX, Smartphone, Sparkles, MessageSquare, HelpCircle, Heart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { isNativeApp } from '../utils/platform';
@@ -25,6 +25,9 @@ export default function Header({
   appVersion = '2.2.0',
   onDownloadAndroid,
   onOpenCommunity,
+  onOpenFaq,
+  onOpenDonation,
+  donationEnabled = true,
 }) {
   const { user, isAuthenticated, isPremium, logout, remainingFreeSearches, maxFreeSearches } = useAuth();
   const { isDark, toggleTheme } = useTheme();
@@ -287,6 +290,23 @@ export default function Header({
             <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z" />
           </svg>
         </a>
+
+        {!isAuthenticated && onOpenFaq && (
+          <button
+            type="button"
+            onClick={() => {
+              fxTap();
+              onOpenFaq();
+            }}
+            id="faq-header-btn"
+            aria-label="Preguntas frecuentes"
+            title="Preguntas frecuentes"
+            className="rq-icon-btn"
+            style={{ width: 30, height: 30, color: 'var(--caribe)' }}
+          >
+            <HelpCircle size={14} />
+          </button>
+        )}
 
         {!isAuthenticated && onOpenChangelog && (
           <button
@@ -670,6 +690,7 @@ export default function Header({
                     alignItems: 'center',
                     gap: 9,
                     border: 'none',
+                    borderBottom: '1px solid var(--border-color)',
                     background: 'transparent',
                     color: 'var(--text-secondary)',
                     fontSize: 12.5,
@@ -686,6 +707,73 @@ export default function Header({
                 >
                   <Shield size={14} /> Privacidad y Legal
                 </button>
+
+                {onOpenFaq && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowUserMenu(false);
+                      onOpenFaq();
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '10px 14px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 9,
+                      border: 'none',
+                      borderBottom: donationEnabled && onOpenDonation ? '1px solid var(--border-color)' : 'none',
+                      background: 'transparent',
+                      color: 'var(--text-secondary)',
+                      fontSize: 12.5,
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = 'var(--subtle-bg)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'transparent';
+                    }}
+                  >
+                    <HelpCircle size={14} color="var(--caribe)" /> Preguntas frecuentes
+                  </button>
+                )}
+
+                {donationEnabled && onOpenDonation && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowUserMenu(false);
+                      onOpenDonation();
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '10px 14px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 9,
+                      border: 'none',
+                      background: 'transparent',
+                      color: 'var(--mangle)',
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = 'var(--mangle-soft)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'transparent';
+                    }}
+                  >
+                    <Heart size={14} /> Apoyar el proyecto
+                  </button>
+                )}
 
                 <button
                   onClick={() => {

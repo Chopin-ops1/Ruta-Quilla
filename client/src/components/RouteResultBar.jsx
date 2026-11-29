@@ -23,6 +23,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { shareRouteSummary } from '../utils/platform';
+import { getEffectiveRouteFare, getTodayBarranquillaFare, formatCop } from '../utils/colombiaFare';
 import { fxTap } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
 
@@ -201,8 +202,16 @@ function RouteResultBarContent({
                 ~{selectedOpt.totalMinutes}
                 <span style={{ fontSize: 10, fontWeight: 500, color: 'var(--text-muted)', marginLeft: 1 }}>m</span>
               </div>
-              <div className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--brand)', marginTop: 2 }}>
-                ${selectedOpt.route.fare?.toLocaleString()}
+              <div
+                className="tabular-nums"
+                style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--brand)', marginTop: 2 }}
+                title={getTodayBarranquillaFare().label}
+              >
+                {formatCop(
+                  selectedOpt.isTransfer
+                    ? (selectedOpt.route.fare || getEffectiveRouteFare(selectedOpt.route))
+                    : getEffectiveRouteFare(selectedOpt.route)
+                )}
               </div>
             </div>
             <button
@@ -474,7 +483,11 @@ function RouteResultBarContent({
                               ~{opt.busMinutes}m en bus
                             </span>
                             <span className="tabular-nums text-[11px] font-bold" style={{ marginLeft: 'auto', color: 'var(--brand)' }}>
-                              ${opt.route.fare?.toLocaleString()}
+                              {formatCop(
+                                opt.isTransfer
+                                  ? (opt.route.fare || getEffectiveRouteFare(opt.route))
+                                  : getEffectiveRouteFare(opt.route)
+                              )}
                             </span>
                           </div>
                         )}

@@ -19,8 +19,11 @@ import {
   AlertOctagon,
   Flag,
   Loader2,
+  CheckCircle2,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
-import { reportAPI } from '../services/api';
+import { reportAPI, adminAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 
 const TYPE_META = {
@@ -50,6 +53,20 @@ export default function ReportsTab({ refreshTick = 0, onReportsMutated }) {
   const [filterType, setFilterType] = useState('all');
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [deleteReason, setDeleteReason] = useState('');
+  const [riskZones, setRiskZones] = useState([]);
+  const [loadingZones, setLoadingZones] = useState(true);
+
+  const loadRiskZones = useCallback(async () => {
+    setLoadingZones(true);
+    try {
+      const res = await adminAPI.getRiskZones();
+      setRiskZones(res?.data || []);
+    } catch {
+      // Silencioso si no hay zonas aún
+    } finally {
+      setLoadingZones(false);
+    }
+  }, []);
 
   const loadReports = useCallback(async () => {
     setLoading(true);
@@ -72,7 +89,28 @@ export default function ReportsTab({ refreshTick = 0, onReportsMutated }) {
 
   useEffect(() => {
     loadReports();
-  }, [loadReports, refreshTick]);
+    loadRiskZones();
+  }, [loadReports, loadRiskZones, refreshTick]);
+
+  const handleToggleZoneField = async (zone, field) => {
+    try {
+      await adminAPI.updateRiskZone(zone._id, { [field]: !zone[field] });
+      toast.success('Zona de riesgo actualizada');
+      loadRiskZones();
+    } catch (e) {
+      toast.error(e?.message || 'No se pudo actualizar la zona');
+    }
+  };
+
+  const handleDeleteZone = async (id) => {
+    try {
+      await adminAPI.deleteRiskZone(id);
+      toast.success('Zona de riesgo eliminada');
+      loadRiskZones();
+    } catch (e) {
+      toast.error(e?.message || 'No se pudo eliminar la zona');
+    }
+  };
 
   const handleDelete = useCallback(
     async (id) => {
@@ -335,6 +373,111 @@ export default function ReportsTab({ refreshTick = 0, onReportsMutated }) {
           </button>
         </div>
       )}
+
+      {/* Zonas de riesgo en el mapa */}
+      <div className="rq-card p-3.5 space-y-2.5 mt-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="rq-section-label">Capa del mapa</div>
+            <h3 className="font-display text-sm font-bold m-0" style={{ color: 'var(--text-primary)' }}>
+              Zonas de riesgo en Barranquilla ({riskZones.length})
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={loadRiskZones}
+            className="rq-icon-btn"
+            style={{ width: 28, height: 28 }}
+            aria-label="Actualizar zonas de riesgo"
+          >
+            <RefreshCw size={13} className={loadingZones ? 'animate-spin' : ''} />
+          </button>
+        </div>
+
+        {loadingZones ? (
+          <div className="py-4 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+            Cargando zonas de riesgo...
+          </div>
+        ) : riskZones.length === 0 ? (
+          <div className="py-3 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+            No hay zonas de riesgo registradas aún.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {riskZones.map((z) => (
+              <div
+                key={z._id}
+                className="p-2.5 rounded-xl flex items-center justify-between gap-2 flex-wrap"
+                style={{
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
+                  opacity: z.active ? 1 : 0.6,
+                }}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
+                      {z.name}
+                    </span>
+                    <span
+                      className="font-mono text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded"
+                      style={{
+                        background: z.severity === 'alto' ? 'var(--carnaval-soft)' : 'var(--brand-soft)',
+                        color: z.severity === 'alto' ? 'var(--carnaval)' : 'var(--brand)',
+                      }}
+                    >
+                      {z.category} · {z.severity}
+                    </span>
+                    {z.verified && (
+                      <span
+                        className="font-mono text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded"
+                        style={{ background: 'var(--mangle-soft)', color: 'var(--mangle)' }}
+                      >
+                        Verificada
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] m-0 mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    Por {z.createdByName || 'Pasajero'} · Radio {z.radiusMeters || 180} m
+                    {z.description ? ` · ${z.description}` : ''}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleZoneField(z, 'verified')}
+                    className="rq-chip"
+                    style={{ padding: '4px 8px', fontSize: 10.5, color: z.verified ? 'var(--mangle)' : 'var(--text-secondary)' }}
+                    title={z.verified ? 'Quitar verificación' : 'Marcar como verificada'}
+                  >
+                    <CheckCircle2 size={12} />
+                    {z.verified ? 'Verificada' : 'Verificar'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleZoneField(z, 'active')}
+                    className="rq-icon-btn"
+                    style={{ width: 28, height: 28 }}
+                    title={z.active ? 'Ocultar del mapa' : 'Mostrar en mapa'}
+                  >
+                    {z.active ? <Eye size={13} color="var(--caribe)" /> : <EyeOff size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteZone(z._id)}
+                    className="rq-icon-btn"
+                    style={{ width: 28, height: 28, color: 'var(--carnaval)' }}
+                    title="Eliminar zona"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

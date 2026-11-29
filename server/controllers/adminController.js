@@ -18,6 +18,7 @@ const Route = require('../models/RouteModel');
 const CapturedRoute = require('../models/CapturedRouteModel');
 const CompositeRoute = require('../models/CompositeRouteModel');
 const Report = require('../models/ReportModel');
+const RiskZone = require('../models/RiskZoneModel');
 const { getSystemConfig, updateSystemConfig } = require('../models/SystemConfigModel');
 const { AdminLog, CATEGORIES, logAdminAction } = require('../models/AdminLogModel');
 const { getTrafficData } = require('../middleware/trafficTracker');
@@ -1305,6 +1306,88 @@ async function unlockAllAccountsAdmin(req, res) {
   }
 }
 
+/**
+ * GET /api/admin/risk-zones
+ */
+async function getRiskZonesAdmin(req, res) {
+  try {
+    const zones = await RiskZone.find()
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .lean();
+    res.json({ success: true, data: zones });
+  } catch (error) {
+    console.error('Error listando zonas de riesgo (admin):', error);
+    res.status(500).json({ success: false, message: 'Error al listar zonas de riesgo' });
+  }
+}
+
+/**
+ * PATCH /api/admin/risk-zones/:id
+ */
+async function updateRiskZoneAdmin(req, res) {
+  try {
+    const { active, verified, severity, category, name, description, scheduleNote, radiusMeters } = req.body || {};
+    const zone = await RiskZone.findById(req.params.id);
+    if (!zone) {
+      return res.status(404).json({ success: false, message: 'Zona de riesgo no encontrada' });
+    }
+
+    if (typeof active === 'boolean') zone.active = active;
+    if (typeof verified === 'boolean') zone.verified = verified;
+    if (['bajo', 'medio', 'alto'].includes(severity)) zone.severity = severity;
+    if (['inundacion', 'inseguridad', 'vial', 'obra', 'otro'].includes(category)) zone.category = category;
+    if (typeof name === 'string' && name.trim().length >= 3) zone.name = name.trim().slice(0, 90);
+    if (typeof description === 'string') zone.description = description.trim().slice(0, 260);
+    if (typeof scheduleNote === 'string') zone.scheduleNote = scheduleNote.trim().slice(0, 100);
+    if (radiusMeters !== undefined && Number.isFinite(Number(radiusMeters))) {
+      zone.radiusMeters = Math.max(50, Math.min(1500, Math.round(Number(radiusMeters))));
+    }
+
+    await zone.save();
+
+    await logAdminAction({
+      req,
+      action: 'RISK_ZONE_UPDATE',
+      category: 'moderation',
+      targetType: 'RiskZone',
+      targetId: zone._id,
+      summary: `Zona de riesgo actualizada: ${zone.name} (activa=${zone.active}, verificada=${zone.verified})`,
+    });
+
+    res.json({ success: true, data: zone, message: 'Zona de riesgo actualizada' });
+  } catch (error) {
+    console.error('Error actualizando zona de riesgo:', error);
+    res.status(500).json({ success: false, message: 'Error al actualizar zona de riesgo' });
+  }
+}
+
+/**
+ * DELETE /api/admin/risk-zones/:id
+ */
+async function deleteRiskZoneAdmin(req, res) {
+  try {
+    const zone = await RiskZone.findByIdAndDelete(req.params.id);
+    if (!zone) {
+      return res.status(404).json({ success: false, message: 'Zona de riesgo no encontrada' });
+    }
+
+    await logAdminAction({
+      req,
+      action: 'RISK_ZONE_DELETE',
+      category: 'moderation',
+      targetType: 'RiskZone',
+      targetId: zone._id,
+      summary: `Zona de riesgo eliminada: ${zone.name}`,
+    });
+
+    res.json({ success: true, message: 'Zona de riesgo eliminada' });
+  } catch (error) {
+    console.error('Error eliminando zona de riesgo:', error);
+    res.status(500).json({ success: false, message: 'Error al eliminar zona de riesgo' });
+  }
+}
+
 module.exports = {
   getDashboardStats,
   getCapturedRoutes,
@@ -1330,4 +1413,7 @@ module.exports = {
   purgeUnverifiedUsersAdmin,
   revokeAllUserSessionsAdmin,
   unlockAllAccountsAdmin,
+  getRiskZonesAdmin,
+  updateRiskZoneAdmin,
+  deleteRiskZoneAdmin,
 };

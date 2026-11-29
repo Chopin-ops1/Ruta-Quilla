@@ -668,20 +668,43 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                     Volver al inicio de sesión
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={handleResend}
-                    disabled={resendCooldown > 0}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: resendCooldown > 0 ? 'var(--text-muted)' : 'var(--caribe)',
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                    }}
-                  >
-                    {resendCooldown > 0 ? `Reenviar en ${resendCooldown}s` : 'Reenviar código'}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleResend}
+                      disabled={resendCooldown > 0}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: resendCooldown > 0 ? 'var(--text-muted)' : 'var(--caribe)',
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {resendCooldown > 0 ? `Reenviar en ${resendCooldown}s` : 'Reenviar código'}
+                    </button>
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVerifyStep(false);
+                          setVerifyCode(['', '', '', '', '', '']);
+                          setLocalError('');
+                          setMode('register');
+                        }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--text-muted)',
+                          fontSize: 11.5,
+                          fontWeight: 500,
+                          textDecoration: 'underline',
+                        }}
+                      >
+                        ¿Escribiste mal tu correo? Corregir
+                      </button>
+                    </div>
+                  </>
                 )}
               </div>
             </div>

@@ -39,6 +39,8 @@ import {
   PanelLeftOpen,
   ChevronDown,
   Check,
+  AlertTriangle,
+  PlusCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -56,6 +58,7 @@ import {
 } from '../map/poiLayers';
 import { getWalkingRoute, getMultiStopRoute } from '../services/routingService';
 import { escapeHtml, safeColor } from '../utils/sanitize';
+import { getEffectiveRouteFare, getTodayBarranquillaFare } from '../utils/colombiaFare';
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
@@ -292,6 +295,11 @@ export default function MapComponent({
   onToggleRoadSafety,
   roadSafetyPoints = [],
   loadingRoadSafety = false,
+  showRiskZones = false,
+  onToggleRiskZones,
+  riskZones = [],
+  loadingRiskZones = false,
+  onStartAddRiskZone,
   locateBottomOffset = 44,
   compactLocateFab = false,
   hideLocateFab = false,
@@ -448,6 +456,8 @@ export default function MapComponent({
     selectedStops: emptyFC(),
     transmetroStops: emptyFC(),
     roadSafety: emptyFC(),
+    riskZonesPolygons: emptyFC(),
+    riskZonesCenters: emptyFC(),
     navWalkBoard: emptyFC(),
     navWalkAlight: emptyFC(),
     navBus: emptyFC(),
@@ -614,6 +624,83 @@ export default function MapComponent({
         }
       : emptyFC();
 
+  const riskZoneCategoryLabels = {
+    inundacion: 'Arroyo / Inundación',
+    inseguridad: 'Inseguridad',
+    vial: 'Riesgo vial',
+    obra: 'Obra / Cierre',
+    otro: 'Precaución',
+  };
+
+  const validRiskZones =
+    showRiskZones && Array.isArray(riskZones)
+      ? riskZones.filter(
+          (z) =>
+            z?.active !== false &&
+            Array.isArray(z?.location?.coordinates) &&
+            z.location.coordinates.length >= 2 &&
+            Number.isFinite(Number(z.location.coordinates[0])) &&
+            Number.isFinite(Number(z.location.coordinates[1]))
+        )
+      : [];
+
+  const riskZonesPolygonsGeoJSON =
+    validRiskZones.length > 0
+      ? {
+          type: 'FeatureCollection',
+          features: validRiskZones.map((z) => {
+            const lng = Number(z.location.coordinates[0]);
+            const lat = Number(z.location.coordinates[1]);
+            const circle = createCircleGeoJSON(lng, lat, Number(z.radiusMeters) || 180, 32);
+            return {
+              type: 'Feature',
+              properties: {
+                id: z._id,
+                name: z.name || 'Zona de riesgo',
+                category: z.category || 'otro',
+                categoryLabel: riskZoneCategoryLabels[z.category] || 'Precaución',
+                severity: z.severity || 'medio',
+                description: z.description || '',
+                scheduleNote: z.scheduleNote || '',
+                radiusMeters: Number(z.radiusMeters) || 180,
+                verified: Boolean(z.verified),
+                lat,
+                lng,
+              },
+              geometry: circle.features[0].geometry,
+            };
+          }),
+        }
+      : emptyFC();
+
+  const riskZonesCentersGeoJSON =
+    validRiskZones.length > 0
+      ? {
+          type: 'FeatureCollection',
+          features: validRiskZones.map((z) => {
+            const lng = Number(z.location.coordinates[0]);
+            const lat = Number(z.location.coordinates[1]);
+            return {
+              type: 'Feature',
+              properties: {
+                id: z._id,
+                name: z.name || 'Zona de riesgo',
+                category: z.category || 'otro',
+                categoryLabel: riskZoneCategoryLabels[z.category] || 'Precaución',
+                severity: z.severity || 'medio',
+                description: z.description || '',
+                scheduleNote: z.scheduleNote || '',
+                radiusMeters: Number(z.radiusMeters) || 180,
+                verified: Boolean(z.verified),
+                lat,
+                lng,
+              },
+              geometry: { type: 'Point', coordinates: [lng, lat] },
+            };
+          }),
+        }
+      : emptyFC();
+
   layerDataRef.current = {
     accuracy: accuracyGeoJSON,
     selectedVuelta: selectedVueltaGeoJSON,
@@ -621,6 +708,8 @@ export default function MapComponent({
     selectedStops: selectedRouteStopsGeoJSON,
     transmetroStops: transmetroStopsGeoJSON,
     roadSafety: roadSafetyGeoJSON,
+    riskZonesPolygons: riskZonesPolygonsGeoJSON,
+    riskZonesCenters: riskZonesCentersGeoJSON,
     navWalkBoard: navWalkBoardGeoJSON,
     navWalkAlight: navWalkAlightGeoJSON,
     navBus: navBusGeoJSON,
@@ -679,6 +768,8 @@ export default function MapComponent({
     upsertSource('user-accuracy', d.accuracy);
     upsertSource('pois', d.pois || emptyFC());
     upsertSource('road-safety', d.roadSafety || emptyFC());
+    upsertSource('risk-zones-polygons', d.riskZonesPolygons || emptyFC());
+    upsertSource('risk-zones-centers', d.riskZonesCenters || emptyFC());
     upsertSource('transmetro-stops', d.transmetroStops || emptyFC());
     upsertSource('selected-route-vuelta', d.selectedVuelta);
     upsertSource('selected-route-ida', d.selectedIda);
@@ -733,6 +824,82 @@ export default function MapComponent({
     const beforeRouteOverlay = map.getLayer('selected-route-vuelta-casing')
       ? 'selected-route-vuelta-casing'
       : undefined;
+
+    // Capa opcional: Zonas de riesgo en Barranquilla
+    if (!map.getLayer('risk-zones-fill')) {
+      map.addLayer(
+        {
+          id: 'risk-zones-fill',
+          type: 'fill',
+          source: 'risk-zones-polygons',
+          paint: {
+            'fill-color': [
+              'match',
+              ['get', 'severity'],
+              'alto',
+              '#E5484D',
+              'medio',
+              '#FFC21A',
+              '#3B8BF0',
+            ],
+            'fill-opacity': 0.16,
+          },
+        },
+        beforeRouteOverlay
+      );
+    }
+
+    if (!map.getLayer('risk-zones-outline')) {
+      map.addLayer(
+        {
+          id: 'risk-zones-outline',
+          type: 'line',
+          source: 'risk-zones-polygons',
+          paint: {
+            'line-color': [
+              'match',
+              ['get', 'severity'],
+              'alto',
+              '#E5484D',
+              'medio',
+              '#FFC21A',
+              '#3B8BF0',
+            ],
+            'line-width': 1.8,
+            'line-dasharray': [3, 2],
+            'line-opacity': 0.85,
+          },
+        },
+        beforeRouteOverlay
+      );
+    }
+
+    if (!map.getLayer('risk-zones-center')) {
+      map.addLayer(
+        {
+          id: 'risk-zones-center',
+          type: 'circle',
+          source: 'risk-zones-centers',
+          paint: {
+            'circle-color': [
+              'match',
+              ['get', 'severity'],
+              'alto',
+              '#E5484D',
+              'medio',
+              '#FFC21A',
+              '#3B8BF0',
+            ],
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 5, 14, 7, 16, 8.5],
+            'circle-stroke-width': 2,
+            'circle-stroke-color': layerStrokeColor,
+          },
+        },
+        beforeRouteOverlay
+      );
+    } else {
+      map.setPaintProperty('risk-zones-center', 'circle-stroke-color', layerStrokeColor);
+    }
 
     // Capa opcional: Seguridad Vial (semáforos + fotodetección)
     if (!map.getLayer('road-safety-circle')) {
@@ -1148,7 +1315,9 @@ export default function MapComponent({
       const name = escapeHtml(opt.route?.name || opt.route?.nombre || 'Ruta');
       const company = escapeHtml(opt.route?.company || opt.route?.operador || '');
       const dir = opt.direction === 'ida' ? 'Ida' : 'Vuelta';
-      const fare = escapeHtml((opt.route?.fare || 3700).toLocaleString());
+      const todayFare = getTodayBarranquillaFare();
+      const fareNum = opt.isTransfer ? (opt.route?.fare || getEffectiveRouteFare(opt.route)) : getEffectiveRouteFare(opt.route);
+      const fare = escapeHtml(fareNum.toLocaleString('es-CO'));
       showLinePopup(
         e.lngLat,
         `<div style="min-width:190px">
@@ -1158,7 +1327,7 @@ export default function MapComponent({
           </div>
           <div style="font-size:12px;color:var(--text-secondary);line-height:1.55">
             <div>${company} · <strong>${dir}</strong></div>
-            <div style="font-family:var(--font-mono);color:var(--brand);font-weight:700;margin-top:2px">$${fare} COP</div>
+            <div style="font-family:var(--font-mono);color:var(--brand);font-weight:700;margin-top:2px">$${fare} COP · ${escapeHtml(todayFare.shortLabel)}</div>
           </div>
         </div>`
       );
@@ -1175,7 +1344,8 @@ export default function MapComponent({
       const locLine = dirLabel === 'IDA'
         ? (r.origen ? `<div>Origen: ${escapeHtml(r.origen)}</div>` : '')
         : (r.destino ? `<div>Destino: ${escapeHtml(r.destino)}</div>` : '');
-      const fare = escapeHtml((r.fare || 3700).toLocaleString());
+      const todayFare = getTodayBarranquillaFare();
+      const fare = escapeHtml(getEffectiveRouteFare(r).toLocaleString('es-CO'));
       showLinePopup(
         e.lngLat,
         `<div style="min-width:200px">
@@ -1186,7 +1356,7 @@ export default function MapComponent({
           <div style="font-size:12px;color:var(--text-secondary);line-height:1.55">
             <div>${op} — <span style="color:${badgeColor};font-weight:700">${dirLabel}</span></div>
             ${locLine}
-            <div style="font-family:var(--font-mono);color:var(--brand);font-weight:700;margin-top:2px">$${fare} COP</div>
+            <div style="font-family:var(--font-mono);color:var(--brand);font-weight:700;margin-top:2px">$${fare} COP · ${escapeHtml(todayFare.shortLabel)}</div>
           </div>
         </div>`
       );
@@ -1200,7 +1370,8 @@ export default function MapComponent({
       const name = escapeHtml(sr.name || 'Ruta 2');
       const company = escapeHtml(sr.company || '');
       const dir = opt.transfer.secondDirection === 'ida' ? 'Ida' : 'Vuelta';
-      const fare = escapeHtml((sr.fare || 3700).toLocaleString());
+      const todayFare = getTodayBarranquillaFare();
+      const fare = escapeHtml(getEffectiveRouteFare(sr).toLocaleString('es-CO'));
       showLinePopup(
         e.lngLat,
         `<div style="min-width:190px">
@@ -1210,7 +1381,7 @@ export default function MapComponent({
           </div>
           <div style="font-size:12px;color:var(--text-secondary);line-height:1.55">
             <div>${company} (Transbordo) · <strong>${dir}</strong></div>
-            <div style="font-family:var(--font-mono);color:var(--brand);font-weight:700;margin-top:2px">$${fare} COP</div>
+            <div style="font-family:var(--font-mono);color:var(--brand);font-weight:700;margin-top:2px">$${fare} COP · ${escapeHtml(todayFare.shortLabel)}</div>
           </div>
         </div>`
       );
@@ -1454,6 +1625,36 @@ export default function MapComponent({
       });
     });
 
+    const handleRiskZoneClick = (e) => {
+      if (pinModeRef.current || e.originalEvent?._poiHandled) return;
+      const feat = e.features?.[0];
+      if (!feat) return;
+      if (e.originalEvent) e.originalEvent._poiHandled = true;
+      const props = feat.properties || {};
+      const lng = Number(props.lng ?? e.lngLat.lng);
+      const lat = Number(props.lat ?? e.lngLat.lat);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const sevColor =
+        props.severity === 'alto' ? '#E5484D' : props.severity === 'medio' ? '#FFC21A' : '#3B8BF0';
+      const sevLabel =
+        props.severity === 'alto' ? 'Riesgo alto' : props.severity === 'medio' ? 'Riesgo medio' : 'Precaución';
+      const verifiedTag = props.verified === true || props.verified === 'true' ? ' · Verificada' : '';
+
+      openPointCardPopup({
+        lng,
+        lat,
+        badgeText: `${props.categoryLabel || 'Zona de riesgo'} · ${sevLabel}${verifiedTag}`,
+        badgeColor: sevColor,
+        titleText: props.name || 'Zona de riesgo',
+        subtitleText: [props.scheduleNote, props.description].filter(Boolean).join(' · ') || `Radio aprox. ${props.radiusMeters || 180} m`,
+        metaText: 'Información comunitaria referencial',
+      });
+    };
+
+    map.on('click', 'risk-zones-center', handleRiskZoneClick);
+    map.on('click', 'risk-zones-fill', handleRiskZoneClick);
+
     const handlePoiClick = (e) => {
       if (pinModeRef.current || e.originalEvent?._poiHandled) return;
       const feat = e.features?.[0];
@@ -1491,7 +1692,7 @@ export default function MapComponent({
       map.on('click', layerId, handlePoiClick);
     });
 
-    ['nav-bus-line', 'nav-bus-2-line', 'selected-route-ida-line', 'selected-route-vuelta-line', 'selected-route-stops-layer', 'transmetro-stops-circle', 'road-safety-circle', ...POI_LAYER_IDS].forEach((layerId) => {
+    ['nav-bus-line', 'nav-bus-2-line', 'selected-route-ida-line', 'selected-route-vuelta-line', 'selected-route-stops-layer', 'transmetro-stops-circle', 'road-safety-circle', 'risk-zones-center', ...POI_LAYER_IDS].forEach((layerId) => {
       map.on('mouseenter', layerId, () => {
         if (!pinModeRef.current) map.getCanvas().style.cursor = 'pointer';
       });
@@ -1659,6 +1860,8 @@ export default function MapComponent({
     transmetroStops,
     showRoadSafety,
     roadSafetyPoints,
+    showRiskZones,
+    riskZones,
   ]);
 
   // ---- Close stale line/stop popups when switching selected route ----
@@ -2327,14 +2530,14 @@ export default function MapComponent({
           <button
             type="button"
             id="map-layers-toggle-btn"
-            className={`map-dock-btn${layersOpen || showTransmetroStops || showRoadSafety ? ' active-cyan' : ''}`}
+            className={`map-dock-btn${layersOpen || showTransmetroStops || showRoadSafety || showRiskZones ? ' active-cyan' : ''}`}
             onClick={() => setLayersOpen((prev) => !prev)}
             title="Capas del mapa"
             aria-label="Configurar capas del mapa"
             style={{ position: 'relative' }}
           >
             <Layers size={16} />
-            {(showTransmetroStops || showRoadSafety) && <span className="map-dock-indicator" />}
+            {(showTransmetroStops || showRoadSafety || showRiskZones) && <span className="map-dock-indicator" />}
           </button>
         </div>
 
@@ -2409,6 +2612,49 @@ export default function MapComponent({
               </div>
               <span className={`map-layer-switch brand${showRoadSafety ? ' active' : ''}`} />
             </button>
+
+            <button
+              type="button"
+              id="layer-toggle-risk-zones"
+              onClick={() => onToggleRiskZones?.()}
+              className="map-layer-row"
+            >
+              <div className="min-w-0 flex-1 text-left">
+                <div className="map-layer-title flex items-center gap-1.5">
+                  <AlertTriangle size={12} color="var(--carnaval)" />
+                  <span>Zonas de riesgo</span>
+                  {loadingRiskZones && <Loader2 size={11} className="animate-spin" color="var(--carnaval)" />}
+                </div>
+                <div className="map-layer-sub">
+                  {riskZones.length > 0
+                    ? `${riskZones.length} zonas reportadas en Barranquilla`
+                    : 'Arroyos, obras o sectores de precaución'}
+                </div>
+              </div>
+              <span className={`map-layer-switch${showRiskZones ? ' active' : ''}`} style={showRiskZones ? { background: 'var(--carnaval)' } : undefined} />
+            </button>
+
+            {onStartAddRiskZone && (
+              <div className="px-2.5 pt-1.5 pb-2" style={{ borderTop: '1px solid var(--border-color)' }}>
+                <button
+                  type="button"
+                  id="add-risk-zone-btn"
+                  onClick={() => {
+                    setLayersOpen(false);
+                    onStartAddRiskZone();
+                  }}
+                  className="w-full py-1.5 px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  style={{
+                    background: 'var(--carnaval-soft)',
+                    color: 'var(--carnaval)',
+                    border: '1px solid color-mix(in srgb, var(--carnaval) 35%, transparent)',
+                  }}
+                >
+                  <PlusCircle size={12} />
+                  Agregar zona de riesgo
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -2635,7 +2881,11 @@ export default function MapComponent({
           }}
         >
           <MapPin size={14} color={pinMode === 'origin' ? '#1F9D6B' : '#E5484D'} />
-          <span>Toca el mapa para marcar {pinMode === 'origin' ? 'el origen' : 'el destino'}</span>
+          <span>
+            {pinMode === 'riskZone'
+              ? 'Toca el punto exacto en el mapa para la zona de riesgo'
+              : `Toca el mapa para marcar ${pinMode === 'origin' ? 'el origen' : 'el destino'}`}
+          </span>
         </div>
       )}
     </div>

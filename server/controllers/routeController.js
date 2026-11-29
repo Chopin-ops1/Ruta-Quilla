@@ -22,10 +22,13 @@ const {
   getOfficialStopsForRoute,
   findNearestOfficialStop,
 } = require('../services/transmetroStopsService');
+const {
+  getTodayBarranquillaFare,
+  getEffectiveRouteFare,
+} = require('../utils/colombiaFare');
 
 function getDefaultFare() {
-  const colombiaNow = new Date(Date.now() - 5 * 60 * 60 * 1000);
-  return colombiaNow.getUTCDay() === 0 ? 3800 : 3700;
+  return getTodayBarranquillaFare().fare;
 }
 
 /**
@@ -510,7 +513,6 @@ async function navigateRoute(req, res) {
 
     // Max walking distance to consider a route reachable (1.5 km)
     const MAX_WALK = 1500;
-    const defaultFare = getDefaultFare();
 
     // 1) Find all active routes whose LineString passes near the origin (check both ida and regreso)
     const nearOriginIda = await Route.aggregate([
@@ -604,7 +606,7 @@ async function navigateRoute(req, res) {
           esIntermunicipal: Boolean(route.esIntermunicipal),
           horarios: route.horarios || null,
           metodosPago: route.metodosPago || [],
-          fare: route.fare || defaultFare,
+          fare: getEffectiveRouteFare(route),
         },
         direction: dir,
         boardPoint: {
@@ -739,8 +741,8 @@ async function navigateRoute(req, res) {
           const bus1Min = Math.ceil(bus1Dist / 250);
           const bus2Min = Math.ceil(bus2Dist / 250);
           const totalBusMinutes = bus1Min + bus2Min;
-          const fareA = legA.routeA.fare || defaultFare;
-          const fareB = legB.routeB.fare || defaultFare;
+          const fareA = getEffectiveRouteFare(legA.routeA);
+          const fareB = getEffectiveRouteFare(legB.routeB);
           const combinedFare = fareA + fareB;
           const sistemasNoIntegrados = (legA.routeA.sistema || 'urbano') !== (legB.routeB.sistema || 'urbano');
           const transferBoardStop =
