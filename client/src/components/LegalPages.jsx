@@ -62,7 +62,7 @@ function PrivacyContent() {
           El responsable del tratamiento de los datos personales es el equipo titular del proyecto RutaQuilla, con
           domicilio en Barranquilla, Atlántico, Colombia. Correo oficial para consultas, reclamos, ejercicio de derechos
           de Habeas Data y asuntos de privacidad:{' '}
-          <strong style={{ color: 'var(--caribe)' }}>barrazaseguradaniel@gmail.com</strong>.
+          <strong style={{ color: 'var(--caribe)' }}>privacidad@rutaquilla.me</strong>.
         </p>
       </Section>
 
@@ -120,7 +120,7 @@ function PrivacyContent() {
       <Section title="6. Derechos del Titular (ARCO) y Plazos Legales de PQR">
         <p>Como titular de datos personales en Colombia tienes derecho a <strong>Conocer, Actualizar, Rectificar y Suprimir</strong> tus datos, así como a <strong>revocar la autorización</strong> otorgada (salvo deber legal o contractual de conservación) y presentar quejas ante la <strong>Superintendencia de Industria y Comercio (SIC)</strong> tras agotar el reclamo directo.</p>
         <ul>
-          <li><strong>Canal de atención:</strong> escribe a <strong style={{ color: 'var(--caribe)' }}>barrazaseguradaniel@gmail.com</strong> desde tu correo registrado con el asunto <em>«Solicitud Habeas Data — RutaQuilla»</em>.</li>
+          <li><strong>Canal de atención:</strong> escribe a <strong style={{ color: 'var(--caribe)' }}>privacidad@rutaquilla.me</strong> desde tu correo registrado con el asunto <em>«Solicitud Habeas Data — RutaQuilla»</em>.</li>
           <li><strong>Consultas (Art. 14 Ley 1581):</strong> serán atendidas en un máximo de <strong>diez (10) días hábiles</strong> (prorrogables por 5 días hábiles adicionales informando los motivos).</li>
           <li><strong>Reclamos de rectificación o supresión (Art. 15 Ley 1581):</strong> serán resueltos en un máximo de <strong>quince (15) días hábiles</strong> (prorrogables por 8 días hábiles adicionales previa notificación).</li>
         </ul>
@@ -257,7 +257,7 @@ function TermsContent() {
         <p>
           Estos Términos se rigen por las leyes de la <strong>República de Colombia</strong>. Toda controversia se
           someterá a los jueces y autoridades competentes de la ciudad de <strong>Barranquilla, Atlántico</strong>.
-          Contacto: <strong style={{ color: 'var(--caribe)' }}>barrazaseguradaniel@gmail.com</strong>.
+          Contacto: <strong style={{ color: 'var(--caribe)' }}>privacidad@rutaquilla.me</strong>.
         </p>
       </Section>
     </div>
