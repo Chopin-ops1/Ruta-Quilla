@@ -4,33 +4,33 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.2.0';
-export const LOCAL_ANDROID_VERSION_CODE = 7;
+export const LOCAL_APP_VERSION = '2.3.0';
+export const LOCAL_ANDROID_VERSION_CODE = 8;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.2.0 ya está disponible',
-  summary: 'Botón Mi Ubicación estilo mapa, nueva pantalla de Comunidad y Foros, y acceso rápido con Google.',
+  title: 'RutaQuilla 2.3.0 ya está disponible',
+  summary: 'Zonas de riesgo en el mapa, tarifa automática por día y festivos, Preguntas Frecuentes y apartado de apoyo.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-11-28',
+  publishedAt: '2026-11-29',
   highlights: [
     {
-      category: 'Diseño',
-      text: 'Botón flotante Mi Ubicación para centrarte en el mapa y fijar tu punto de partida con un toque.',
-    },
-    {
       category: 'Rutas',
-      text: 'Nueva pantalla de Comunidad y Foros para preguntar qué bus te sirve, avisar desvíos y compartir rutas.',
+      text: 'Tarifa del pasaje actualizada automáticamente según el día ($3.700 Lun–Sáb · $3.800 domingos y festivos).',
     },
     {
       category: 'Seguridad',
-      text: 'Opción para registrarte e iniciar sesión directamente con tu cuenta de Google en web y Android.',
+      text: 'Nueva capa de Zonas de riesgo en Barranquilla para reportar y consultar arroyos, obras o sectores de precaución.',
+    },
+    {
+      category: 'Diseño',
+      text: 'Centro de Preguntas Frecuentes (FAQ), textos legales actualizados y apartado de apoyo voluntario al proyecto.',
     },
     {
       category: 'Mejoras',
-      text: 'Interfaz más limpia sin recargar el mapa mientras navegas por la ciudad.',
+      text: 'Opción para corregir el correo al verificar cuenta y mejoras generales de estabilidad.',
     },
   ],
 };

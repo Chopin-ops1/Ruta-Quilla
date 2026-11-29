@@ -86,12 +86,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.2.0', trim: true },
-      androidVersionCode: { type: Number, default: 7 },
-      title: { type: String, default: 'Nueva versión de RutaQuilla', trim: true },
+      versionName: { type: String, default: '2.3.0', trim: true },
+      androidVersionCode: { type: Number, default: 8 },
+      title: { type: String, default: 'RutaQuilla 2.3.0 ya está disponible', trim: true },
       summary: {
         type: String,
-        default: 'Botón Mi Ubicación estilo mapa, pantalla de Comunidad y Foros, y acceso rápido con Google.',
+        default: 'Zonas de riesgo en el mapa, tarifa automática por día y festivos, Preguntas Frecuentes y apartado de apoyo.',
         trim: true,
       },
       downloadUrl: {
@@ -99,7 +99,7 @@ const SystemConfigSchema = new mongoose.Schema(
         default: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-11-27', trim: true },
+      publishedAt: { type: String, default: '2026-11-29', trim: true },
       highlights: {
         type: [
           {
@@ -144,28 +144,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.2.0',
-  androidVersionCode: 7,
-  title: 'RutaQuilla 2.2.0 ya está disponible',
-  summary: 'Botón Mi Ubicación estilo mapa, nueva pantalla de Comunidad y Foros, y acceso con Google.',
+  versionName: '2.3.0',
+  androidVersionCode: 8,
+  title: 'RutaQuilla 2.3.0 ya está disponible',
+  summary: 'Zonas de riesgo en el mapa, tarifa automática por día y festivos, Preguntas Frecuentes y apartado de apoyo.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
-  publishedAt: '2026-11-28',
+  publishedAt: '2026-11-29',
   highlights: [
     {
-      category: 'Diseño',
-      text: 'Botón flotante Mi Ubicación para centrarte en el mapa y fijar tu punto de partida con un toque.',
-    },
-    {
       category: 'Rutas',
-      text: 'Nueva pantalla de Comunidad y Foros para preguntar qué bus te sirve, avisar desvíos y compartir rutas.',
+      text: 'Tarifa del pasaje actualizada automáticamente según el día ($3.700 Lun–Sáb · $3.800 domingos y festivos).',
     },
     {
       category: 'Seguridad',
-      text: 'Opción para registrarte e iniciar sesión directamente con tu cuenta de Google en web y Android.',
+      text: 'Nueva capa de Zonas de riesgo en Barranquilla para reportar y consultar arroyos, obras o sectores de precaución.',
+    },
+    {
+      category: 'Diseño',
+      text: 'Centro de Preguntas Frecuentes (FAQ), textos legales actualizados y apartado de apoyo voluntario al proyecto.',
     },
     {
       category: 'Mejoras',
-      text: 'Interfaz más limpia sin recargar el mapa mientras navegas por la ciudad.',
+      text: 'Opción para corregir el correo al verificar cuenta y mejoras generales de estabilidad.',
     },
   ],
 };
