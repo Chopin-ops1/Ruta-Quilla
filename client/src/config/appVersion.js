@@ -12,25 +12,21 @@ export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
   title: 'RutaQuilla 2.4.0 ya está disponible',
-  summary: 'Blindaje completo de seguridad, telemetría mejorada, recordatorio diario de comunidad (@ruta.quilla) y mejoras de estabilidad.',
+  summary: 'Mayor protección para tu cuenta, novedades de comunidad (@ruta.quilla) y mejor rendimiento en Web y Android.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
   publishedAt: '2026-12-01',
   highlights: [
     {
-      category: 'Seguridad',
-      text: 'Endurecimiento completo de sesiones, 2FA también con Google y protección contra ataques en toda la plataforma.',
-    },
-    {
       category: 'Comunidad',
-      text: 'Recordatorio diario de comunidad para seguir @ruta.quilla en Instagram y apoyar el proyecto.',
+      text: 'Nuevo acceso directo para seguir las novedades de rutas en @ruta.quilla y apoyar el proyecto.',
     },
     {
-      category: 'Panel Admin',
-      text: 'Nueva telemetría persistente (24h/7d/30d), revamp visual y Estudio de Marketing automático.',
+      category: 'Seguridad',
+      text: 'Mayor protección para tu cuenta y tus sesiones al navegar o iniciar sesión con Google.',
     },
     {
       category: 'Mejoras',
-      text: 'Optimización general en versión web, PWA móvil y app Android nativa.',
+      text: 'Optimización general de velocidad y estabilidad en versión web, móvil y app Android.',
     },
   ],
 };
