@@ -256,6 +256,13 @@ export default function AndroidAuthScreen({ onShowLegal }) {
     try {
       const nativeRes = await signInWithGoogleNative(googleClientId);
       const authRes = await loginWithGoogle(nativeRes.idToken);
+      if (authRes?.requiresTwoFactor) {
+        setTwoFactorStep(true);
+        setVerifyEmailAddr(authRes.email || '');
+        setVerifyCode(['', '', '', '', '', '']);
+        setVerifyStep(true);
+        return;
+      }
       fxLoginSuccess();
       const userName = authRes?.data?.user?.name || nativeRes?.name || 'viajero';
       toast.success(`¡Bienvenido, ${userName}!`);

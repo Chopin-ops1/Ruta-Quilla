@@ -38,11 +38,15 @@ const mapRoutes = require('./routes/mapRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const communityRoutes = require('./routes/communityRoutes');
 const reportRoutes = require('./routes/reportRoutes');
+const marketingRoutes = require('./routes/marketingRoutes');
 
 // Traffic tracker middleware
-const { trafficTracker } = require('./middleware/trafficTracker');
+const { trafficTracker, flushTelemetry } = require('./middleware/trafficTracker');
+const { startSocialScheduler } = require('./services/socialScheduler');
+const { stripDangerousKeys, preventParamPollution, noStoreHeaders } = require('./middleware/security');
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000;
 
@@ -99,8 +103,17 @@ app.use(helmet({
     },
   },
   crossOriginEmbedderPolicy: false,
+  hsts: isProduction ? { maxAge: 31536000, includeSubDomains: true, preload: true } : false,
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }));
+
+app.use((req, res, next) => {
+  res.setHeader(
+    'Permissions-Policy',
+    'camera=(), microphone=(), payment=(), usb=(), geolocation=(self)'
+  );
+  next();
+});
 
 /**
  * Compresión gzip: Reduce el tamaño de las respuestas HTTP.
@@ -211,6 +224,7 @@ const captureLimiter = rateLimit({
 });
 
 app.use('/api/users/login', authLimiter);
+app.use('/api/users/google', authLimiter);
 app.use('/api/users/register', authLimiter);
 app.use('/api/users/verify', authLimiter);
 app.use('/api/users/verify-2fa', authLimiter);
@@ -235,6 +249,10 @@ app.use(express.urlencoded({ extended: true, limit: '200kb' }));
 
 // Sanitize MongoDB query operators from user input (prevent NoSQL injection)
 app.use(mongoSanitize({ replaceWith: '_' }));
+app.use(stripDangerousKeys);
+app.use(preventParamPollution);
+app.use('/api/admin', noStoreHeaders);
+app.use('/api/users', noStoreHeaders);
 
 // Logging de requests en desarrollo
 if (process.env.NODE_ENV !== 'production') {
@@ -254,6 +272,7 @@ app.use('/api/maps', mapRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/community', communityRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/marketing', marketingRoutes);
 
 // Endpoint de ping ultraligero para health checks de Render
 // y para cron jobs de keep-alive (respuesta mínima, sin consulta a DB)
@@ -417,6 +436,7 @@ async function startServer() {
 
     // Paso 2: Poblar datos de demostración
     await seedDatabase();
+    startSocialScheduler();
 
     // Paso 3: Iniciar servidor HTTP vinculando explícitamente a 0.0.0.0 para plataformas Cloud
     const server = app.listen(PORT, '0.0.0.0', () => {
@@ -436,6 +456,7 @@ async function startServer() {
     const gracefulShutdown = async (signal) => {
       console.log(`\n${signal} recibido. Cerrando servidor...`);
       server.close(async () => {
+        await flushTelemetry();
         await disconnectDatabase();
         console.log('👋 Servidor cerrado correctamente');
         process.exit(0);

@@ -8,6 +8,7 @@
  */
 
 const mongoose = require('mongoose');
+const crypto = require('crypto');
 
 const SystemConfigSchema = new mongoose.Schema(
   {
@@ -86,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.3.0', trim: true },
-      androidVersionCode: { type: Number, default: 8 },
-      title: { type: String, default: 'RutaQuilla 2.3.0 ya está disponible', trim: true },
+      versionName: { type: String, default: '2.4.0', trim: true },
+      androidVersionCode: { type: Number, default: 9 },
+      title: { type: String, default: 'RutaQuilla 2.4.0 ya está disponible', trim: true },
       summary: {
         type: String,
-        default: 'Zonas de riesgo en el mapa, tarifa automática por día y festivos, Preguntas Frecuentes y apartado de apoyo.',
+        default: 'Blindaje completo de seguridad, telemetría mejorada, recordatorio diario de comunidad (@ruta.quilla) y mejoras de estabilidad.',
         trim: true,
       },
       downloadUrl: {
@@ -99,7 +100,7 @@ const SystemConfigSchema = new mongoose.Schema(
         default: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-11-29', trim: true },
+      publishedAt: { type: String, default: '2026-12-01', trim: true },
       highlights: {
         type: [
           {
@@ -126,6 +127,32 @@ const SystemConfigSchema = new mongoose.Schema(
       llaveBreB: { type: String, default: '0093752088', trim: true, maxlength: 80 },
       accountHolder: { type: String, default: 'Rutaquilla · Daniel Barraza', trim: true, maxlength: 80 },
     },
+    dailyReminder: {
+      enabled: { type: Boolean, default: true },
+      instagramHandle: { type: String, default: '@ruta.quilla', trim: true, maxlength: 60 },
+      instagramUrl: { type: String, default: 'https://instagram.com/ruta.quilla', trim: true, maxlength: 220 },
+      title: { type: String, default: '¡Gracias por moverte con RutaQuilla!', trim: true, maxlength: 90 },
+      message: {
+        type: String,
+        default: 'RutaQuilla es gratis e independiente para toda Barranquilla. Síguenos en Instagram para novedades de rutas y apóyanos si puedes para mantener los servidores 24/7.',
+        trim: true,
+        maxlength: 320,
+      },
+      donationCtaLabel: { type: String, default: 'Apoyar con una donación', trim: true, maxlength: 50 },
+      instagramCtaLabel: { type: String, default: 'Seguir en Instagram', trim: true, maxlength: 50 },
+    },
+    marketing: {
+      enabled: { type: Boolean, default: true },
+      publishHourColombia: { type: Number, default: 10, min: 0, max: 23 },
+      publicBaseUrl: {
+        type: String,
+        default: 'https://rutaquilla-api.onrender.com',
+        trim: true,
+        maxlength: 220,
+      },
+      zapierWebhookUrl: { type: String, default: '', trim: true, maxlength: 300 },
+      zapierFeedSecret: { type: String, default: '', trim: true, maxlength: 80 },
+    },
     updatedBy: {
       type: String,
       default: '',
@@ -144,28 +171,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.3.0',
-  androidVersionCode: 8,
-  title: 'RutaQuilla 2.3.0 ya está disponible',
-  summary: 'Zonas de riesgo en el mapa, tarifa automática por día y festivos, Preguntas Frecuentes y apartado de apoyo.',
+  versionName: '2.4.0',
+  androidVersionCode: 9,
+  title: 'RutaQuilla 2.4.0 ya está disponible',
+  summary: 'Blindaje completo de seguridad, telemetría mejorada, recordatorio diario de comunidad (@ruta.quilla) y mejoras de estabilidad.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
-  publishedAt: '2026-11-29',
+  publishedAt: '2026-12-01',
   highlights: [
     {
-      category: 'Rutas',
-      text: 'Tarifa del pasaje actualizada automáticamente según el día ($3.700 Lun–Sáb · $3.800 domingos y festivos).',
-    },
-    {
       category: 'Seguridad',
-      text: 'Nueva capa de Zonas de riesgo en Barranquilla para reportar y consultar arroyos, obras o sectores de precaución.',
+      text: 'Endurecimiento completo de sesiones, 2FA también con Google y protección contra ataques en toda la plataforma.',
     },
     {
-      category: 'Diseño',
-      text: 'Centro de Preguntas Frecuentes (FAQ), textos legales actualizados y apartado de apoyo voluntario al proyecto.',
+      category: 'Comunidad',
+      text: 'Recordatorio diario de comunidad para seguir @ruta.quilla en Instagram y apoyar el proyecto.',
+    },
+    {
+      category: 'Panel Admin',
+      text: 'Nueva telemetría persistente (24h/7d/30d), revamp visual y Estudio de Marketing automático.',
     },
     {
       category: 'Mejoras',
-      text: 'Opción para corregir el correo al verificar cuenta y mejoras generales de estabilidad.',
+      text: 'Optimización general en versión web, PWA móvil y app Android nativa.',
     },
   ],
 };
@@ -231,6 +258,47 @@ function normalizeDonation(raw) {
   };
 }
 
+function normalizeDailyReminder(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const rawUrl = String(r.instagramUrl || 'https://instagram.com/ruta.quilla').trim().slice(0, 220);
+  const safeUrl = /^https:\/\//i.test(rawUrl) ? rawUrl : 'https://instagram.com/ruta.quilla';
+  const rawHandle = String(r.instagramHandle || '@ruta.quilla').trim().slice(0, 60) || '@ruta.quilla';
+  return {
+    enabled: r.enabled !== false,
+    instagramHandle: rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`,
+    instagramUrl: safeUrl,
+    title: String(r.title || '¡Gracias por moverte con RutaQuilla!').trim().slice(0, 90) || '¡Gracias por moverte con RutaQuilla!',
+    message:
+      String(
+        r.message ||
+          'RutaQuilla es gratis e independiente para toda Barranquilla. Síguenos en Instagram para novedades de rutas y apóyanos si puedes para mantener los servidores 24/7.'
+      )
+        .trim()
+        .slice(0, 320),
+    donationCtaLabel: String(r.donationCtaLabel || 'Apoyar con una donación').trim().slice(0, 50) || 'Apoyar con una donación',
+    instagramCtaLabel: String(r.instagramCtaLabel || 'Seguir en Instagram').trim().slice(0, 50) || 'Seguir en Instagram',
+  };
+}
+
+function normalizeMarketing(raw, existingSecret = '') {
+  const m = raw && typeof raw === 'object' ? raw : {};
+  const rawBase = String(m.publicBaseUrl || 'https://rutaquilla-api.onrender.com').trim().replace(/\/+$/, '').slice(0, 220);
+  const safeBase = /^https?:\/\//i.test(rawBase) ? rawBase : 'https://rutaquilla-api.onrender.com';
+  const rawHook = String(m.zapierWebhookUrl || '').trim().slice(0, 300);
+  const safeHook = /^https:\/\//i.test(rawHook) ? rawHook : '';
+  const rawHour = Number(m.publishHourColombia);
+  const safeHour = Number.isFinite(rawHour) ? Math.max(0, Math.min(23, Math.round(rawHour))) : 10;
+  const secret = String(m.zapierFeedSecret || existingSecret || '').trim().slice(0, 80);
+
+  return {
+    enabled: m.enabled !== false,
+    publishHourColombia: safeHour,
+    publicBaseUrl: safeBase,
+    zapierWebhookUrl: safeHook,
+    zapierFeedSecret: secret,
+  };
+}
+
 function normalizeConfigDoc(doc) {
   return {
     registrationEnabled: doc?.registrationEnabled !== false,
@@ -256,6 +324,8 @@ function normalizeConfigDoc(doc) {
       : [],
     appRelease: normalizeAppRelease(doc?.appRelease),
     donation: normalizeDonation(doc?.donation),
+    dailyReminder: normalizeDailyReminder(doc?.dailyReminder),
+    marketing: normalizeMarketing(doc?.marketing),
     updatedBy: doc?.updatedBy || '',
     updatedAt: doc?.updatedAt || null,
   };
@@ -383,6 +453,19 @@ async function updateSystemConfig(patch = {}, adminEmail = '') {
     safeSet.donation = normalizeDonation(patch.donation);
   }
 
+  if (patch.dailyReminder && typeof patch.dailyReminder === 'object') {
+    safeSet.dailyReminder = normalizeDailyReminder(patch.dailyReminder);
+  }
+
+  if (patch.marketing && typeof patch.marketing === 'object') {
+    const existing = await SystemConfig.findOne({ key: 'global' }).select('marketing.zapierFeedSecret').lean();
+    const currentSecret = existing?.marketing?.zapierFeedSecret || crypto.randomBytes(18).toString('hex');
+    const nextSecret = patch.marketing.rotateFeedSecret
+      ? crypto.randomBytes(18).toString('hex')
+      : currentSecret;
+    safeSet.marketing = normalizeMarketing({ ...patch.marketing, zapierFeedSecret: nextSecret }, currentSecret);
+  }
+
   if (adminEmail) {
     safeSet.updatedBy = String(adminEmail).trim().slice(0, 120);
   }
@@ -403,4 +486,5 @@ module.exports = {
   getSystemConfig,
   updateSystemConfig,
   invalidateSystemConfigCache,
+  normalizeDailyReminder,
 };

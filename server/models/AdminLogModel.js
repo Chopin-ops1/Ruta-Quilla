@@ -12,7 +12,7 @@
 
 const mongoose = require('mongoose');
 
-const CATEGORIES = ['route', 'user', 'capture', 'report', 'security', 'system'];
+const CATEGORIES = ['route', 'user', 'capture', 'report', 'moderation', 'security', 'system'];
 
 const adminLogSchema = new mongoose.Schema({
   action: {

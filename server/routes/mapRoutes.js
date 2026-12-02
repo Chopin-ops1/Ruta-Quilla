@@ -15,8 +15,17 @@ const {
   getPublicConfig,
   getRiskZones,
   createRiskZone,
+  trackPublicTelemetryEvent,
 } = require('../controllers/mapController');
 const { verifyToken, requirePremium } = require('../middleware/authMiddleware');
+
+const telemetryEventLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: { success: false, message: 'Límite de eventos alcanzado.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 const riskZoneCreateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -59,5 +68,8 @@ router.get('/download', verifyToken, requirePremium, downloadOfflineMap);
 
 // GET /api/maps/sponsored - Ubicaciones patrocinadas (público)
 router.get('/sponsored', getSponsoredLocations);
+
+// POST /api/maps/telemetry-event - Evento anónimo de embudo (donación, Instagram, APK)
+router.post('/telemetry-event', telemetryEventLimiter, trackPublicTelemetryEvent);
 
 module.exports = router;

@@ -120,11 +120,12 @@ cd client && npm run dev
 
 La app estará en `http://localhost:5173`
 
-### 4. Credenciales de prueba
-| Email | Password | Rol |
-|---|---|---|
-| `admin@rutaquilla.me` | `admin123456` | Admin |
-| `demo@rutaquilla.me` | `demo123456` | Free |
+### 4. Acceso Administrativo Local
+En entorno local (`NODE_ENV=development`), configura un `JWT_SECRET` robusto (>= 32 caracteres) en `.env`, registra tu usuario normalmente y promuévelo a administrador ejecutando:
+```bash
+node server/data/setAdmin.js tu-correo@ejemplo.com
+```
+> En producción, el auto-seed de usuarios de prueba está deshabilitado y las cuentas admin se gestionan directamente en MongoDB Atlas.
 
 ---
 

@@ -12,6 +12,7 @@ const {
   deleteCapture,
   compareCaptures,
   getTrafficStats,
+  getTelemetryOverview,
   getUsers,
   getUsersAudit,
   updateUserAdmin,
@@ -42,6 +43,7 @@ router.use(verifyToken, requireAdmin);
 // Dashboard & System Monitoring
 router.get('/dashboard', getDashboardStats);
 router.get('/traffic', getTrafficStats);
+router.get('/telemetry', getTelemetryOverview);
 router.get('/system-health', getSystemHealth);
 router.post('/cache/clear', clearSystemCaches);
 router.get('/audit-logs', getAuditLogs);

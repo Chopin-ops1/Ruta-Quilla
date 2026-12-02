@@ -29,6 +29,7 @@ const CATEGORY_META = {
   user: { label: 'Usuarios', color: 'var(--caribe)' },
   capture: { label: 'Capturas', color: 'var(--mangle)' },
   report: { label: 'Reportes', color: 'var(--carnaval)' },
+  moderation: { label: 'Moderación', color: 'var(--brand)' },
   security: { label: 'Seguridad', color: 'var(--carnaval)' },
   system: { label: 'Sistema', color: 'var(--caribe)' },
 };
@@ -183,11 +184,12 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
   const sec = health?.security || {};
 
   const securityChecks = [
-    { label: 'JWT Secret robusto (>=32 chars)', ok: Boolean(sec.jwtStrongSecret) },
+    { label: 'JWT Secret robusto (>=32 chars) + HS256', ok: Boolean(sec.jwtStrongSecret && sec.jwtAlgorithmPinned) },
+    { label: 'Sesión Admin corta (12h) + 2FA en Google/Local', ok: Boolean(sec.adminShortSession && sec.google2faEnforced) },
     { label: 'Bloqueo por fuerza bruta (5 intentos)', ok: Boolean(sec.accountLockout) },
     { label: 'Revocación de JWT por tokenVersion', ok: Boolean(sec.tokenRevocation) },
-    { label: 'Sanitización NoSQL + Helmet CSP', ok: Boolean(sec.mongoSanitize && sec.helmetCSP) },
-    { label: 'Borrado masivo de rutas bloqueado', ok: Boolean(sec.bulkWipeLocked) },
+    { label: 'NoSQL + Prototype Pollution + Helmet CSP', ok: Boolean(sec.mongoSanitize && sec.prototypePollutionGuard && sec.helmetCSP) },
+    { label: 'Borrado masivo bloqueado + No-Store Auth', ok: Boolean(sec.bulkWipeLocked && sec.noStoreSensitiveRoutes) },
     { label: 'Verificación SMTP activa', ok: Boolean(sec.smtpConfigured) },
   ];
 
@@ -836,8 +838,157 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                 </div>
               </div>
               <p className="text-[10px] m-0" style={{ color: 'var(--text-muted)' }}>
-                Recuerda presionar <strong>Guardar y Aplicar</strong> arriba después de actualizar tus datos de donación.
+                Recuerda presionar <strong>Guardar cambios</strong> arriba después de actualizar tus datos de donación.
               </p>
+            </div>
+
+            {/* Anuncio Diario (Donación + Instagram) */}
+            <div className="p-3 rounded-xl space-y-2.5" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Megaphone size={14} color="var(--brand)" />
+                  <span className="text-[12px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                    Anuncio Diario (Donación + Instagram)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      dailyReminder: {
+                        ...(prev.dailyReminder || {}),
+                        enabled: prev.dailyReminder?.enabled === false,
+                      },
+                    }))
+                  }
+                  className="rq-chip"
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: 10.5,
+                    background: config.dailyReminder?.enabled !== false ? 'var(--mangle-soft)' : 'var(--bg-card)',
+                    color: config.dailyReminder?.enabled !== false ? 'var(--mangle)' : 'var(--text-muted)',
+                  }}
+                >
+                  {config.dailyReminder?.enabled !== false ? 'Activo (1x por día)' : 'Pausado'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Usuario Instagram
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    placeholder="@ruta.quilla"
+                    value={config.dailyReminder?.instagramHandle || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        dailyReminder: { ...(prev.dailyReminder || {}), instagramHandle: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    URL Instagram (HTTPS)
+                  </label>
+                  <input
+                    type="url"
+                    maxLength={220}
+                    placeholder="https://instagram.com/ruta.quilla"
+                    value={config.dailyReminder?.instagramUrl || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        dailyReminder: { ...(prev.dailyReminder || {}), instagramUrl: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                  Título del anuncio diario
+                </label>
+                <input
+                  type="text"
+                  maxLength={90}
+                  placeholder="¡Gracias por moverte con RutaQuilla!"
+                  value={config.dailyReminder?.title || ''}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      dailyReminder: { ...(prev.dailyReminder || {}), title: e.target.value },
+                    }))
+                  }
+                  className="rq-input w-full px-2.5 py-1.5 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                  Mensaje del anuncio diario
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={320}
+                  placeholder="Invitación diaria para seguir en Instagram y apoyar el proyecto."
+                  value={config.dailyReminder?.message || ''}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      dailyReminder: { ...(prev.dailyReminder || {}), message: e.target.value },
+                    }))
+                  }
+                  className="rq-input w-full px-2.5 py-1.5 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Texto botón Instagram
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={50}
+                    placeholder="Seguir en Instagram"
+                    value={config.dailyReminder?.instagramCtaLabel || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        dailyReminder: { ...(prev.dailyReminder || {}), instagramCtaLabel: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Texto botón Donación
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={50}
+                    placeholder="Apoyar con una donación"
+                    value={config.dailyReminder?.donationCtaLabel || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        dailyReminder: { ...(prev.dailyReminder || {}), donationCtaLabel: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
             </div>
           </>
         )}

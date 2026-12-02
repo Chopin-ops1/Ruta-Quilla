@@ -73,6 +73,63 @@ function logAuthEvent(event, email, ip, success = true) {
   console.log(`[AUTH] ${status} ${event} | email=${email} | ip=${ip} | time=${timestamp}`);
 }
 
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Recursively remove prototype-pollution keys from an object or array in place.
+ */
+function sanitizeObjectKeys(value, depth = 0) {
+  if (depth > 10 || value === null || typeof value !== 'object') return;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      sanitizeObjectKeys(value[i], depth + 1);
+    }
+    return;
+  }
+  for (const key of Object.keys(value)) {
+    if (DANGEROUS_KEYS.has(key)) {
+      delete value[key];
+    } else {
+      sanitizeObjectKeys(value[key], depth + 1);
+    }
+  }
+}
+
+/**
+ * Express middleware: strip __proto__, constructor, prototype keys from body, query, params.
+ */
+function stripDangerousKeys(req, res, next) {
+  if (req.body && typeof req.body === 'object') sanitizeObjectKeys(req.body);
+  if (req.query && typeof req.query === 'object') sanitizeObjectKeys(req.query);
+  if (req.params && typeof req.params === 'object') sanitizeObjectKeys(req.params);
+  next();
+}
+
+/**
+ * Express middleware: normalize HTTP Parameter Pollution (repeated query params as arrays).
+ */
+function preventParamPollution(req, res, next) {
+  if (req.query && typeof req.query === 'object') {
+    for (const key of Object.keys(req.query)) {
+      const val = req.query[key];
+      if (Array.isArray(val)) {
+        req.query[key] = val.length > 0 ? val[val.length - 1] : '';
+      }
+    }
+  }
+  next();
+}
+
+/**
+ * Express middleware: disable caching on sensitive endpoints (/api/admin, /api/users).
+ */
+function noStoreHeaders(req, res, next) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+}
+
 module.exports = {
   isValidObjectId,
   validateObjectId,
@@ -80,4 +137,7 @@ module.exports = {
   escapeHtml,
   isValidCoord,
   logAuthEvent,
+  stripDangerousKeys,
+  preventParamPollution,
+  noStoreHeaders,
 };

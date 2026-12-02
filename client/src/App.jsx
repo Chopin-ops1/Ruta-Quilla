@@ -54,6 +54,7 @@ import LiveNavigation from './components/LiveNavigation';
 import RiskZoneModal from './components/RiskZoneModal';
 import FaqModal from './components/FaqModal';
 import DonationModal from './components/DonationModal';
+import DailyCommunityModal from './components/DailyCommunityModal';
 
 // Lazy load AdminPanel — only downloaded when admin navigates to /admin
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
@@ -116,6 +117,7 @@ export default function App() {
 
   const [showFaq, setShowFaq] = useState(false);
   const [showDonation, setShowDonation] = useState(false);
+  const [dailyReminderOpen, setDailyReminderOpen] = useState(false);
 
   // ---- Contextual route report trigger ----
   const [reportTrigger, setReportTrigger] = useState(null);
@@ -1209,6 +1211,7 @@ export default function App() {
           showLegal ||
           showFaq ||
           showDonation ||
+          dailyReminderOpen ||
           showRiskZoneModal ||
           releaseModal.open ||
           showInstallGuide ||
@@ -1256,6 +1259,28 @@ export default function App() {
         donationConfig={publicConfig?.donation}
         onClose={() => setShowDonation(false)}
         onShowLegal={setShowLegal}
+      />
+
+      <DailyCommunityModal
+        reminderConfig={publicConfig?.dailyReminder}
+        donationEnabled={publicConfig?.donation?.enabled !== false}
+        blocked={Boolean(
+          authLoading ||
+          (isNativeApp() && !isAuthenticated) ||
+          showLogin ||
+          showLegal ||
+          showFaq ||
+          showDonation ||
+          showRiskZoneModal ||
+          releaseModal.open ||
+          showInstallGuide ||
+          showCommunity ||
+          liveNavOption ||
+          isCapturing ||
+          currentPage === 'admin'
+        )}
+        onOpenDonation={() => setShowDonation(true)}
+        onVisibilityChange={setDailyReminderOpen}
       />
 
       <UpdateChangelogModal

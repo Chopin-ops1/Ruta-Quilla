@@ -25,10 +25,11 @@ if (isProduction && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 
 // (se genera UNA sola vez al cargar este módulo)
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+const ADMIN_JWT_EXPIRES_IN = process.env.ADMIN_JWT_EXPIRES_IN || '12h';
 
 if (!process.env.JWT_SECRET) {
   console.warn('⚠️  JWT_SECRET no definido en variables de entorno.');
   console.warn('   Usando secreto aleatorio (válido solo para esta sesión de desarrollo).');
 }
 
-module.exports = { JWT_SECRET, JWT_EXPIRES_IN };
+module.exports = { JWT_SECRET, JWT_EXPIRES_IN, ADMIN_JWT_EXPIRES_IN };

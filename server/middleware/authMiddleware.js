@@ -19,6 +19,8 @@
 
 const jwt = require('jsonwebtoken');
 const User = require('../models/UserModel');
+const { logAdminAction } = require('../models/AdminLogModel');
+const { logAuthEvent } = require('./security');
 
 // Importar secreto JWT centralizado (garantiza mismo secreto en controller y middleware)
 const { JWT_SECRET } = require('../config/jwt');
@@ -46,8 +48,8 @@ async function verifyToken(req, res, next) {
 
     const token = authHeader.split(' ')[1];
 
-    // Verificar y decodificar el token
-    const decoded = jwt.verify(token, JWT_SECRET);
+    // Verificar y decodificar el token (algoritmo explícito HS256)
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
 
     // Buscar el usuario en la base de datos
     const user = await User.findById(decoded.id);
@@ -144,7 +146,7 @@ async function optionalAuth(req, res, next) {
     
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.split(' ')[1];
-      const decoded = jwt.verify(token, JWT_SECRET);
+      const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
       const user = await User.findById(decoded.id);
       
       if (user && !user.isSuspended && ((user.tokenVersion || 0) === 0 || decoded.tv === user.tokenVersion)) {
@@ -176,6 +178,16 @@ function requireAdmin(req, res, next) {
   }
 
   if (req.user.role !== 'admin') {
+    logAuthEvent('ADMIN_ACCESS_DENIED', req.user.email || 'unknown', req.ip, false);
+    void logAdminAction({
+      req,
+      action: 'ADMIN_ACCESS_DENIED',
+      category: 'security',
+      targetType: 'User',
+      targetId: req.user._id,
+      summary: `Intento de acceso admin denegado: ${req.method} ${req.originalUrl}`,
+      adminEmailOverride: req.user.email || 'unknown',
+    }).catch(() => {});
     return res.status(403).json({
       success: false,
       message: 'Acceso denegado. Se requiere rol de administrador.',

@@ -190,6 +190,9 @@ export function AuthProvider({ children }) {
     setError(null);
     try {
       const response = await usersAPI.googleAuth(idToken);
+      if (response.data?.requiresTwoFactor) {
+        return { requiresTwoFactor: true, email: response.data.email };
+      }
       if (response.data?.token) {
         setToken(response.data.token);
         setUser(response.data.user);

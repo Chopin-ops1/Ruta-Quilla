@@ -16,6 +16,7 @@ const { getEffectiveRouteFare } = require('../utils/colombiaFare');
 const { issueFormToken } = require('../services/emailSecurityService');
 const { isValidCoord } = require('../middleware/security');
 const { getAllPhysicalStops } = require('../services/transmetroStopsService');
+const { recordFunnelEvent } = require('../middleware/trafficTracker');
 
 const BQ_CENTER = { lat: 10.9685, lng: -74.7813 };
 const BQ_BBOX = { west: -75.15, south: 10.78, east: -74.68, north: 11.12 };
@@ -1012,6 +1013,7 @@ async function getPublicConfig(req, res) {
         },
         appRelease: cfg.appRelease,
         donation: cfg.donation,
+        dailyReminder: cfg.dailyReminder,
         formToken: issueFormToken(),
       },
     });
@@ -1110,6 +1112,21 @@ async function createRiskZone(req, res) {
   }
 }
 
+const VALID_FUNNEL_EVENTS = new Set(['donation_click', 'instagram_click', 'apk_download']);
+
+/**
+ * POST /api/maps/telemetry-event
+ * Registra clics anónimos de conversión (donaciones, Instagram, descarga APK).
+ */
+function trackPublicTelemetryEvent(req, res) {
+  const event = typeof req.body?.event === 'string' ? req.body.event.trim() : '';
+  if (!VALID_FUNNEL_EVENTS.has(event)) {
+    return res.status(400).json({ success: false, message: 'Evento inválido' });
+  }
+  recordFunnelEvent(event);
+  return res.json({ success: true });
+}
+
 module.exports = {
   downloadOfflineMap,
   getSponsoredLocations,
@@ -1123,5 +1140,6 @@ module.exports = {
   getPublicConfig,
   getRiskZones,
   createRiskZone,
+  trackPublicTelemetryEvent,
   normalizeBarranquillaQuery,
 };

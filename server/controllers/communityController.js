@@ -473,7 +473,7 @@ async function replyForumPost(req, res) {
  */
 async function toggleForumUpvote(req, res) {
   try {
-    const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' });
+    const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' }).select('+rewardedUpvoters');
     if (!post) {
       return res.status(404).json({ success: false, message: 'Publicación no encontrada' });
     }
@@ -488,7 +488,9 @@ async function toggleForumUpvote(req, res) {
     } else {
       post.upvotes.push(req.user._id);
       hasUpvoted = true;
-      if (String(post.authorId) !== viewerId) {
+      const alreadyRewarded = (post.rewardedUpvoters || []).some((u) => String(u) === viewerId);
+      if (String(post.authorId) !== viewerId && !alreadyRewarded) {
+        post.rewardedUpvoters = [...(post.rewardedUpvoters || []), req.user._id];
         await awardCommunityXP(post.authorId, 2);
       }
     }
@@ -575,6 +577,9 @@ async function deleteForumPost(req, res) {
  */
 async function deleteForumReply(req, res) {
   try {
+    if (!isValidObjectId(req.params.replyId)) {
+      return res.status(400).json({ success: false, message: 'ID de respuesta inválido', code: 'INVALID_ID' });
+    }
     const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' });
     if (!post) {
       return res.status(404).json({ success: false, message: 'Publicación no encontrada' });

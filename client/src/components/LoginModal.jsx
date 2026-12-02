@@ -305,6 +305,13 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
             setGoogleLoading(true);
             try {
               const authRes = await loginWithGoogle(resp.credential);
+              if (authRes?.requiresTwoFactor) {
+                setTwoFactorStep(true);
+                setVerifyEmailAddr(authRes.email || '');
+                setVerifyCode(['', '', '', '', '', '']);
+                setVerifyStep(true);
+                return;
+              }
               const userName = authRes?.data?.user?.name || 'viajero';
               toast.success(`¡Bienvenido, ${userName}!`);
               onClose();
@@ -357,6 +364,13 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
     try {
       const nativeRes = await signInWithGoogleNative(googleClientId);
       const authRes = await loginWithGoogle(nativeRes.idToken);
+      if (authRes?.requiresTwoFactor) {
+        setTwoFactorStep(true);
+        setVerifyEmailAddr(authRes.email || '');
+        setVerifyCode(['', '', '', '', '', '']);
+        setVerifyStep(true);
+        return;
+      }
       const userName = authRes?.data?.user?.name || 'viajero';
       toast.success(`¡Bienvenido, ${userName}!`);
       onClose();

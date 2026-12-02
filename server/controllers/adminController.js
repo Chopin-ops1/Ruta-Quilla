@@ -21,7 +21,7 @@ const Report = require('../models/ReportModel');
 const RiskZone = require('../models/RiskZoneModel');
 const { getSystemConfig, updateSystemConfig } = require('../models/SystemConfigModel');
 const { AdminLog, CATEGORIES, logAdminAction } = require('../models/AdminLogModel');
-const { getTrafficData } = require('../middleware/trafficTracker');
+const { getTrafficData, getTelemetryRange } = require('../middleware/trafficTracker');
 const { escapeRegex } = require('../middleware/security');
 const { getMapCacheStats, clearMapCaches } = require('./mapController');
 const { generateVerificationCode, sendVerificationEmail, verifySmtpStatus, isEmailConfigured } = require('../services/emailService');
@@ -342,11 +342,54 @@ async function compareCaptures(req, res) {
  */
 async function getTrafficStats(req, res) {
   try {
-    const data = getTrafficData();
+    const data = await getTrafficData();
     res.json({ success: true, data });
   } catch (error) {
     console.error('Error al obtener tráfico:', error);
     res.status(500).json({ success: false, message: 'Error al obtener datos de tráfico' });
+  }
+}
+
+/**
+ * GET /api/admin/telemetry?range=24h|7d|30d
+ * Retorna telemetría persistente completa + crecimiento de usuarios.
+ */
+async function getTelemetryOverview(req, res) {
+  try {
+    const rawRange = String(req.query.range || '24h');
+    const range = ['24h', '7d', '30d'].includes(rawRange) ? rawRange : '24h';
+
+    const now = Date.now();
+    const d1 = new Date(now - 24 * 60 * 60 * 1000);
+    const d7 = new Date(now - 7 * 24 * 60 * 60 * 1000);
+    const d30 = new Date(now - 30 * 24 * 60 * 60 * 1000);
+
+    const [telemetry, totalUsers, activeUsers7d, newUsers24h, newUsers7d, newUsers30d] = await Promise.all([
+      getTelemetryRange(range),
+      User.countDocuments(),
+      User.countDocuments({ updatedAt: { $gte: d7 } }),
+      User.countDocuments({ createdAt: { $gte: d1 } }),
+      User.countDocuments({ createdAt: { $gte: d7 } }),
+      User.countDocuments({ createdAt: { $gte: d30 } }),
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        ...telemetry,
+        growth: {
+          totalUsers,
+          activeUsers7d,
+          newUsers24h,
+          newUsers7d,
+          newUsers30d,
+        },
+        uptimeSeconds: Math.floor(process.uptime()),
+      },
+    });
+  } catch (error) {
+    console.error('Error al obtener telemetría:', error);
+    res.status(500).json({ success: false, message: 'Error al obtener telemetría' });
   }
 }
 
@@ -1041,6 +1084,11 @@ async function getSystemHealth(req, res) {
         caches: getMapCacheStats(),
         security: {
           jwtStrongSecret,
+          jwtAlgorithmPinned: true,
+          adminShortSession: true,
+          google2faEnforced: true,
+          prototypePollutionGuard: true,
+          noStoreSensitiveRoutes: true,
           smtpConfigured,
           mongoSanitize: true,
           helmetCSP: true,
@@ -1396,6 +1444,7 @@ module.exports = {
   deleteCapture,
   compareCaptures,
   getTrafficStats,
+  getTelemetryOverview,
   getUsers,
   getUsersAudit,
   updateUserAdmin,

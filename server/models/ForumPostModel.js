@@ -105,6 +105,16 @@ const forumPostSchema = new mongoose.Schema(
         ref: 'User',
       },
     ],
+    rewardedUpvoters: {
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+        },
+      ],
+      default: [],
+      select: false,
+    },
     upvoteCount: {
       type: Number,
       default: 0,

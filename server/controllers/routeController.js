@@ -18,6 +18,7 @@ const { getSystemConfig } = require('../models/SystemConfigModel');
 const { logAdminAction } = require('../models/AdminLogModel');
 const { mergeSegment } = require('../services/mergeService');
 const { isValidCoord } = require('../middleware/security');
+const { recordNavigationTelemetry, recordRouteViewTelemetry } = require('../middleware/trafficTracker');
 const {
   getOfficialStopsForRoute,
   findNearestOfficialStop,
@@ -364,7 +365,8 @@ async function getAllRoutes(req, res) {
     } else if (intermunicipal === 'false') {
       filter.esIntermunicipal = false;
     }
-    const operatorFilter = typeof operador === 'string' ? operador : (typeof company === 'string' ? company : null);
+    const rawOperator = typeof operador === 'string' ? operador : (typeof company === 'string' ? company : '');
+    const operatorFilter = rawOperator.trim().slice(0, 100);
     if (operatorFilter) {
       filter.operador = operatorFilter;
     }
@@ -460,6 +462,8 @@ async function getRouteById(req, res) {
         route.fuenteParadas = official.fuenteParadas;
       }
     }
+
+    recordRouteViewTelemetry(route);
 
     res.json({
       success: true,
@@ -839,6 +843,11 @@ async function navigateRoute(req, res) {
       finalOptions.forEach((o) => { delete o.isOptimal; });
       finalOptions[0].isOptimal = true;
     }
+
+    recordNavigationTelemetry({
+      found: finalOptions.length > 0,
+      topRoute: finalOptions[0]?.route || null,
+    });
 
     res.json({
       success: true,

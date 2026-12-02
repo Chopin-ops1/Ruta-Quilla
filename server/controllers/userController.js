@@ -29,7 +29,7 @@ const {
 } = require('../services/emailSecurityService');
 const { logAuthEvent, isValidObjectId } = require('../middleware/security');
 
-const { JWT_SECRET, JWT_EXPIRES_IN } = require('../config/jwt');
+const { JWT_SECRET, JWT_EXPIRES_IN, ADMIN_JWT_EXPIRES_IN } = require('../config/jwt');
 
 // Check email delivery on startup (for diagnostic logging & warm cache)
 verifyConnection();
@@ -71,8 +71,10 @@ function compareVerificationCode(inputCode, storedHash) {
 function generateToken(userOrId, tokenVersion = 0) {
   const id = typeof userOrId === 'object' && userOrId !== null ? userOrId._id : userOrId;
   const tv = typeof userOrId === 'object' && userOrId !== null ? (userOrId.tokenVersion || 0) : tokenVersion;
+  const isAdmin = typeof userOrId === 'object' && userOrId !== null && userOrId.role === 'admin';
   return jwt.sign({ id, tv }, JWT_SECRET, {
-    expiresIn: JWT_EXPIRES_IN,
+    algorithm: 'HS256',
+    expiresIn: isAdmin ? ADMIN_JWT_EXPIRES_IN : JWT_EXPIRES_IN,
   });
 }
 
@@ -1073,6 +1075,15 @@ async function googleAuth(req, res) {
     }).select('+password');
 
     if (user) {
+      if (user.googleId && user.googleId !== googleSub) {
+        logAuthEvent('GOOGLE_ACCOUNT_MISMATCH', normalizedEmail, req.ip, false);
+        return res.status(403).json({
+          success: false,
+          code: 'GOOGLE_ACCOUNT_MISMATCH',
+          message: 'Este correo ya está vinculado a otra cuenta de Google.',
+        });
+      }
+
       if (user.isSuspended) {
         logAuthEvent('GOOGLE_LOGIN_SUSPENDED', normalizedEmail, req.ip, false);
         return res.status(403).json({
@@ -1105,6 +1116,33 @@ async function googleAuth(req, res) {
         authProvider: 'google',
         avatar: pictureUrl,
         isVerified: true,
+      });
+    }
+
+    // Cerrar bypass de 2FA: si es admin y adminLogin2FA está activo, exigir OTP también con Google
+    if (user.role === 'admin' && sysConfig.adminLogin2FA && await isEmailDeliveryReady()) {
+      const code = generateVerificationCode();
+      await User.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            loginOtpCode: hashVerificationCode(code),
+            loginOtpExpiry: new Date(Date.now() + 10 * 60 * 1000),
+            loginOtpAttempts: 0,
+          },
+        }
+      );
+
+      await sendAdminLoginOtpEmail(user.email, user.name, code);
+      logAuthEvent('ADMIN_2FA_CHALLENGE_SENT_GOOGLE', normalizedEmail, req.ip, true);
+
+      return res.json({
+        success: true,
+        message: 'Código de seguridad 2FA enviado a tu correo',
+        data: {
+          requiresTwoFactor: true,
+          email: user.email,
+        },
       });
     }
 

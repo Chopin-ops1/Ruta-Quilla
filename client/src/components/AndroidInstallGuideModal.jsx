@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { fxRouteFound, fxTap } from '../utils/soundAndHaptics';
 import { isGoogleInAppBrowser } from '../utils/platform';
+import { mapsAPI } from '../services/api';
 
 export const INSTALL_GUIDE_SKIP_KEY = 'rutaquilla_skip_install_guide_v1';
 
@@ -27,6 +28,7 @@ export function shouldSkipInstallGuide() {
 }
 
 export function triggerApkDownload(url = '/downloads/RutaQuilla.apk') {
+  mapsAPI.trackEvent('apk_download');
   try {
     const a = document.createElement('a');
     a.href = url || '/downloads/RutaQuilla.apk';

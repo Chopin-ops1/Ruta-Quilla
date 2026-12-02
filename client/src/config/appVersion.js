@@ -4,33 +4,33 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.3.0';
-export const LOCAL_ANDROID_VERSION_CODE = 8;
+export const LOCAL_APP_VERSION = '2.4.0';
+export const LOCAL_ANDROID_VERSION_CODE = 9;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.3.0 ya está disponible',
-  summary: 'Zonas de riesgo en el mapa, tarifa automática por día y festivos, Preguntas Frecuentes y apartado de apoyo.',
+  title: 'RutaQuilla 2.4.0 ya está disponible',
+  summary: 'Blindaje completo de seguridad, telemetría mejorada, recordatorio diario de comunidad (@ruta.quilla) y mejoras de estabilidad.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-11-29',
+  publishedAt: '2026-12-01',
   highlights: [
     {
-      category: 'Rutas',
-      text: 'Tarifa del pasaje actualizada automáticamente según el día ($3.700 Lun–Sáb · $3.800 domingos y festivos).',
-    },
-    {
       category: 'Seguridad',
-      text: 'Nueva capa de Zonas de riesgo en Barranquilla para reportar y consultar arroyos, obras o sectores de precaución.',
+      text: 'Endurecimiento completo de sesiones, 2FA también con Google y protección contra ataques en toda la plataforma.',
     },
     {
-      category: 'Diseño',
-      text: 'Centro de Preguntas Frecuentes (FAQ), textos legales actualizados y apartado de apoyo voluntario al proyecto.',
+      category: 'Comunidad',
+      text: 'Recordatorio diario de comunidad para seguir @ruta.quilla en Instagram y apoyar el proyecto.',
+    },
+    {
+      category: 'Panel Admin',
+      text: 'Nueva telemetría persistente (24h/7d/30d), revamp visual y Estudio de Marketing automático.',
     },
     {
       category: 'Mejoras',
-      text: 'Opción para corregir el correo al verificar cuenta y mejoras generales de estabilidad.',
+      text: 'Optimización general en versión web, PWA móvil y app Android nativa.',
     },
   ],
 };

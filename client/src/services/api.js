@@ -403,6 +403,13 @@ export const mapsAPI = {
 
   /** Configuración pública en vivo (banner, límites freemium, flags anti-bot/registro) */
   getPublicConfig: () => apiRequest('/maps/public-config', {}, 1),
+
+  /** Registrar evento anónimo de conversión (donaciones, Instagram, APK) */
+  trackEvent: (event) =>
+    apiRequest('/maps/telemetry-event', {
+      method: 'POST',
+      body: JSON.stringify({ event }),
+    }).catch(() => null),
 };
 
 // ---- Health ----
@@ -417,6 +424,9 @@ export const adminAPI = {
 
   /** Traffic data (last 24h) */
   getTraffic: () => apiRequest('/admin/traffic'),
+
+  /** Full persistent telemetry (24h | 7d | 30d) */
+  getTelemetry: (range = '24h') => apiRequest(`/admin/telemetry?range=${encodeURIComponent(range)}`),
 
   /** List users with optional search, role filter and pagination */
   getUsers: (filters = {}) => {
@@ -600,4 +610,37 @@ export const reportAPI = {
   adminDelete: (id, reason = '') => apiRequest(`/reports/admin/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
 };
 
-export default { routesAPI, usersAPI, mapsAPI, healthAPI, adminAPI, communityAPI, reportAPI };
+// ---- Marketing & Instagram Studio ----
+export const marketingAPI = {
+  getPosts: (filters = {}) => {
+    const params = new URLSearchParams(filters).toString();
+    return apiRequest(`/marketing/posts${params ? `?${params}` : ''}`);
+  },
+  generateWeek: (days = 7) =>
+    apiRequest('/marketing/generate-week', {
+      method: 'POST',
+      body: JSON.stringify({ days }),
+    }),
+  createPost: (data) =>
+    apiRequest('/marketing/posts', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updatePost: (id, data) =>
+    apiRequest(`/marketing/posts/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deletePost: (id) =>
+    apiRequest(`/marketing/posts/${id}`, { method: 'DELETE' }),
+  publishNow: (id) =>
+    apiRequest(`/marketing/posts/${id}/publish-now`, { method: 'POST' }),
+  updateConfig: (data) =>
+    apiRequest('/marketing/config', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  getSlideUrl: (id, slideIdx = 0) => `${API_BASE}/marketing/media/${id}/${slideIdx}.jpg`,
+};
+
+export default { routesAPI, usersAPI, mapsAPI, healthAPI, adminAPI, communityAPI, reportAPI, marketingAPI };
