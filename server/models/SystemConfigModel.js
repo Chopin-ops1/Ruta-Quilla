@@ -146,7 +146,7 @@ const SystemConfigSchema = new mongoose.Schema(
       publishHourColombia: { type: Number, default: 10, min: 0, max: 23 },
       publicBaseUrl: {
         type: String,
-        default: 'https://rutaquilla-api.onrender.com',
+        default: 'https://ruta-quilla2.onrender.com',
         trim: true,
         maxlength: 220,
       },
@@ -278,8 +278,8 @@ function normalizeDailyReminder(raw) {
 
 function normalizeMarketing(raw, existingSecret = '') {
   const m = raw && typeof raw === 'object' ? raw : {};
-  const rawBase = String(m.publicBaseUrl || 'https://rutaquilla-api.onrender.com').trim().replace(/\/+$/, '').slice(0, 220);
-  const safeBase = /^https?:\/\//i.test(rawBase) ? rawBase : 'https://rutaquilla-api.onrender.com';
+  const rawBase = String(m.publicBaseUrl || 'https://ruta-quilla2.onrender.com').trim().replace(/\/+$/, '').slice(0, 220);
+  const safeBase = /^https?:\/\//i.test(rawBase) ? rawBase : 'https://ruta-quilla2.onrender.com';
   const rawHook = String(m.zapierWebhookUrl || '').trim().slice(0, 300);
   const safeHook = /^https:\/\//i.test(rawHook) ? rawHook : '';
   const rawHour = Number(m.publishHourColombia);

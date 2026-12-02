@@ -17,7 +17,7 @@ let schedulerTimer = null;
 let runningCheck = false;
 
 function buildPostPayload(post, cfg) {
-  const baseUrl = String(cfg?.marketing?.publicBaseUrl || 'https://rutaquilla-api.onrender.com').replace(/\/+$/, '');
+  const baseUrl = String(cfg?.marketing?.publicBaseUrl || 'https://ruta-quilla2.onrender.com').replace(/\/+$/, '');
   const slidesCount = Array.isArray(post.slides) && post.slides.length > 0 ? post.slides.length : 1;
   const mediaUrls = [];
   for (let i = 0; i < slidesCount; i += 1) {

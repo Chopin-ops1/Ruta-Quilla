@@ -52,6 +52,7 @@ async function getPostSlideMedia(req, res) {
 
     const jpegBuffer = await renderSlideToJpeg(post, slideIdx);
     res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Cache-Control', 'public, max-age=300');
     return res.status(200).send(jpegBuffer);
   } catch (error) {
@@ -73,6 +74,7 @@ async function getPostReelVideo(req, res) {
 
     const mp4Buffer = await renderReelToMp4(post);
     res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Content-Length', mp4Buffer.length);
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Cache-Control', 'public, max-age=600');
