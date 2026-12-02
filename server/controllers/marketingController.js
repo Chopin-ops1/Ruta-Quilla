@@ -11,7 +11,7 @@ const crypto = require('crypto');
 const SocialPost = require('../models/SocialPostModel');
 const { getSystemConfig, updateSystemConfig } = require('../models/SystemConfigModel');
 const { logAdminAction } = require('../models/AdminLogModel');
-const { renderSlideToJpeg, generateWeeklyPlan } = require('../services/socialContentService');
+const { renderSlideToJpeg, renderReelToMp4, generateWeeklyPlan } = require('../services/socialContentService');
 const { buildPostPayload, publishPostViaZapier } = require('../services/socialScheduler');
 
 function timingSafeCompare(a, b) {
@@ -61,6 +61,29 @@ async function getPostSlideMedia(req, res) {
 }
 
 /**
+ * GET /api/marketing/media/:id/video.mp4
+ * Público: genera/devuelve el MP4 vertical (720x1280) del Reel para Zapier / IG / FB.
+ */
+async function getPostReelVideo(req, res) {
+  try {
+    const post = await SocialPost.findById(req.params.id).lean();
+    if (!post) {
+      return res.status(404).send('Not found');
+    }
+
+    const mp4Buffer = await renderReelToMp4(post);
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Content-Length', mp4Buffer.length);
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    return res.status(200).send(mp4Buffer);
+  } catch (error) {
+    console.error('Error renderizando Reel MP4:', error);
+    return res.status(500).send('Video render error');
+  }
+}
+
+/**
  * GET /api/marketing/zapier/next-due?key=...
  * Endpoint pull para Zapier Schedule / Webhooks by Zapier.
  */
@@ -82,10 +105,6 @@ async function getZapierNextDue(req, res) {
     const duePost = await SocialPost.findOne({
       status: 'scheduled',
       scheduledFor: { $lte: now },
-      $or: [
-        { kind: { $ne: 'reel' } },
-        { kind: 'reel', mediaUrl: { $regex: /^https:\/\//i } },
-      ],
     })
       .sort({ scheduledFor: 1 })
       .lean();
@@ -389,6 +408,7 @@ async function updateMarketingConfig(req, res) {
 
 module.exports = {
   getPostSlideMedia,
+  getPostReelVideo,
   getZapierNextDue,
   markZapierPublished,
   listMarketingPosts,

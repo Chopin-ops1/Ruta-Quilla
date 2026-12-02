@@ -471,11 +471,22 @@ export default function MarketingTab({ refreshTick = 0 }) {
                         <div style={{ color: 'var(--text-primary)' }}>{post.videoScript.hook}</div>
                         {post.mediaUrl ? (
                           <div className="font-mono text-[10px] truncate" style={{ color: 'var(--mangle)' }}>
-                            MP4 listo: {post.mediaUrl}
+                            MP4 personalizado listo: {post.mediaUrl}
                           </div>
                         ) : (
-                          <div className="text-[10px]" style={{ color: 'var(--carnaval)' }}>
-                            Pendiente URL de video MP4 (edita para adjuntar)
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="font-mono text-[10px]" style={{ color: 'var(--mangle)' }}>
+                              MP4 automático listo (720×1280 · 12s)
+                            </span>
+                            <a
+                              href={marketingAPI.getVideoUrl(post._id)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-mono text-[10px] font-bold underline"
+                              style={{ color: 'var(--brand)' }}
+                            >
+                              Ver / descargar MP4
+                            </a>
                           </div>
                         )}
                       </div>

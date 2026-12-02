@@ -641,6 +641,7 @@ export const marketingAPI = {
       body: JSON.stringify(data),
     }),
   getSlideUrl: (id, slideIdx = 0) => `${API_BASE}/marketing/media/${id}/${slideIdx}.jpg`,
+  getVideoUrl: (id) => `${API_BASE}/marketing/media/${id}/video.mp4`,
 };
 
 export default { routesAPI, usersAPI, mapsAPI, healthAPI, adminAPI, communityAPI, reportAPI, marketingAPI };

@@ -5,6 +5,7 @@ const express = require('express');
 const router = express.Router();
 const {
   getPostSlideMedia,
+  getPostReelVideo,
   getZapierNextDue,
   markZapierPublished,
   listMarketingPosts,
@@ -18,7 +19,8 @@ const {
 const { verifyToken, requireAdmin } = require('../middleware/authMiddleware');
 const { validateObjectId, noStoreHeaders } = require('../middleware/security');
 
-// Público: imagen JPEG renderizada del slide (usado por Zapier / Meta API / vista previa)
+// Público: video MP4 automático para Reels e imagen JPEG renderizada del slide
+router.get('/media/:id/video.mp4', validateObjectId, getPostReelVideo);
 router.get('/media/:id/:slideIdx.jpg', validateObjectId, getPostSlideMedia);
 
 // Pull endpoint protegido por zapierFeedSecret (para Zapier Schedule / Webhooks)

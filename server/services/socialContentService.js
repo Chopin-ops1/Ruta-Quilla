@@ -9,10 +9,20 @@
  */
 
 const sharp = require('sharp');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
+const ffmpegPath = require('ffmpeg-static');
 const Route = require('../models/RouteModel');
 const RiskZone = require('../models/RiskZoneModel');
 const SocialPost = require('../models/SocialPostModel');
 const { getTodayBarranquillaFare } = require('../utils/colombiaFare');
+
+const execFileAsync = promisify(execFile);
+const videoCache = new Map();
+const MAX_VIDEO_CACHE = 3;
 
 const LANDMARKS_BARRANQUILLA = [
   {
@@ -366,6 +376,150 @@ async function renderSlideToJpeg(post, slideIndex = 0) {
   return jpegBuffer;
 }
 
+/**
+ * Construye las escenas storyboard (máx 4) para renderizar un Reel MP4 automático.
+ */
+function buildReelStoryboardSlides(post) {
+  const existing = Array.isArray(post?.slides) ? post.slides : [];
+  if (existing.length >= 2) {
+    return existing.slice(0, 4);
+  }
+
+  const base = existing[0] || {};
+  const title = post?.title || 'RutaQuilla Barranquilla';
+  const hook = post?.videoScript?.hook || base.headline || title;
+  const scenes = Array.isArray(post?.videoScript?.scenes) ? post.videoScript.scenes : [];
+
+  return [
+    {
+      ...base,
+      badge: base.badge || 'REEL · RUTAQUILLA',
+      headline: hook,
+      subheadline: base.subheadline || 'Transporte público en Barranquilla sin perderte',
+      accentColor: base.accentColor || '#FFC21A',
+    },
+    {
+      badge: 'PASO 1 · UBICA TU BUS',
+      headline: 'Origen y destino en segundos',
+      subheadline: 'Transmetro, Sobusa, Coolitoral, Lolaya y más en un solo mapa',
+      accentColor: '#1F9D6B',
+      routeCode: base.routeCode,
+      routeName: base.routeName,
+      operator: base.operator,
+      origin: base.origin,
+      destination: base.destination,
+      fareLabel: base.fareLabel,
+      coords: base.coords,
+      highlights: base.routeName
+        ? undefined
+        : [
+            scenes[0] || 'Marca dónde estás y hacia dónde vas en el mapa',
+            scenes[1] || 'Compara las rutas que pasan más cerca de ti',
+            'Consulta el valor actualizado del pasaje hoy',
+          ],
+      cta: 'rutaquilla.me',
+    },
+    {
+      badge: 'PASO 2 · RECORRIDO REAL',
+      headline: 'Viaja seguro por Quilla',
+      subheadline: 'Paradas verificadas y reportes en vivo de la comunidad',
+      accentColor: '#3B8BF0',
+      highlights: [
+        scenes[2] || 'Revisa alertas y zonas de riesgo en tiempo real',
+        'Guarda tus rutas favoritas para usarlas todos los días',
+        'Disponible en Web y App Android gratis',
+      ],
+      cta: 'Sigue a @ruta.quilla',
+    },
+    {
+      badge: 'PRUÉBALO GRATIS',
+      headline: 'Muévete fácil en Barranquilla',
+      subheadline: 'Entra ahora o descarga la App Android',
+      accentColor: '#FFC21A',
+      highlights: [
+        'Web: rutaquilla.me',
+        'Instagram y Facebook: @ruta.quilla',
+        scenes[3] || 'Comparte este Reel con quien siempre pregunta qué bus coger',
+      ],
+      cta: 'rutaquilla.me · @ruta.quilla',
+    },
+  ];
+}
+
+/**
+ * Renderiza un Reel automático MP4 (720x1280, H.264 + AAC silencioso, ~12s)
+ * compatible con Instagram Reels y Facebook Reels usando Sharp + ffmpeg-static.
+ */
+async function renderReelToMp4(post) {
+  if (!ffmpegPath) {
+    throw new Error('ffmpeg-static no está disponible en el servidor');
+  }
+
+  const cacheKey = `${post._id || 'preview'}:${post.updatedAt ? new Date(post.updatedAt).getTime() : 0}`;
+  const cached = videoCache.get(cacheKey);
+  if (cached) return cached;
+
+  const storyboard = buildReelStoryboardSlides(post);
+  const workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'rq-reel-'));
+
+  try {
+    const framePaths = [];
+    for (let i = 0; i < storyboard.length; i += 1) {
+      const virtualPost = { ...post, kind: 'reel', slides: storyboard };
+      const svg = buildSlideSvg(virtualPost, i);
+      const framePath = path.join(workDir, `frame_${i}.jpg`);
+      await sharp(Buffer.from(svg))
+        .resize(720, 1280)
+        .jpeg({ quality: 88, mozjpeg: true })
+        .toFile(framePath);
+      framePaths.push(framePath);
+    }
+
+    const outPath = path.join(workDir, 'reel.mp4');
+    const secondsPerSlide = 3;
+    const totalDuration = framePaths.length * secondsPerSlide;
+
+    const args = ['-y', '-threads', '1'];
+    for (const fp of framePaths) {
+      args.push('-loop', '1', '-t', String(secondsPerSlide), '-i', fp);
+    }
+    // Audio silencioso requerido por Meta/Instagram para publicar Reels sin rechazo
+    args.push('-f', 'lavfi', '-t', String(totalDuration), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100');
+
+    const concatInputs = framePaths.map((_, idx) => `[${idx}:v]scale=720:1280,setsar=1[v${idx}]`).join(';');
+    const concatRefs = framePaths.map((_, idx) => `[v${idx}]`).join('');
+    const filterComplex = `${concatInputs};${concatRefs}concat=n=${framePaths.length}:v=1:a=0[vout]`;
+
+    args.push(
+      '-filter_complex', filterComplex,
+      '-map', '[vout]',
+      '-map', `${framePaths.length}:a`,
+      '-c:v', 'libx264',
+      '-preset', 'ultrafast',
+      '-tune', 'stillimage',
+      '-r', '24',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '96k',
+      '-shortest',
+      '-movflags', '+faststart',
+      outPath
+    );
+
+    await execFileAsync(ffmpegPath, args, { timeout: 45000 });
+    const mp4Buffer = await fs.promises.readFile(outPath);
+
+    if (videoCache.size >= MAX_VIDEO_CACHE) {
+      const firstKey = videoCache.keys().next().value;
+      if (firstKey) videoCache.delete(firstKey);
+    }
+    videoCache.set(cacheKey, mp4Buffer);
+    return mp4Buffer;
+  } finally {
+    await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 function buildColombiaScheduleDate(baseDate, dayOffset, hourColombia = 10) {
   const base = baseDate instanceof Date ? new Date(baseDate.getTime()) : new Date();
   // Ajustar en UTC equivalente a Colombia (UTC-5)
@@ -460,47 +614,94 @@ async function generateWeeklyPlan({ startDate = new Date(), days = 7, hourColomb
         ],
       });
     } else if (slot === 1) {
-      // Reel natural (guion listo + portada 9:16; queda en draft hasta adjuntar video MP4 o URL)
+      // Reel automático (4 escenas animadas 720x1280 MP4 listas para IG y FB)
       const lm = LANDMARKS_BARRANQUILLA[i % LANDMARKS_BARRANQUILLA.length];
+      const matching = fallbackRoutes.filter((r) => {
+        const hay = `${r.nombre || ''} ${r.origen || ''} ${r.destino || ''} ${(r.barriosCubiertos || []).join(' ')}`.toLowerCase();
+        return lm.keywords.some((kw) => hay.includes(kw));
+      });
+      const reelRoute = matching[0] || pickRoute(1);
+      const fareNum = reelRoute?.fare || fareInfo.fare || 3700;
+      const fareTxt = `$${Number(fareNum).toLocaleString('es-CO')} COP · ${fareInfo.shortLabel}`;
+
       postsToCreate.push({
         kind: 'reel',
         template: 'custom_video',
-        status: 'draft',
+        status: 'scheduled',
         scheduledFor,
-        title: `Reel natural: Llegar a ${lm.name} sin perderte`,
+        routeId: reelRoute?._id || null,
+        title: `Reel: ¿Cómo llegar a ${lm.name} en bus?`,
         caption: [
           `¿Cuántas veces te tocó preguntar en la esquina qué bus te sirve para ir a ${lm.name}? 😅🚌`,
           '',
+          reelRoute ? `✅ Opción recomendada: ${reelRoute.codigo ? `${reelRoute.codigo} · ` : ''}${reelRoute.nombre} (${fareTxt}).` : '',
           'En RutaQuilla pones tu ubicación y tu destino y en segundos ves qué bus coger, dónde bajarte y cuánto cuesta el pasaje hoy.',
           '',
           'Pruébalo gratis en rutaquilla.me (o descarga la app Android desde el menú) 📲',
           '#Barranquilla #Quilla #Transmetro #Sobrusa #Coolitoral #RutaQuilla',
-        ].join('\n'),
+        ].filter(Boolean).join('\n'),
         hashtags: ['#Barranquilla', '#Quilla', '#RutaQuilla', '#BusesBarranquilla'],
         videoScript: {
-          hook: `"Oye, ¿qué bus me sirve pa' ir a ${lm.name}?" — Deja de adivinar en el paradero.`,
+          hook: `¿Qué bus me sirve pa' ir a ${lm.name}?`,
           scenes: [
-            '0-3s (Natural en la calle/paradero): Muestra la calle o mirando el celular esperando bus.',
-            '3-9s (Grabación de pantalla): Abre rutaquilla.me, marca origen y destino hacia el punto clave.',
-            '9-13s (Resultado): Muestra la ruta resaltada en el mapa y el precio automático del pasaje.',
-            '13-15s (Cierre): "Gratis en rutaquilla.me · Link en la bio @ruta.quilla".',
+            `0-3s (Gancho): "¿Qué bus me sirve pa' ir a ${lm.name}?"`,
+            `3-6s (Ruta sugerida): ${reelRoute ? `${reelRoute.codigo || ''} ${reelRoute.nombre}` : 'Búsqueda en RutaQuilla'}`,
+            `6-9s (Tip local): ${lm.tip}`,
+            '9-12s (Cierre): "Gratis en rutaquilla.me · @ruta.quilla"',
           ],
-          cta: 'Pega aquí la URL MP4 de tu video natural y pásalo a Programado',
-          durationSec: 15,
+          cta: 'Video MP4 automático generado por RutaQuilla (puedes reemplazarlo con tu URL MP4 si prefieres)',
+          durationSec: 12,
         },
         slides: [
           {
-            badge: 'REEL · GUION NATURAL',
+            badge: 'REEL · RUTAQUILLA',
             headline: `¿Cómo ir en bus a ${lm.name}?`,
-            subheadline: 'Graba 15s en la calle + pantalla de RutaQuilla',
+            subheadline: 'Deja de adivinar en el paradero · Guía rápida en 12s',
             accentColor: '#FFC21A',
             highlights: [
-              `Gancho: ¿Qué bus me sirve para ${lm.name}?`,
-              'Muestra en vivo la búsqueda de A a B en rutaquilla.me',
+              `Destino: ${lm.name}`,
               lm.tip,
-              'Cierre natural invitando a guardar el video',
+              `Pasaje hoy: ${fareTxt}`,
             ],
-            cta: 'Sube tu clip MP4 en Admin → Marketing',
+            cta: 'Mira la ruta en rutaquilla.me',
+          },
+          {
+            badge: 'RUTA RECOMENDADA',
+            headline: reelRoute ? `${reelRoute.codigo ? `${reelRoute.codigo} · ` : ''}${reelRoute.nombre}` : `Ruta hacia ${lm.name}`,
+            subheadline: reelRoute?.operador ? `Operador: ${reelRoute.operador}` : 'Trazado verificado en mapa',
+            accentColor: '#1F9D6B',
+            routeCode: reelRoute?.codigo || 'BUS',
+            routeName: reelRoute?.nombre || `Corredor ${lm.name}`,
+            operator: reelRoute?.operador || 'RutaQuilla',
+            origin: reelRoute?.origen || 'Barranquilla',
+            destination: reelRoute?.destino || lm.name,
+            fareLabel: fareTxt,
+            coords: reelRoute?.ida?.trazado?.coordinates || [],
+            cta: 'rutaquilla.me',
+          },
+          {
+            badge: 'CONSEJO DEL DÍA',
+            headline: `Tip para llegar a ${lm.name}`,
+            subheadline: 'Información actualizada de rutas y tarifa',
+            accentColor: '#3B8BF0',
+            highlights: [
+              lm.tip,
+              'Activa tu GPS en RutaQuilla para ver el paradero más cercano',
+              'Consulta alertas y zonas de riesgo en vivo',
+            ],
+            cta: 'Sigue a @ruta.quilla',
+          },
+          {
+            badge: 'PRUÉBALO GRATIS',
+            headline: 'Muévete fácil por Quilla',
+            subheadline: 'Web y App Android sin costo',
+            accentColor: '#FFC21A',
+            highlights: [
+              'Entra ya a rutaquilla.me',
+              'Guarda este Reel para tu próximo viaje',
+              'Síguenos en @ruta.quilla',
+            ],
+            cta: 'rutaquilla.me · @ruta.quilla',
           },
         ],
       });
@@ -700,6 +901,7 @@ async function generateWeeklyPlan({ startDate = new Date(), days = 7, hourColomb
 
 module.exports = {
   renderSlideToJpeg,
+  renderReelToMp4,
   generateWeeklyPlan,
   buildSlideSvg,
   escapeXml,

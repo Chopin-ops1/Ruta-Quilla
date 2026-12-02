@@ -24,6 +24,11 @@ function buildPostPayload(post, cfg) {
     mediaUrls.push(`${baseUrl}/api/marketing/media/${post._id}/${i}.jpg`);
   }
 
+  const hasExternalVideo = /^https:\/\//i.test(String(post.mediaUrl || '').trim());
+  const autoVideoUrl = post.kind === 'reel'
+    ? (hasExternalVideo ? String(post.mediaUrl).trim() : `${baseUrl}/api/marketing/media/${post._id}/video.mp4`)
+    : (hasExternalVideo ? String(post.mediaUrl).trim() : '');
+
   return {
     id: String(post._id),
     kind: post.kind,
@@ -31,9 +36,9 @@ function buildPostPayload(post, cfg) {
     title: post.title,
     caption: post.caption,
     handle: cfg?.dailyReminder?.instagramHandle || '@ruta.quilla',
-    primaryMediaUrl: post.kind === 'reel' && post.mediaUrl ? post.mediaUrl : mediaUrls[0],
+    primaryMediaUrl: post.kind === 'reel' ? autoVideoUrl : mediaUrls[0],
     mediaUrls,
-    videoUrl: post.mediaUrl || '',
+    videoUrl: autoVideoUrl,
     scheduledFor: post.scheduledFor,
   };
 }
@@ -45,9 +50,6 @@ async function publishPostViaZapier(post, cfg) {
   const hookUrl = String(cfg?.marketing?.zapierWebhookUrl || '').trim();
   if (!/^https:\/\//i.test(hookUrl)) {
     throw new Error('No hay URL HTTPS de Zapier Webhook configurada');
-  }
-  if (post.kind === 'reel' && !/^https:\/\//i.test(String(post.mediaUrl || '').trim())) {
-    throw new Error('Un Reel requiere una URL HTTPS de video MP4 antes de publicarse');
   }
 
   const payload = buildPostPayload(post, cfg);
@@ -82,10 +84,6 @@ async function checkAndPublishDuePosts() {
     const duePost = await SocialPost.findOne({
       status: 'scheduled',
       scheduledFor: { $lte: now },
-      $or: [
-        { kind: { $ne: 'reel' } },
-        { kind: 'reel', mediaUrl: { $regex: /^https:\/\//i } },
-      ],
     }).sort({ scheduledFor: 1 });
 
     if (!duePost) {
