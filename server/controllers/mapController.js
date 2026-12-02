@@ -592,85 +592,16 @@ async function downloadOfflineMap(req, res) {
 
 /**
  * GET /api/maps/sponsored
- * 
- * Retorna los comercios patrocinados para mostrar
- * como marcadores publicitarios en el mapa.
- * 
- * Solo se muestran a usuarios con rol 'free'.
- * Los usuarios premium no ven publicidad.
- * 
- * En producción, estos datos vendrían de una colección
- * de anunciantes en MongoDB. Aquí usamos datos estáticos
- * para demostración.
+ *
+ * La publicidad de desarrollo fue retirada del mapa. Se conserva el endpoint
+ * respondiendo lista vacía para compatibilidad con clientes anteriores.
  */
 async function getSponsoredLocations(req, res) {
-  try {
-    // Datos de comercios patrocinados en Barranquilla (demo)
-    const sponsoredLocations = [
-      {
-        id: 'sponsor-1',
-        name: 'Restaurante La Casa del Marisco',
-        category: 'Restaurante',
-        description: '¡Los mejores mariscos del Caribe! Descuento 15% con RutaQuilla',
-        coordinates: [-74.7968, 10.9978],
-        icon: 'utensils',
-        promo: '15% OFF',
-        color: '#F59E0B',
-      },
-      {
-        id: 'sponsor-2',
-        name: 'Farmacia Barranquilla Centro',
-        category: 'Farmacia',
-        description: 'Tu farmacia de confianza. Abierta 24 horas.',
-        coordinates: [-74.7788, 10.9808],
-        icon: 'pill',
-        promo: 'Envío gratis',
-        color: '#10B981',
-      },
-      {
-        id: 'sponsor-3',
-        name: 'Centro Comercial Buenavista',
-        category: 'Shopping',
-        description: 'Moda, tecnología y diversión. ¡Visitanos!',
-        coordinates: [-74.82767, 11.01315],
-        icon: 'shopping-bag',
-        promo: 'Hasta 50% OFF',
-        color: '#8B5CF6',
-      },
-      {
-        id: 'sponsor-4',
-        name: 'Taller Mecánico Don José',
-        category: 'Automotriz',
-        description: 'Revisión técnica y mantenimiento. Precio justo.',
-        coordinates: [-74.8035, 10.9782],
-        icon: 'wrench',
-        promo: 'Diagnóstico gratis',
-        color: '#EF4444',
-      },
-      {
-        id: 'sponsor-5',
-        name: 'Panadería El Trigal',
-        category: 'Panadería',
-        description: 'Pan artesanal y butifarras. Tradición barranquillera.',
-        coordinates: [-74.8048, 10.9958],
-        icon: 'cake',
-        promo: '2x1 en pan',
-        color: '#F97316',
-      },
-    ];
-
-    res.json({
-      success: true,
-      count: sponsoredLocations.length,
-      data: sponsoredLocations,
-    });
-  } catch (error) {
-    console.error('Error al obtener sponsors:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error al obtener ubicaciones patrocinadas',
-    });
-  }
+  return res.json({
+    success: true,
+    count: 0,
+    data: [],
+  });
 }
 
 function normalizePoiName(str) {

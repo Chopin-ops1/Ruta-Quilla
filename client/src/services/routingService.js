@@ -13,6 +13,7 @@ import { searchLocalPlaces } from '../data/barranquillaPlaces';
 import { mapsAPI } from './api';
 
 const OSRM_BASE = 'https://router.project-osrm.org';
+const OSRM_FOOT_BASE = 'https://routing.openstreetmap.de/routed-foot';
 const PHOTON_BASE = 'https://photon.komoot.io';
 const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org';
 const GOOGLE_GEOCODE_BASE = 'https://maps.googleapis.com/maps/api/geocode/json';
@@ -79,49 +80,85 @@ function decodePolyline(encoded, precision = 5) {
 
 export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
   const straightDistance = haversineM(fromLat, fromLng, toLat, toLng);
+  const directFallback = () => ({
+    coordinates: [[fromLat, fromLng], [toLat, toLng]],
+    distance: straightDistance,
+    duration: Math.max(1, Math.ceil(straightDistance / 1.28)),
+  });
 
-  if (straightDistance < 45) {
-    return {
-      coordinates: [[fromLat, fromLng], [toLat, toLng]],
-      distance: straightDistance,
-      duration: Math.ceil(straightDistance / 1.33)
-    };
+  if (straightDistance < 35) {
+    return directFallback();
   }
 
-  try {
-    const coords = `${fromLng},${fromLat};${toLng},${toLat}`;
-    const url = `${OSRM_BASE}/route/v1/foot/${coords}?overview=full&geometries=polyline`;
+  const coords = `${fromLng},${fromLat};${toLng},${toLat}`;
 
-    const res = await fetch(url);
+  const anchorEndpoints = (decoded) => {
+    const out = Array.isArray(decoded) ? [...decoded] : [];
+    if (out.length === 0) return [[fromLat, fromLng], [toLat, toLng]];
+    if (haversineM(fromLat, fromLng, out[0][0], out[0][1]) > 8) {
+      out.unshift([fromLat, fromLng]);
+    }
+    const last = out[out.length - 1];
+    if (haversineM(last[0], last[1], toLat, toLng) > 8) {
+      out.push([toLat, toLng]);
+    }
+    return out;
+  };
+
+  // 1. Perfil peatonal real (bidireccional en aceras/senderos, sin vueltas de carro)
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5500);
+    const footUrl = `${OSRM_FOOT_BASE}/route/v1/foot/${coords}?overview=full&geometries=polyline&alternatives=true&steps=false`;
+    const res = await fetch(footUrl, { signal: controller.signal });
+    clearTimeout(timer);
     const data = await res.json();
 
-    if (data.code !== 'Ok' || !data.routes?.length) {
-      throw new Error('OSRM no encontró ruta');
-    }
+    if (data.code === 'Ok' && Array.isArray(data.routes) && data.routes.length > 0) {
+      // Elegir la alternativa peatonal más corta y eficiente en distancia
+      const best = data.routes.reduce((min, r) =>
+        (r?.distance ?? Infinity) < (min?.distance ?? Infinity) ? r : min
+      , data.routes[0]);
 
-    const route = data.routes[0];
+      const maxDetourFactor = straightDistance < 500 ? 2.4 : 3.0;
+      if (best.distance > straightDistance * maxDetourFactor) {
+        return directFallback();
+      }
 
-    if (route.distance > straightDistance * 3 && straightDistance < 300) {
+      const pathCoords = anchorEndpoints(decodePolyline(best.geometry));
+      const walkDuration = Math.max(
+        Math.round(best.duration || 0),
+        Math.ceil(best.distance / 1.3)
+      );
+
       return {
-        coordinates: [[fromLat, fromLng], [toLat, toLng]],
-        distance: straightDistance,
-        duration: Math.ceil(straightDistance / 1.33)
+        coordinates: pathCoords,
+        distance: best.distance,
+        duration: walkDuration,
       };
     }
-
-    return {
-      coordinates: decodePolyline(route.geometry),
-      distance: route.distance,
-      duration: route.duration,
-    };
   } catch (err) {
-    console.warn('Fallback a línea recta por fallo de OSRM:', err);
-    return {
-      coordinates: [[fromLat, fromLng], [toLat, toLng]],
-      distance: straightDistance,
-      duration: Math.ceil(straightDistance / 1.33)
-    };
+    console.warn('Fallo en servidor peatonal OSM.de, intentando respaldo:', err?.message || err);
   }
+
+  // 2. Respaldo solo si no genera un rodeo de vehículo (> 1.45x línea recta)
+  try {
+    const fallbackUrl = `${OSRM_BASE}/route/v1/driving/${coords}?overview=full&geometries=polyline`;
+    const res = await fetch(fallbackUrl);
+    const data = await res.json();
+    if (data.code === 'Ok' && data.routes?.length && data.routes[0].distance <= straightDistance * 1.45) {
+      const route = data.routes[0];
+      return {
+        coordinates: anchorEndpoints(decodePolyline(route.geometry)),
+        distance: route.distance,
+        duration: Math.ceil(route.distance / 1.28),
+      };
+    }
+  } catch {
+    // Caer al segmento directo peatonal
+  }
+
+  return directFallback();
 }
 
 export async function getDrivingRoute(fromLat, fromLng, toLat, toLng) {

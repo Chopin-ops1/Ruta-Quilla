@@ -92,6 +92,7 @@ app.use(helmet({
         'https://nominatim.openstreetmap.org',
         'https://geocode.arcgis.com',
         'https://router.project-osrm.org',
+        'https://routing.openstreetmap.de',
         'https://overpass-api.de',
         'https://basemaps.cartocdn.com',
         'https://maps.googleapis.com',

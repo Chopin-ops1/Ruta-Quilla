@@ -244,17 +244,6 @@ function createUserElement() {
   return el;
 }
 
-function createSponsorElement(color = '#FFC21A') {
-  const safeAccent = safeColor(color, '#FFC21A');
-  const el = document.createElement('div');
-  el.innerHTML = `<div class="sponsor-marker" style="border-color:${safeAccent};cursor:pointer;">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${safeAccent}" stroke-width="2.5">
-      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-    </svg>
-  </div>`;
-  return el;
-}
-
 function createReportElement(report) {
   const badgeColor = safeColor(report?.color, '#FFC21A');
   const badgeEmoji = escapeHtml(report?.emoji || '!');
@@ -272,7 +261,6 @@ export default function MapComponent({
   onClearSelectedRoute,
   onOpenSidebarRoutes,
   selectedOptionIdx = 0,
-  sponsoredLocations = [],
   gpsTrack = [],
   userPosition,
   isCapturing,
@@ -356,7 +344,6 @@ export default function MapComponent({
   // Marker refs for cleanup
   const navMarkersRef = useRef([]);
   const reportMarkersRef = useRef([]);
-  const sponsorMarkersRef = useRef([]);
   const userMarkerRef = useRef(null);
   const contextPopupRef = useRef(null);
   const infoPopupRef = useRef(null);
@@ -1781,7 +1768,6 @@ export default function MapComponent({
       clearRipple();
       navMarkersRef.current.forEach((m) => m.remove());
       reportMarkersRef.current.forEach((m) => m.remove());
-      sponsorMarkersRef.current.forEach((m) => m.remove());
       if (userMarkerRef.current) userMarkerRef.current.remove();
       if (contextPopupRef.current) contextPopupRef.current.remove();
       if (infoPopupRef.current) infoPopupRef.current.remove();
@@ -2017,42 +2003,6 @@ export default function MapComponent({
       reportMarkersRef.current.push(marker);
     }
   }, [activeReports]);
-
-  // ---- Sync Sponsored Markers ----
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    sponsorMarkersRef.current.forEach((m) => m.remove());
-    sponsorMarkersRef.current = [];
-
-    if (isPremium) return;
-
-    for (const sponsor of sponsoredLocations) {
-      if (!sponsor?.coordinates || sponsor.coordinates.length < 2) continue;
-      const sColor = safeColor(sponsor.color, '#F59E0B');
-      const sPromo = escapeHtml(sponsor.promo || '');
-      const sName = escapeHtml(sponsor.name || '');
-      const sDesc = escapeHtml(sponsor.description || '');
-
-      const el = createSponsorElement(sColor);
-      const popup = new maplibregl.Popup({ offset: 22, maxWidth: '240px' }).setHTML(
-        `<div style="min-width:190px">
-          <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
-            <span style="background:${sColor};color:#000;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:700">${sPromo}</span>
-            <span style="font-size:10px;color:var(--text-muted)">PATROCINADO</span>
-          </div>
-          <strong style="font-size:14px">${sName}</strong>
-          <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">${sDesc}</div>
-        </div>`
-      );
-      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-        .setLngLat([sponsor.coordinates[0], sponsor.coordinates[1]])
-        .setPopup(popup)
-        .addTo(map);
-      sponsorMarkersRef.current.push(marker);
-    }
-  }, [isPremium, sponsoredLocations]);
 
   // ---- Sync User GPS Marker ----
   useEffect(() => {

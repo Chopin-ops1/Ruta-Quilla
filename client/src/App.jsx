@@ -89,7 +89,6 @@ export default function App() {
 
   // ---- Routes data (for the list, loaded on-demand) ----
   const [routes, setRoutes] = useState([]);
-  const [sponsoredLocations, setSponsoredLocations] = useState([]);
   const [selectedRoute, setSelectedRoute] = useState(null);
   const [loadingRouteId, setLoadingRouteId] = useState(null);
   const [focusedStop, setFocusedStop] = useState(null);
@@ -551,22 +550,6 @@ export default function App() {
     setPinMode('riskZone');
     if (!isDesktop) setMenuOpen(false);
   }, [isAuthenticated, isDesktop, loadRiskZones, toast]);
-
-  /**
-   * Load sponsored locations (only for free users).
-   */
-  useEffect(() => {
-    async function loadSponsors() {
-      if (isPremium) { setSponsoredLocations([]); return; }
-      try {
-        const response = await mapsAPI.getSponsored();
-        setSponsoredLocations(response.data || []);
-      } catch (err) {
-        console.error('Error cargando sponsors:', err);
-      }
-    }
-    loadSponsors();
-  }, [isPremium]);
 
   // Load active reports (incidents on the map)
   const loadActiveReports = useCallback(async () => {
@@ -1135,7 +1118,6 @@ export default function App() {
               onClearSelectedRoute={handleClearSelectedRoute}
               onOpenSidebarRoutes={() => setMenuOpen(true)}
               selectedOptionIdx={selectedOptionIdx}
-              sponsoredLocations={sponsoredLocations}
               gpsTrack={gpsTrack}
               userPosition={userPosition}
               isCapturing={isCapturing}
