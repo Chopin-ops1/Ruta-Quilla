@@ -320,8 +320,8 @@ async function renderAppShowcaseCard(slide, W, H, slideIndex = 0) {
   const screenRaw = loadAssetBuffer(screenName) || loadAssetBuffer('app-mobile-route.png');
 
   const badge = cleanSvgText(slide.badge || 'APP EN VIVO · RUTAQUILLA').toUpperCase().slice(0, 32);
-  const headLines = wrapLines(slide.headline || 'Muévete fácil por Barranquilla', 22, 2);
-  const subLines = wrapLines(slide.subheadline || 'Mira todas las rutas de bus en tiempo real desde tu celular', 36, 2);
+  const headLines = wrapLines(slide.headline || 'Muévete fácil por Barranquilla', 26, 2);
+  const subLines = wrapLines(slide.subheadline || 'Mira todas las rutas de bus en tiempo real desde tu celular', 42, 2);
 
   const phoneW = isVertical ? 520 : 410;
   const phoneH = isVertical ? 1080 : 810;
@@ -458,6 +458,222 @@ async function renderEditorialGuideCard(slide, W, H) {
 }
 
 /**
+ * 4. Publicidad Editorial Fotográfica (Sin mapa ni mockup, 100% enfocada al usuario)
+ */
+async function renderPhotoEditorialAd(slide, W, H, variantIdx = 0) {
+  const isVertical = H > 1500;
+  const bgName = isVertical || variantIdx % 2 === 1 ? 'bg-baq-malecon.png' : 'bg-baq-daylight.png';
+  const bgRaw = loadAssetBuffer(bgName);
+  const badge = cleanSvgText(slide.badge || 'VIDA EN QUILLA').toUpperCase().slice(0, 32);
+  const headLines = wrapLines(slide.headline || 'Muévete por Barranquilla sin perderte', 22, 3);
+  const subLines = wrapLines(slide.subheadline || 'Consulta más de 200 rutas de bus gratis en tu celular', 38, 2);
+
+  const headSize = isVertical ? 60 : 56;
+  const headStep = isVertical ? 70 : 65;
+  const subStep = 34;
+  const bottomStartY = H - 140 - subLines.length * subStep - headLines.length * headStep - 38;
+  const pillY = Math.max(isVertical ? 900 : 560, bottomStartY);
+  const headStartY = pillY + 86;
+  const subStartY = headStartY + headLines.length * headStep + 10;
+
+  const overlaySvg = Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="photoScrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#14171C" stop-opacity="0.45"/>
+      <stop offset="32%" stop-color="#14171C" stop-opacity="0.06"/>
+      <stop offset="56%" stop-color="#14171C" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#14171C" stop-opacity="0.94"/>
+    </linearGradient>
+  </defs>
+  <rect width="${W}" height="${H}" fill="url(#photoScrim)"/>
+  <rect x="0" y="0" width="${Math.round(W * 0.5)}" height="10" fill="#FFC21A"/>
+  <rect x="${Math.round(W * 0.5)}" y="0" width="${Math.round(W * 0.25)}" height="10" fill="#1F9D6B"/>
+  <rect x="${Math.round(W * 0.75)}" y="0" width="${W - Math.round(W * 0.75)}" height="10" fill="#3B8BF0"/>
+
+  <!-- Marca editorial superior -->
+  <text x="56" y="74" font-family="DejaVu Sans, Arial, sans-serif" font-size="28" font-weight="800" fill="#FFFFFF">RutaQuilla</text>
+  <text x="${W - 56}" y="74" text-anchor="end" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700" fill="#F7F3EA">BARRANQUILLA</text>
+
+  <!-- Pill amarillo -->
+  <rect x="56" y="${pillY}" width="${Math.min(460, badge.length * 14 + 54)}" height="44" rx="22" fill="#FFC21A"/>
+  <text x="82" y="${pillY + 29}" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="800" fill="#14171C" letter-spacing="1">${escapeXml(badge)}</text>
+
+  <!-- Titular magazine -->
+  ${headLines
+    .map(
+      (ln, idx) =>
+        `<text x="56" y="${headStartY + idx * headStep}" font-family="DejaVu Sans, Arial, sans-serif" font-size="${headSize}" font-weight="800" fill="#FFFFFF">${escapeXml(ln)}</text>`
+    )
+    .join('')}
+  ${subLines
+    .map(
+      (ln, idx) =>
+        `<text x="56" y="${subStartY + idx * subStep}" font-family="DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="600" fill="#E2E8F0">${escapeXml(ln)}</text>`
+    )
+    .join('')}
+
+  ${buildFooterSvg(W, H, slide.cta || 'Gratis en rutaquilla.me', true)}
+</svg>`);
+
+  const cropPos = variantIdx % 3 === 1 ? 'top' : variantIdx % 3 === 2 ? 'bottom' : 'center';
+  const baseImg = bgRaw
+    ? sharp(bgRaw).resize(W, H, { fit: 'cover', position: cropPos })
+    : sharp({
+        create: { width: W, height: H, channels: 4, background: { r: 20, g: 23, b: 28, alpha: 1 } },
+      });
+
+  return baseImg
+    .composite([{ input: overlaySvg, left: 0, top: 0 }])
+    .jpeg({ quality: 92, mozjpeg: true })
+    .toBuffer();
+}
+
+/**
+ * 5. Póster Tipográfico de Marca (Alto impacto para guardar y compartir, sin mapa)
+ */
+async function renderBrandPosterCard(slide, W, H) {
+  const isVertical = H > 1500;
+  const accent = safeHex(slide.accentColor, '#FFC21A');
+  const badge = cleanSvgText(slide.badge || 'REALIDAD QUILLA').toUpperCase().slice(0, 32);
+  const headLines = wrapLines(slide.headline || 'No pierdas más tiempo adivinando qué bus coger', 21, 4);
+  const subLines = wrapLines(slide.subheadline || 'RutaQuilla te dice al instante qué ruta te sirve según tu origen y destino.', 36, 3);
+  const items = Array.isArray(slide.highlights) ? slide.highlights.slice(0, 3) : [];
+
+  const headSize = isVertical ? 66 : 60;
+  const headStep = isVertical ? 80 : 72;
+  const headY = isVertical ? 320 : 250;
+  const subY = headY + Math.max(1, headLines.length) * headStep + 34;
+
+  const extraSvg = items.length > 0
+    ? items
+        .map((it, idx) => {
+          const iy = subY + subLines.length * 40 + 54 + idx * 82;
+          return `
+            <rect x="92" y="${iy - 28}" width="10" height="44" rx="5" fill="${accent}"/>
+            <text x="118" y="${iy + 3}" font-family="DejaVu Sans, Arial, sans-serif" font-size="27" font-weight="700" fill="#F7F3EA">${escapeXml(cleanSvgText(it).slice(0, 48))}</text>
+          `;
+        })
+        .join('')
+    : '';
+
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+  <rect width="${W}" height="${H}" fill="#14171C"/>
+  <!-- Barra tricolor superior -->
+  <rect x="0" y="0" width="${Math.round(W * 0.5)}" height="12" fill="#FFC21A"/>
+  <rect x="${Math.round(W * 0.5)}" y="0" width="${Math.round(W * 0.25)}" height="12" fill="#1F9D6B"/>
+  <rect x="${Math.round(W * 0.75)}" y="0" width="${W - Math.round(W * 0.75)}" height="12" fill="#3B8BF0"/>
+
+  <!-- Geometría sutil de fondo -->
+  <circle cx="${W - 40}" cy="120" r="240" fill="#1D222B"/>
+  <circle cx="${W - 40}" cy="120" r="150" fill="#232A36"/>
+
+  <!-- Pill superior -->
+  <rect x="56" y="64" width="${Math.min(480, badge.length * 14 + 54)}" height="44" rx="22" fill="${accent}"/>
+  <text x="82" y="93" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="800" fill="#14171C" letter-spacing="1">${escapeXml(badge)}</text>
+  <text x="${W - 56}" y="94" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="800" fill="#F7F3EA">RutaQuilla</text>
+
+  <!-- Barra lateral editorial -->
+  <rect x="56" y="${headY - 56}" width="12" height="${Math.max(160, headLines.length * headStep + 20)}" rx="6" fill="${accent}"/>
+
+  ${headLines
+    .map(
+      (ln, idx) =>
+        `<text x="92" y="${headY + idx * headStep}" font-family="DejaVu Sans, Arial, sans-serif" font-size="${headSize}" font-weight="800" fill="#FFFFFF">${escapeXml(ln)}</text>`
+    )
+    .join('')}
+
+  ${subLines
+    .map(
+      (ln, idx) =>
+        `<text x="92" y="${subY + idx * 42}" font-family="DejaVu Sans, Arial, sans-serif" font-size="29" font-weight="600" fill="#B8C0CC">${escapeXml(ln)}</text>`
+    )
+    .join('')}
+
+  ${extraSvg}
+  ${buildFooterSvg(W, H, slide.cta || 'Pruébalo gratis en rutaquilla.me', true)}
+</svg>`;
+
+  return sharp(Buffer.from(svg))
+    .jpeg({ quality: 92, mozjpeg: true })
+    .toBuffer();
+}
+
+/**
+ * 6. Póster de Cifra / Beneficio Monumental (Papel cálido #F7F3EA, sin mapa)
+ */
+async function renderStatShowcaseCard(slide, W, H) {
+  const isVertical = H > 1500;
+  const badge = cleanSvgText(slide.badge || 'POR QUÉ RUTAQUILLA').toUpperCase().slice(0, 32);
+  const heroMetric = cleanSvgText(slide.routeCode || '209+').slice(0, 12);
+  const heroUnit = cleanSvgText(slide.routeName || 'RUTAS VERIFICADAS EN BARRANQUILLA').toUpperCase().slice(0, 44);
+  const headLines = wrapLines(slide.headline || 'Todas las empresas en una sola app', 26, 2);
+  const items = (Array.isArray(slide.highlights) && slide.highlights.length > 0
+    ? slide.highlights
+    : [
+        'Rutas urbanas, Transmetro e intermunicipales',
+        'Tarifa automática para días hábiles y festivos',
+        'Gratis en versión Web y App Android liviana',
+      ]).slice(0, 3);
+
+  const heroBoxY = isVertical ? 170 : 138;
+  const heroBoxH = isVertical ? 380 : 300;
+  const titleY = heroBoxY + heroBoxH + 74;
+  const listY = titleY + Math.max(1, headLines.length) * 58 + 32;
+  const rowH = isVertical ? 168 : 134;
+  const colors = ['#1F9D6B', '#3B8BF0', '#FFC21A'];
+
+  const itemsSvg = items
+    .map((it, idx) => {
+      const ry = listY + idx * rowH;
+      const lines = wrapLines(it, 36, 2);
+      return `
+        <rect x="48" y="${ry}" width="${W - 96}" height="${rowH - 18}" rx="22" fill="#FFFFFF" stroke="#DFD7C8" stroke-width="2"/>
+        <rect x="48" y="${ry}" width="12" height="${rowH - 18}" rx="6" fill="${colors[idx % colors.length]}"/>
+        ${lines
+          .map(
+            (ln, li) =>
+              `<text x="86" y="${ry + (lines.length === 1 ? Math.round((rowH - 18) / 2 + 10) : 48 + li * 38)}" font-family="DejaVu Sans, Arial, sans-serif" font-size="28" font-weight="700" fill="#14171C">${escapeXml(ln)}</text>`
+          )
+          .join('')}
+      `;
+    })
+    .join('');
+
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+  <rect width="${W}" height="${H}" fill="#F7F3EA"/>
+  <rect x="0" y="0" width="${Math.round(W * 0.5)}" height="10" fill="#FFC21A"/>
+  <rect x="${Math.round(W * 0.5)}" y="0" width="${Math.round(W * 0.25)}" height="10" fill="#1F9D6B"/>
+  <rect x="${Math.round(W * 0.75)}" y="0" width="${W - Math.round(W * 0.75)}" height="10" fill="#3B8BF0"/>
+
+  <rect x="48" y="48" width="${Math.min(480, badge.length * 14 + 54)}" height="42" rx="21" fill="#14171C"/>
+  <text x="74" y="75" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="800" fill="#FFC21A" letter-spacing="1">${escapeXml(badge)}</text>
+  <text x="${W - 48}" y="75" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" font-weight="800" fill="#14171C">RutaQuilla</text>
+
+  <!-- Bloque cifra monumental -->
+  <rect x="48" y="${heroBoxY}" width="${W - 96}" height="${heroBoxH}" rx="28" fill="#FFC21A"/>
+  <text x="${Math.round(W / 2)}" y="${heroBoxY + (isVertical ? 198 : 158)}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="${isVertical ? 156 : 136}" font-weight="800" fill="#14171C">${escapeXml(heroMetric)}</text>
+  <text x="${Math.round(W / 2)}" y="${heroBoxY + (isVertical ? 286 : 234)}" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="23" font-weight="800" fill="#14171C" letter-spacing="1">${escapeXml(heroUnit)}</text>
+
+  ${headLines
+    .map(
+      (ln, idx) =>
+        `<text x="48" y="${titleY + idx * 58}" font-family="DejaVu Sans, Arial, sans-serif" font-size="46" font-weight="800" fill="#14171C">${escapeXml(ln)}</text>`
+    )
+    .join('')}
+
+  ${itemsSvg}
+  ${buildFooterSvg(W, H, slide.cta || 'Entra ya a rutaquilla.me', false)}
+</svg>`;
+
+  return sharp(Buffer.from(svg))
+    .jpeg({ quality: 92, mozjpeg: true })
+    .toBuffer();
+}
+
+/**
  * Fallback SVG síncrono compatible con exportaciones previas.
  */
 function buildSlideSvg(post, slideIndex = 0) {
@@ -485,7 +701,7 @@ function buildSlideSvg(post, slideIndex = 0) {
  * Renderiza un slide específico de un SocialPost a Buffer JPEG editorial optimizado.
  */
 async function renderSlideToJpeg(post, slideIndex = 0) {
-  const key = `v2:${post?._id || 'preview'}:${slideIndex}:${post?.updatedAt ? new Date(post.updatedAt).getTime() : 0}`;
+  const key = `v3:${post?._id || 'preview'}:${slideIndex}:${post?.updatedAt ? new Date(post.updatedAt).getTime() : 0}`;
   const cached = renderCache.get(key);
   if (cached) return cached;
 
@@ -496,20 +712,27 @@ async function renderSlideToJpeg(post, slideIndex = 0) {
   const slide = slides[slideIndex] || slides[0] || {};
   const hasRealCoords = filterBarranquillaCoords(slide.coords || []).length >= 2;
   const template = post?.template || 'route_spotlight';
+  const badgeUpper = cleanSvgText(slide.badge || '').toUpperCase();
 
   let jpegBuffer;
-  if (template === 'app_promo') {
+  if (/VIDA EN QUILLA|SIN ESTRÉS|SIN ESTRES|AHORRA TIEMPO|COMUNIDAD/.test(badgeUpper)) {
+    jpegBuffer = await renderPhotoEditorialAd(slide, W, H, slideIndex);
+  } else if (/REALIDAD QUILLA|DATO QUILLA|CONSEJO QUILLA/.test(badgeUpper)) {
+    jpegBuffer = await renderBrandPosterCard(slide, W, H);
+  } else if (/209\+|100% GRATIS|POR QUÉ RUTAQUILLA|POR QUE RUTAQUILLA/.test(badgeUpper)) {
+    jpegBuffer = await renderStatShowcaseCard(slide, W, H);
+  } else if (template === 'app_promo') {
     jpegBuffer = await renderAppShowcaseCard(slide, W, H, slideIndex);
   } else if (post?.kind === 'reel') {
-    // Alternancia editorial en escenas de Reels: Gancho foto+app -> Mapa real -> App -> CTA guía
+    // Alternancia editorial en Reels: Gancho foto editorial -> Mapa real -> App limpia -> Póster cierre
     if (slideIndex === 0) {
-      jpegBuffer = await renderAppShowcaseCard(slide, W, H, 0);
-    } else if (hasRealCoords || slideIndex === 1) {
+      jpegBuffer = await renderPhotoEditorialAd(slide, W, H, 0);
+    } else if (hasRealCoords) {
       jpegBuffer = await renderRouteEditorialCard(slide, W, H);
     } else if (slideIndex === 2) {
-      jpegBuffer = await renderAppShowcaseCard(slide, W, H, 1);
+      jpegBuffer = await renderAppShowcaseCard(slide, W, H, 0);
     } else {
-      jpegBuffer = await renderEditorialGuideCard(slide, W, H);
+      jpegBuffer = await renderBrandPosterCard(slide, W, H);
     }
   } else if (hasRealCoords || template === 'route_spotlight' || (template === 'how_to_get' && slideIndex > 0 && slideIndex < slides.length - 1)) {
     jpegBuffer = await renderRouteEditorialCard(slide, W, H);
@@ -582,7 +805,7 @@ async function renderReelToMp4(post) {
     throw new Error('ffmpeg-static no está disponible en el servidor');
   }
 
-  const cacheKey = `v2:${post?._id || 'preview'}:${post?.updatedAt ? new Date(post.updatedAt).getTime() : 0}`;
+  const cacheKey = `v3:${post?._id || 'preview'}:${post?.updatedAt ? new Date(post.updatedAt).getTime() : 0}`;
   const cached = videoCache.get(cacheKey);
   if (cached) return cached;
 
@@ -732,48 +955,33 @@ async function generateWeeklyPlan({ startDate = new Date(), days = 7, hourColomb
     const slot = i % 7;
     const scheduledFor = buildColombiaScheduleDate(startDate, i, hourColombia);
 
-    if (slot === 0 || slot === 4) {
-      // Mapa editorial de ruta real
-      const r = pickRoute(slot === 0 ? 0 : 1);
-      const fareNum = r?.fare || fareInfo.fare || 3700;
-      const fareTxt = `$${Number(fareNum).toLocaleString('es-CO')} COP`;
-      const routeTitle = r ? `${r.codigo ? `${r.codigo} · ` : ''}${r.nombre}` : 'Red Urbana Barranquilla';
-
+    if (slot === 0) {
+      // Día 1: Publicidad fotográfica editorial (sin mapa)
       postsToCreate.push({
         kind: 'post',
-        template: 'route_spotlight',
+        template: 'app_promo',
         status: 'scheduled',
         scheduledFor,
-        routeId: r?._id || null,
-        title: `Ruta recomendada: ${routeTitle}`,
+        title: 'Muévete por Barranquilla sin adivinar el bus',
         caption: [
-          `Si hoy te toca moverte por Barranquilla, ten a la mano la ruta ${routeTitle}.`,
-          r?.origen && r?.destino ? `Sale desde ${r.origen} y llega hacia ${r.destino}.` : '',
-          `Pasaje hoy (${fareInfo.shortLabel}): ${fareTxt}.`,
+          'En Barranquilla no deberías depender de suerte para saber qué bus te deja más cerca.',
+          'En RutaQuilla pones tu punto de salida y destino y encuentras al instante qué ruta coger, dónde bajarte y cuánto cuesta el pasaje hoy.',
           '',
-          'Puedes ver cada giro y paradero en el mapa interactivo de rutaquilla.me.',
-          '#Barranquilla #BusesBarranquilla #RutaQuilla #MovilidadBAQ',
-        ].filter(Boolean).join('\n'),
-        hashtags: ['#Barranquilla', '#BusesBarranquilla', '#RutaQuilla', '#MovilidadBAQ'],
+          'Úsala gratis desde tu celular en rutaquilla.me.',
+          '#Barranquilla #MovilidadBAQ #BusesBarranquilla #RutaQuilla',
+        ].join('\n'),
+        hashtags: ['#Barranquilla', '#MovilidadBAQ', '#BusesBarranquilla', '#RutaQuilla'],
         slides: [
           {
-            badge: 'RUTA DEL DÍA',
-            headline: routeTitle,
-            subheadline: r?.operador ? `${r.operador} · Recorrido verificado en mapa` : 'Trazado real sobre Barranquilla',
-            accentColor: slot === 0 ? '#1F9D6B' : '#3B8BF0',
-            routeCode: r?.codigo || 'BUS',
-            routeName: r?.nombre || 'Red Urbana',
-            operator: r?.operador || 'TPC Barranquilla',
-            origin: r?.origen || 'Barranquilla',
-            destination: r?.destino || 'Área Metropolitana',
-            fareLabel: fareTxt,
-            coords: r?.ida?.trazado?.coordinates || [],
-            cta: 'Mírala en vivo en rutaquilla.me',
+            badge: 'VIDA EN QUILLA',
+            headline: 'Muévete por Barranquilla sin adivinar qué bus coger',
+            subheadline: 'Rutas, transbordos y tarifa diaria gratis en tu celular',
+            cta: 'Entra ya a rutaquilla.me',
           },
         ],
       });
     } else if (slot === 1) {
-      // Reel editorial MP4 (4 escenas reales con foto, mapa, app y cierre)
+      // Día 2: Reel editorial MP4 (Foto editorial + Mapa real + App limpia + Póster)
       const lm = LANDMARKS_BARRANQUILLA[i % LANDMARKS_BARRANQUILLA.length];
       const matching = pool.filter((r) => {
         const hay = `${r.nombre || ''} ${r.origen || ''} ${r.destino || ''} ${(r.barriosCubiertos || []).join(' ')}`.toLowerCase();
@@ -803,12 +1011,12 @@ async function generateWeeklyPlan({ startDate = new Date(), days = 7, hourColomb
         videoScript: {
           hook: `¿Cómo llegar en bus a ${lm.name}?`,
           scenes: [
-            `Portada editorial con la app en Barranquilla`,
+            `Portada editorial en Barranquilla`,
             `Mapa real con el trazado de ${routeTitle}`,
-            `Vista en vivo de la app móvil RutaQuilla`,
-            `Invitación a usar rutaquilla.me`,
+            `Vista limpia de la app móvil RutaQuilla`,
+            `Cierre con invitación a rutaquilla.me`,
           ],
-          cta: 'MP4 automático generado con mapa y app real (puedes subir tu propio video si deseas)',
+          cta: 'MP4 automático generado con diseño editorial y app real',
           durationSec: 11,
         },
         slides: [
@@ -839,9 +1047,9 @@ async function generateWeeklyPlan({ startDate = new Date(), days = 7, hourColomb
             cta: 'Disponible gratis en Android y Web',
           },
           {
-            badge: 'GUARDA ESTE REEL',
+            badge: 'REALIDAD QUILLA',
             headline: `Viaja tranquilo hacia ${lm.name}`,
-            subheadline: 'Consulta más de 200 rutas de Barranquilla',
+            subheadline: 'Consulta más de 200 rutas de Barranquilla gratis en tu celular.',
             highlights: [
               lm.tip,
               'Entra gratis desde tu navegador a rutaquilla.me',
@@ -852,82 +1060,76 @@ async function generateWeeklyPlan({ startDate = new Date(), days = 7, hourColomb
         ],
       });
     } else if (slot === 2) {
-      // Carrusel "¿Cómo llegar a...?" con capturas y mapas reales
-      const lm = LANDMARKS_BARRANQUILLA[(i + 2) % LANDMARKS_BARRANQUILLA.length];
-      const matching = pool.filter((r) => {
-        const hay = `${r.nombre || ''} ${r.origen || ''} ${r.destino || ''} ${(r.barriosCubiertos || []).join(' ')}`.toLowerCase();
-        return lm.keywords.some((kw) => hay.includes(kw));
-      });
-      const r1 = matching[0] || pickRoute(2);
-      const r2 = matching[1] || pickRoute(3);
-
+      // Día 3: Póster tipográfico de marca (sin mapa)
       postsToCreate.push({
-        kind: 'carousel',
-        template: 'how_to_get',
+        kind: 'post',
+        template: 'app_promo',
         status: 'scheduled',
         scheduledFor,
-        routeId: r1?._id || null,
-        title: `Cómo llegar en bus a ${lm.name}`,
+        title: 'Deja de preguntar en la esquina qué bus te sirve',
         caption: [
-          `¿Vas para ${lm.name} y no sabes qué ruta coger? Desliza para ver dos opciones reales en el mapa:`,
-          r1 ? `• ${r1.codigo ? `${r1.codigo} — ` : ''}${r1.nombre} (${r1.operador})` : '',
-          r2 ? `• ${r2.codigo ? `${r2.codigo} — ` : ''}${r2.nombre} (${r2.operador})` : '',
+          'Todos hemos pasado por preguntar en tres esquinas distintas cuál bus sube por la Murillo, la 30 o la Vía 40.',
+          'Con RutaQuilla tienes todas las rutas de Barranquilla en el bolsillo, 100% gratis y sin publicidad invasiva.',
           '',
-          `Consejo: ${lm.tip}`,
-          'Consulta el recorrido completo en rutaquilla.me.',
-          '#Barranquilla #ComoLlegar #BusesBarranquilla #RutaQuilla',
-        ].filter(Boolean).join('\n'),
-        hashtags: ['#Barranquilla', '#ComoLlegar', '#BusesBarranquilla', '#RutaQuilla'],
+          'Guarda este post y compártelo con alguien que se mueva en bus por Quilla.',
+          '#Barranquilla #TransporteBarranquilla #Transmetro #RutaQuilla',
+        ].join('\n'),
+        hashtags: ['#Barranquilla', '#TransporteBarranquilla', '#RutaQuilla'],
         slides: [
           {
-            badge: 'GUÍA DE RUTA',
-            headline: `Cómo llegar en bus a ${lm.name}`,
-            subheadline: 'Desliza para ver opciones reales sobre el mapa',
-            cta: 'Desliza · rutaquilla.me',
-          },
-          {
-            badge: 'OPCIÓN 1 EN MAPA',
-            headline: r1 ? `${r1.codigo ? `${r1.codigo} · ` : ''}${r1.nombre}` : 'Opción recomendada',
-            subheadline: r1?.operador || 'Transporte público de Barranquilla',
-            accentColor: '#1F9D6B',
-            routeCode: r1?.codigo || 'OPC 1',
-            routeName: r1?.nombre || 'Ruta sugerida',
-            operator: r1?.operador || 'RutaQuilla',
-            origin: r1?.origen || 'Barranquilla',
-            destination: r1?.destino || lm.name,
-            fareLabel: `$${Number(r1?.fare || fareInfo.fare).toLocaleString('es-CO')} COP`,
-            coords: r1?.ida?.trazado?.coordinates || [],
-            cta: 'Sigue deslizando',
-          },
-          {
-            badge: 'OPCIÓN 2 EN MAPA',
-            headline: r2 ? `${r2.codigo ? `${r2.codigo} · ` : ''}${r2.nombre}` : 'Alternativa cercana',
-            subheadline: r2?.operador || 'Cobertura metropolitana',
-            accentColor: '#3B8BF0',
-            routeCode: r2?.codigo || 'OPC 2',
-            routeName: r2?.nombre || 'Ruta alterna',
-            operator: r2?.operador || 'RutaQuilla',
-            origin: r2?.origen || 'Barranquilla',
-            destination: r2?.destino || lm.name,
-            fareLabel: `$${Number(r2?.fare || fareInfo.fare).toLocaleString('es-CO')} COP`,
-            coords: r2?.ida?.trazado?.coordinates || [],
-            cta: 'Última lámina: tip clave',
-          },
-          {
-            badge: 'TIP ANTES DE SALIR',
-            headline: `Llega directo a ${lm.name}`,
-            subheadline: 'Planea tu trayecto en segundos',
+            badge: 'REALIDAD QUILLA',
+            headline: 'No más preguntas en la esquina para saber qué bus coger',
+            subheadline: 'Pon a dónde vas en RutaQuilla y te mostramos la ruta más práctica al instante.',
             highlights: [
-              lm.tip,
-              'Revisa tu punto de bajada en el mapa interactivo',
-              'Guarda la ruta en favoritos en rutaquilla.me',
+              'Incluye caminatas cortas hasta el paradero',
+              'Muestra pasaje del día en bus y Transmetro',
             ],
-            cta: 'rutaquilla.me · @ruta.quilla',
+            cta: 'Pruébalo gratis en rutaquilla.me',
           },
         ],
       });
     } else if (slot === 3) {
-      // Story de tarifa vigente
+      // Día 4: Mapa editorial real de Ruta del Día
+      const r = pickRoute(0);
+      const fareNum = r?.fare || fareInfo.fare || 3700;
+      const fareTxt = `$${Number(fareNum).toLocaleString('es-CO')} COP`;
+      const routeTitle = r ? `${r.codigo ? `${r.codigo} · ` : ''}${r.nombre}` : 'Red Urbana Barranquilla';
+
+      postsToCreate.push({
+        kind: 'post',
+        template: 'route_spotlight',
+        status: 'scheduled',
+        scheduledFor,
+        routeId: r?._id || null,
+        title: `Ruta recomendada: ${routeTitle}`,
+        caption: [
+          `Si hoy te toca moverte por Barranquilla, ten a la mano la ruta ${routeTitle}.`,
+          r?.origen && r?.destino ? `Sale desde ${r.origen} y llega hacia ${r.destino}.` : '',
+          `Pasaje hoy (${fareInfo.shortLabel}): ${fareTxt}.`,
+          '',
+          'Puedes ver cada giro y paradero en rutaquilla.me.',
+          '#Barranquilla #BusesBarranquilla #RutaQuilla #MovilidadBAQ',
+        ].filter(Boolean).join('\n'),
+        hashtags: ['#Barranquilla', '#BusesBarranquilla', '#RutaQuilla', '#MovilidadBAQ'],
+        slides: [
+          {
+            badge: 'RUTA DEL DÍA',
+            headline: routeTitle,
+            subheadline: r?.operador ? `${r.operador} · Recorrido verificado en mapa` : 'Trazado real sobre Barranquilla',
+            accentColor: '#1F9D6B',
+            routeCode: r?.codigo || 'BUS',
+            routeName: r?.nombre || 'Red Urbana',
+            operator: r?.operador || 'TPC Barranquilla',
+            origin: r?.origen || 'Barranquilla',
+            destination: r?.destino || 'Área Metropolitana',
+            fareLabel: fareTxt,
+            coords: r?.ida?.trazado?.coordinates || [],
+            cta: 'Mírala en vivo en rutaquilla.me',
+          },
+        ],
+      });
+    } else if (slot === 4) {
+      // Día 5: Story de tarifa vigente
       postsToCreate.push({
         kind: 'story',
         template: 'fare_tip',
@@ -956,78 +1158,69 @@ async function generateWeeklyPlan({ startDate = new Date(), days = 7, hourColomb
         ],
       });
     } else if (slot === 5) {
-      // Story / Promo App con fotografía de Barranquilla + teléfono real
-      const risk = activeRisks[i % Math.max(1, activeRisks.length)] || null;
+      // Día 6: Póster monumental de cifra/beneficios (sin mapa)
       postsToCreate.push({
         kind: 'post',
         template: 'app_promo',
         status: 'scheduled',
         scheduledFor,
-        title: risk ? `Precaución en vía: ${risk.title || 'Sector con alerta'}` : 'Lleva todas las rutas de Quilla en tu bolsillo',
-        caption: risk
-          ? [
-              `Reporte activo de la comunidad en RutaQuilla: ${risk.title || 'Zona con precaución'}.`,
-              risk.description || 'Consulta zonas reportadas y rutas alternas antes de salir.',
-              'Revisa el mapa en tiempo real en rutaquilla.me.',
-              '#Barranquilla #MovilidadBAQ #RutaQuilla',
-            ].join('\n')
-          : [
-              'Más de 200 rutas de Transmetro, Sobusa, Coolitoral, Alianza Sodis y buses intermunicipales en un solo mapa.',
-              'Úsala gratis desde rutaquilla.me o instala la app Android desde el botón superior.',
-              '#Barranquilla #AppBarranquilla #BusesBarranquilla #RutaQuilla',
-            ].join('\n'),
-        hashtags: ['#Barranquilla', '#BusesBarranquilla', '#RutaQuilla'],
+        title: 'Más de 209 rutas de Barranquilla en una sola app gratuita',
+        caption: [
+          'Transmetro, Sobusa, Coolitoral, Alianza Sodis, Lolaya y rutas intermunicipales reunidas en un solo lugar.',
+          'Entra gratis desde rutaquilla.me o descarga la app Android liviana desde el menú.',
+          '#Barranquilla #AppBarranquilla #BusesBarranquilla #RutaQuilla',
+        ].join('\n'),
+        hashtags: ['#Barranquilla', '#AppBarranquilla', '#RutaQuilla'],
         slides: [
           {
-            badge: risk ? 'AVISO COMUNITARIO' : 'WEB Y APP ANDROID',
-            headline: risk ? (risk.title || 'Sector con alerta en vía') : 'Más de 200 rutas de Quilla en tu bolsillo',
-            subheadline: risk
-              ? (risk.description || 'Consulta rutas alternas desde el mapa en vivo')
-              : 'Gratis, sin anuncios invasivos y pensada para Barranquilla',
-            cta: 'Entra a rutaquilla.me',
+            badge: 'POR QUÉ RUTAQUILLA',
+            routeCode: '209+',
+            routeName: 'RUTAS VERIFICADAS EN BARRANQUILLA',
+            headline: 'Todo el transporte en un solo lugar',
+            highlights: [
+              'Cobertura en Barranquilla, Soledad y Puerto Colombia',
+              'Funciona rápido en datos móviles 3G/4G',
+              '100% gratuita en Web y App Android',
+            ],
+            cta: 'Entra ya a rutaquilla.me',
           },
         ],
       });
     } else {
-      // Carrusel tip de usuario real
+      // Día 7: Carrusel publicitario sin mapa (Foto + Póster tipográfico + App limpia)
       postsToCreate.push({
         kind: 'carousel',
         template: 'app_promo',
         status: 'scheduled',
         scheduledFor,
-        title: '3 funciones de RutaQuilla que te ahorran tiempo en el paradero',
+        title: '3 ventajas de usar RutaQuilla antes de salir de casa',
         caption: [
-          'Tres herramientas dentro de RutaQuilla para no perder tiempo esperando el bus equivocado:',
-          '1. Búsqueda directa de origen a destino con transbordos.',
-          '2. Trazado completo ida y regreso con paraderos.',
-          '3. Avisos de la comunidad sobre desvíos o zonas con precaución.',
+          'Tres razones por las que cada vez más gente consulta RutaQuilla antes de salir al paradero:',
+          '1. Planeas tu camino a pie más corto hasta el bus.',
+          '2. Ves el recorrido completo sin sorpresas ni desvíos.',
+          '3. Tienes la app en Web o Android totalmente gratis.',
           '',
-          'Pruébalo gratis hoy en rutaquilla.me.',
+          'Pruébala hoy en rutaquilla.me.',
           '#Barranquilla #MovilidadBAQ #RutaQuilla #TransportePublico',
         ].join('\n'),
         hashtags: ['#Barranquilla', '#MovilidadBAQ', '#RutaQuilla'],
         slides: [
           {
-            badge: 'CONOCE LA APP',
-            headline: '3 cosas de RutaQuilla que te salvan el viaje',
-            subheadline: 'Hecha para moverte más rápido por Barranquilla',
+            badge: 'SIN ESTRÉS',
+            headline: '3 ventajas de revisar RutaQuilla antes de salir',
+            subheadline: 'Desliza y conoce cómo aprovecharla al máximo',
             cta: 'Desliza · rutaquilla.me',
           },
           {
-            badge: '1 · DE PUNTO A A PUNTO B',
-            headline: 'Dinos a dónde vas y te mostramos qué bus te sirve',
-            subheadline: 'Incluye rutas directas, transbordos y distancia caminada',
+            badge: 'CONSEJO QUILLA',
+            headline: 'Camina menos y sube al bus correcto desde la primera vez',
+            subheadline: 'Calculamos el camino peatonal más directo hasta la parada y de ahí a tu destino.',
             cta: 'Sigue deslizando',
           },
           {
-            badge: '2 · RECORRIDO COMPLETO',
-            headline: 'Mira si sube por la Murillo, la 30, la 53 o la Vía 40',
-            subheadline: 'Traza tu ruta ida y vuelta antes de salir de casa',
-            highlights: [
-              'Disponible gratis en rutaquilla.me',
-              'App Android liviana desde el menú superior',
-              'Reportes de la comunidad en vivo',
-            ],
+            badge: 'WEB Y APP ANDROID',
+            headline: 'Úsala en tu navegador o instálala en Android',
+            subheadline: 'Rápida, liviana y hecha para Barranquilla',
             cta: 'rutaquilla.me · @ruta.quilla',
           },
         ],
