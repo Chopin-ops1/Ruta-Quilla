@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.4.0', trim: true },
-      androidVersionCode: { type: Number, default: 9 },
-      title: { type: String, default: 'RutaQuilla 2.4.0 ya está disponible', trim: true },
+      versionName: { type: String, default: '2.4.1', trim: true },
+      androidVersionCode: { type: Number, default: 10 },
+      title: { type: String, default: 'RutaQuilla 2.4.1 ya está disponible', trim: true },
       summary: {
         type: String,
-        default: 'Mayor protección para tu cuenta, novedades de comunidad (@ruta.quilla) y mejor rendimiento en Web y Android.',
+        default: 'Rutas a pie más directas hacia tu bus y destino, además de un mapa más limpio en Web y Android.',
         trim: true,
       },
       downloadUrl: {
@@ -171,24 +171,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.4.0',
-  androidVersionCode: 9,
-  title: 'RutaQuilla 2.4.0 ya está disponible',
-  summary: 'Mayor protección para tu cuenta, novedades de comunidad (@ruta.quilla) y mejor rendimiento en Web y Android.',
+  versionName: '2.4.1',
+  androidVersionCode: 10,
+  title: 'RutaQuilla 2.4.1 ya está disponible',
+  summary: 'Rutas a pie más directas hacia tu bus y destino, además de un mapa más limpio en Web y Android.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-01',
   highlights: [
     {
-      category: 'Comunidad',
-      text: 'Nuevo acceso directo para seguir las novedades de rutas en @ruta.quilla y apoyar el proyecto.',
+      category: 'Caminatas',
+      text: 'Nuevo cálculo peatonal real para mostrarte el camino más corto y directo a pie hasta el paradero y al bajarte hacia tu destino.',
     },
     {
-      category: 'Seguridad',
-      text: 'Mayor protección para tu cuenta y tus sesiones al navegar o iniciar sesión con Google.',
+      category: 'Mapa',
+      text: 'Mapa más limpio y rápido sin marcadores innecesarios mientras exploras tus rutas.',
     },
     {
-      category: 'Mejoras',
-      text: 'Optimización general de velocidad y estabilidad en versión web, móvil y app Android.',
+      category: 'Estabilidad',
+      text: 'Mejoras generales de rendimiento en versión web y app Android.',
     },
   ],
 };

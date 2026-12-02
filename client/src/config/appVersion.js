@@ -4,29 +4,29 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.4.0';
-export const LOCAL_ANDROID_VERSION_CODE = 9;
+export const LOCAL_APP_VERSION = '2.4.1';
+export const LOCAL_ANDROID_VERSION_CODE = 10;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.4.0 ya está disponible',
-  summary: 'Mayor protección para tu cuenta, novedades de comunidad (@ruta.quilla) y mejor rendimiento en Web y Android.',
+  title: 'RutaQuilla 2.4.1 ya está disponible',
+  summary: 'Rutas a pie más directas hacia tu bus y destino, además de un mapa más limpio en Web y Android.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
   publishedAt: '2026-12-01',
   highlights: [
     {
-      category: 'Comunidad',
-      text: 'Nuevo acceso directo para seguir las novedades de rutas en @ruta.quilla y apoyar el proyecto.',
+      category: 'Caminatas',
+      text: 'Nuevo cálculo peatonal real para mostrarte el camino más corto y directo a pie hasta el paradero y al bajarte hacia tu destino.',
     },
     {
-      category: 'Seguridad',
-      text: 'Mayor protección para tu cuenta y tus sesiones al navegar o iniciar sesión con Google.',
+      category: 'Mapa',
+      text: 'Mapa más limpio y rápido sin marcadores innecesarios mientras exploras tus rutas.',
     },
     {
-      category: 'Mejoras',
-      text: 'Optimización general de velocidad y estabilidad en versión web, móvil y app Android.',
+      category: 'Estabilidad',
+      text: 'Mejoras generales de rendimiento en versión web y app Android.',
     },
   ],
 };
