@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.4.1', trim: true },
-      androidVersionCode: { type: Number, default: 10 },
-      title: { type: String, default: 'RutaQuilla 2.4.1 ya está disponible', trim: true },
+      versionName: { type: String, default: '2.4.2', trim: true },
+      androidVersionCode: { type: Number, default: 11 },
+      title: { type: String, default: 'RutaQuilla 2.4.2 ya está disponible', trim: true },
       summary: {
         type: String,
-        default: 'Rutas a pie más directas hacia tu bus y destino, además de un mapa más limpio en Web y Android.',
+        default: 'Nueva barra superior móvil más limpia y espaciosa en Web y Android, con acceso rápido a todas las funciones.',
         trim: true,
       },
       downloadUrl: {
@@ -171,24 +171,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.4.1',
-  androidVersionCode: 10,
-  title: 'RutaQuilla 2.4.1 ya está disponible',
-  summary: 'Rutas a pie más directas hacia tu bus y destino, además de un mapa más limpio en Web y Android.',
+  versionName: '2.4.2',
+  androidVersionCode: 11,
+  title: 'RutaQuilla 2.4.2 ya está disponible',
+  summary: 'Nueva barra superior móvil más limpia y espaciosa en Web y Android, con acceso rápido a todas las funciones.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
-  publishedAt: '2026-12-01',
+  publishedAt: '2026-12-03',
   highlights: [
     {
-      category: 'Caminatas',
-      text: 'Nuevo cálculo peatonal real para mostrarte el camino más corto y directo a pie hasta el paradero y al bajarte hacia tu destino.',
+      category: 'Diseño',
+      text: 'Barra superior rediseñada en celular para mostrar la marca RutaQuilla con claridad y sin botones amontonados.',
     },
     {
-      category: 'Mapa',
-      text: 'Mapa más limpio y rápido sin marcadores innecesarios mientras exploras tus rutas.',
+      category: 'Accesos',
+      text: 'Nuevo menú compacto con acceso cómodo a Comunidad, preguntas frecuentes, novedades y descarga de la app.',
     },
     {
       category: 'Estabilidad',
-      text: 'Mejoras generales de rendimiento en versión web y app Android.',
+      text: 'Mejoras visuales en modo claro y oscuro para web móvil y app Android.',
     },
   ],
 };

@@ -303,21 +303,21 @@ export default function AdminPanel({ onBack }) {
       <div className="admin-main">
         {/* Topbar */}
         <header className="admin-topbar">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onBack}
-              className="rq-icon-btn md:hidden"
-              style={{ width: 32, height: 32 }}
+              className="rq-icon-btn md:hidden flex-shrink-0"
+              style={{ width: 34, height: 34, borderRadius: 9 }}
               aria-label="Volver al mapa"
               title="Volver al mapa"
             >
-              <ArrowLeft size={15} />
+              <ArrowLeft size={16} />
             </button>
             <span className="transit-code flex-shrink-0" style={{ fontSize: 10 }}>ADMIN</span>
             <div className="min-w-0">
               <h1
-                className="font-display text-[15px] font-bold m-0 truncate leading-tight"
+                className="font-display text-[14.5px] sm:text-[15px] font-bold m-0 truncate leading-tight"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {currentTabMeta.label}
@@ -331,7 +331,7 @@ export default function AdminPanel({ onBack }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             <div
               className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10.5px] font-mono"
               style={{
@@ -354,22 +354,22 @@ export default function AdminPanel({ onBack }) {
               type="button"
               onClick={handleTriggerRefresh}
               className="rq-icon-btn"
-              style={{ width: 32, height: 32 }}
+              style={{ width: 34, height: 34, borderRadius: 9 }}
               title="Actualizar módulo actual"
               aria-label="Actualizar datos"
             >
-              <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+              <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
             </button>
 
             <button
               type="button"
               onClick={toggleTheme}
               className="rq-icon-btn"
-              style={{ width: 32, height: 32, color: isDark ? 'var(--brand)' : 'var(--text-primary)' }}
+              style={{ width: 34, height: 34, borderRadius: 9, color: isDark ? 'var(--brand)' : 'var(--text-primary)' }}
               title={isDark ? 'Modo claro' : 'Modo oscuro'}
               aria-label="Cambiar tema"
             >
-              {isDark ? <Sun size={14} /> : <Moon size={14} />}
+              {isDark ? <Sun size={15} /> : <Moon size={15} />}
             </button>
 
             <span

@@ -1,16 +1,60 @@
 /**
  * ============================================
- * RutaQuilla - Header v4 (Señalética Editorial)
+ * RutaQuilla - Header v5 (Señalética Editorial Responsive)
  * ============================================
  */
 
 import { useState, useRef, useEffect } from 'react';
-import { User, Crown, LogOut, Menu, X, ChevronDown, Shield, Sun, Moon, Search, Layers, Download, Volume2, VolumeX, Smartphone, Sparkles, MessageSquare, HelpCircle, Heart } from 'lucide-react';
+import {
+  User,
+  Crown,
+  LogOut,
+  Menu,
+  X,
+  ChevronDown,
+  Shield,
+  Sun,
+  Moon,
+  Search,
+  Layers,
+  Download,
+  Volume2,
+  VolumeX,
+  Smartphone,
+  Sparkles,
+  MessageSquare,
+  HelpCircle,
+  Heart,
+  MoreHorizontal,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { isNativeApp } from '../utils/platform';
 import { isSoundMuted, toggleSoundMuted, fxTap } from '../utils/soundAndHaptics';
 import { mapsAPI } from '../services/api';
+
+const InstagramIcon = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z" />
+  </svg>
+);
+
+const menuRowStyle = {
+  width: '100%',
+  padding: '10px 14px',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 9,
+  border: 'none',
+  borderBottom: '1px solid var(--border-color)',
+  background: 'transparent',
+  color: 'var(--text-secondary)',
+  fontSize: 12.5,
+  fontWeight: 500,
+  cursor: 'pointer',
+  textAlign: 'left',
+  textDecoration: 'none',
+};
 
 export default function Header({
   onLoginClick,
@@ -23,7 +67,7 @@ export default function Header({
   onInstallPWA,
   onOpenChangelog,
   hasAndroidUpdate = false,
-  appVersion = '2.2.0',
+  appVersion = '2.4.2',
   onDownloadAndroid,
   onOpenCommunity,
   onOpenFaq,
@@ -35,10 +79,13 @@ export default function Header({
   const rawInstaUrl = String(publicConfig?.dailyReminder?.instagramUrl || '').trim();
   const instagramUrl = /^https:\/\//i.test(rawInstaUrl) ? rawInstaUrl : 'https://instagram.com/ruta.quilla';
   const instagramHandle = publicConfig?.dailyReminder?.instagramHandle || '@ruta.quilla';
+
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showGuestMenu, setShowGuestMenu] = useState(false);
   const [soundMuted, setSoundMuted] = useState(() => isSoundMuted());
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const menuRef = useRef(null);
+  const guestMenuRef = useRef(null);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -56,14 +103,19 @@ export default function Header({
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setShowUserMenu(false);
       }
+      if (guestMenuRef.current && !guestMenuRef.current.contains(e.target)) {
+        setShowGuestMenu(false);
+      }
     }
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
+  const hasNotificationDot = Boolean(hasAndroidUpdate || canInstallPWA);
+
   return (
     <header
-      className="px-2.5 sm:px-3.5"
+      className="px-3 sm:px-4"
       style={{
         position: 'fixed',
         top: 0,
@@ -74,21 +126,23 @@ export default function Header({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: 8,
-        background: 'var(--header-bg)',
+        gap: 10,
+        background: 'color-mix(in srgb, var(--header-bg) 96%, transparent)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
         borderBottom: '1px solid var(--border-color)',
         boxShadow: 'var(--shadow-sm)',
       }}
     >
-      {/* Left: Hamburger + Marca */}
-      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+      {/* Left: Menú + Marca completa siempre visible */}
+      <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
         <button
           onClick={onMenuToggle}
           id="menu-toggle-btn"
           style={{
-            width: 30,
-            height: 30,
-            borderRadius: 8,
+            width: 34,
+            height: 34,
+            borderRadius: 9,
             border: `1px solid ${menuOpen ? 'var(--brand)' : 'var(--border-color)'}`,
             background: menuOpen ? 'var(--brand)' : 'var(--bg-card)',
             color: menuOpen ? 'var(--brand-ink)' : 'var(--text-primary)',
@@ -101,12 +155,12 @@ export default function Header({
           }}
           aria-label="Alternar panel lateral"
         >
-          {menuOpen ? <X size={15} /> : <Menu size={15} />}
+          {menuOpen ? <X size={16} /> : <Menu size={16} />}
         </button>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <div
-            className="w-[24px] h-[24px] sm:w-[28px] sm:h-[28px]"
+            className="w-[26px] h-[26px] sm:w-[28px] sm:h-[28px]"
             style={{
               borderRadius: 7,
               flexShrink: 0,
@@ -123,7 +177,7 @@ export default function Header({
           </div>
           <div className="flex-shrink-0">
             <h1
-              className="font-display text-[13.5px] sm:text-[15.5px]"
+              className="font-display text-[14.5px] sm:text-[15.5px]"
               style={{
                 fontWeight: 800,
                 color: 'var(--text-primary)',
@@ -137,11 +191,11 @@ export default function Header({
             >
               <span>Ruta</span>
               <span
-                className="text-[12px] sm:text-[14px]"
+                className="text-[13px] sm:text-[14px]"
                 style={{
                   background: 'var(--plate-bg)',
                   color: 'var(--plate-fg)',
-                  padding: '1px 5px',
+                  padding: '1.5px 5.5px',
                   borderRadius: 5,
                   border: '1px solid rgba(255, 194, 26, 0.28)',
                 }}
@@ -166,9 +220,9 @@ export default function Header({
         </div>
       </div>
 
-      {/* Center: Tablero compacto de estado (solo desktop) */}
+      {/* Center: Tablero compacto de estado (solo desktop amplio) */}
       <div
-        className="hidden md:flex"
+        className="hidden lg:flex"
         style={{
           alignItems: 'center',
           gap: 10,
@@ -230,8 +284,9 @@ export default function Header({
         )}
       </div>
 
-      {/* Right: Acciones + Cuenta */}
-      <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
+      {/* Right: Acciones desktop (md/lg+) + Acciones móviles cómodas y sin amontonar */}
+      <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+        {/* App / Android APK (solo md+) */}
         {!isNativeApp() && (
           canInstallPWA ? (
             <button
@@ -240,16 +295,16 @@ export default function Header({
               id="install-pwa-btn"
               aria-label="Instalar RutaQuilla como app"
               title="Instalar RutaQuilla"
-              className="rq-chip"
+              className="rq-chip hidden md:inline-flex"
               style={{
-                height: 30,
-                padding: '0 8px',
+                height: 32,
+                padding: '0 10px',
                 borderColor: 'color-mix(in srgb, var(--brand) 45%, var(--border-color))',
                 color: 'var(--brand)',
               }}
             >
               <Download size={13} />
-              <span className="hidden sm:inline" style={{ fontSize: 11, fontWeight: 700 }}>App</span>
+              <span style={{ fontSize: 11.5, fontWeight: 700 }}>App</span>
             </button>
           ) : (
             <a
@@ -265,21 +320,22 @@ export default function Header({
                   onDownloadAndroid();
                 }
               }}
-              className="rq-chip hidden sm:inline-flex"
+              className="rq-chip hidden md:inline-flex"
               style={{
-                height: 30,
-                padding: '0 8px',
+                height: 32,
+                padding: '0 10px',
                 textDecoration: 'none',
                 borderColor: 'color-mix(in srgb, var(--brand) 42%, var(--border-color))',
                 color: 'var(--brand)',
               }}
             >
               <Smartphone size={13} />
-              <span className="hidden sm:inline" style={{ fontSize: 11, fontWeight: 700 }}>Android</span>
+              <span style={{ fontSize: 11.5, fontWeight: 700 }}>Android</span>
             </a>
           )
         )}
 
+        {/* Instagram (solo lg+) */}
         <a
           href={instagramUrl}
           target="_blank"
@@ -288,14 +344,13 @@ export default function Header({
           aria-label="Síguenos en Instagram"
           title={`Instagram ${instagramHandle}`}
           onClick={() => mapsAPI.trackEvent('instagram_click')}
-          className="rq-icon-btn hidden sm:flex"
-          style={{ width: 30, height: 30, textDecoration: 'none' }}
+          className="rq-icon-btn hidden lg:inline-flex"
+          style={{ width: 32, height: 32, textDecoration: 'none' }}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z" />
-          </svg>
+          <InstagramIcon size={14} />
         </a>
 
+        {/* FAQ y Novedades para visitantes (solo md+) */}
         {!isAuthenticated && onOpenFaq && (
           <button
             type="button"
@@ -306,10 +361,10 @@ export default function Header({
             id="faq-header-btn"
             aria-label="Preguntas frecuentes"
             title="Preguntas frecuentes"
-            className="rq-icon-btn"
-            style={{ width: 30, height: 30, color: 'var(--caribe)' }}
+            className="rq-icon-btn hidden md:inline-flex"
+            style={{ width: 32, height: 32, color: 'var(--caribe)' }}
           >
-            <HelpCircle size={14} />
+            <HelpCircle size={15} />
           </button>
         )}
 
@@ -323,13 +378,14 @@ export default function Header({
             id="changelog-header-btn"
             aria-label="Ver novedades de esta versión"
             title={`Novedades v${appVersion}`}
-            className="rq-icon-btn"
-            style={{ width: 30, height: 30, color: 'var(--mangle)' }}
+            className="rq-icon-btn hidden md:inline-flex"
+            style={{ width: 32, height: 32, color: 'var(--mangle)' }}
           >
-            <Sparkles size={14} />
+            <Sparkles size={15} />
           </button>
         )}
 
+        {/* Comunidad y Foro (solo md+) */}
         {onOpenCommunity && (
           <button
             type="button"
@@ -342,8 +398,8 @@ export default function Header({
             title="Comunidad y Foro Quilla"
             className="rq-chip hidden md:inline-flex"
             style={{
-              height: 30,
-              padding: '0 9px',
+              height: 32,
+              padding: '0 10px',
               color: 'var(--text-primary)',
             }}
           >
@@ -352,63 +408,259 @@ export default function Header({
           </button>
         )}
 
+        {/* Botón Tema (siempre visible, tamaño cómodo 34px) */}
         <button
           onClick={toggleTheme}
           id="theme-toggle-btn"
           aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
           title={isDark ? 'Modo claro' : 'Modo oscuro'}
           className="rq-icon-btn"
-          style={{ width: 30, height: 30, color: isDark ? 'var(--brand)' : 'var(--text-primary)' }}
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 9,
+            color: isDark ? 'var(--brand)' : 'var(--text-primary)',
+          }}
         >
-          {isDark ? <Sun size={14} /> : <Moon size={14} />}
+          {isDark ? <Sun size={15} /> : <Moon size={15} />}
         </button>
 
+        {/* Botón Admin (cuando es admin, 34px en móvil, chip en sm+) */}
         {onAdminClick && (
           <button
             onClick={onAdminClick}
             id="admin-btn"
             aria-label="Panel de administración"
             title="Panel de administración"
-            className="rq-chip h-[30px] sm:h-[34px] px-2 sm:px-3"
+            className="rq-chip"
             style={{
-              borderColor: 'color-mix(in srgb, var(--brand) 45%, var(--border-color))',
+              height: 34,
+              borderRadius: 9,
+              padding: '0 9px',
+              borderColor: 'color-mix(in srgb, var(--brand) 48%, var(--border-color))',
               color: 'var(--brand)',
             }}
           >
-            <Shield size={13} />
-            <span className="hidden sm:inline">Admin</span>
+            <Shield size={14} />
+            <span className="hidden sm:inline" style={{ fontSize: 12, fontWeight: 700 }}>Admin</span>
           </button>
         )}
 
+        {/* Menú rápido compacto [⋯] en móvil/tablet para visitantes (!isAuthenticated) */}
         {!isAuthenticated && (
-          <div
-            className="md:hidden tabular-nums"
-            style={{
-              padding: '3px 6px',
-              borderRadius: 6,
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border-color)',
-              fontSize: 10,
-              fontWeight: 700,
-              color: remainingFreeSearches > 0 ? 'var(--brand)' : 'var(--carnaval)',
-            }}
-          >
-            {remainingFreeSearches}/{maxFreeSearches}
+          <div ref={guestMenuRef} className="md:hidden" style={{ position: 'relative' }}>
+            <button
+              type="button"
+              id="guest-more-btn"
+              onClick={() => {
+                fxTap();
+                setShowGuestMenu((v) => !v);
+              }}
+              aria-label="Más opciones y accesos"
+              title="Comunidad, ayuda y app"
+              className="rq-icon-btn"
+              style={{
+                position: 'relative',
+                width: 34,
+                height: 34,
+                borderRadius: 9,
+                borderColor: showGuestMenu ? 'var(--brand)' : 'var(--border-color)',
+                color: showGuestMenu ? 'var(--brand)' : 'var(--text-primary)',
+              }}
+            >
+              <MoreHorizontal size={16} />
+              {hasNotificationDot && (
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    top: 5,
+                    right: 5,
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    background: 'var(--mangle)',
+                  }}
+                />
+              )}
+            </button>
+
+            {showGuestMenu && (
+              <div
+                className="animate-fade-in rq-sheet"
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: 'calc(100% + 8px)',
+                  width: 248,
+                  borderRadius: 12,
+                  overflow: 'hidden',
+                  background: 'var(--bg-card)',
+                }}
+              >
+                {/* Estado compacto de búsquedas gratuitas */}
+                <div
+                  style={{
+                    padding: '11px 14px',
+                    borderBottom: '1px solid var(--border-color)',
+                    background: 'var(--bg-surface)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
+                    <Search size={13} color={remainingFreeSearches > 0 ? 'var(--brand)' : 'var(--carnaval)'} />
+                    Búsquedas gratis
+                  </span>
+                  <span
+                    className="font-mono tabular-nums"
+                    style={{
+                      padding: '2px 7px',
+                      borderRadius: 6,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      background: 'var(--bg-card)',
+                      border: '1px solid var(--border-color)',
+                      color: remainingFreeSearches > 0 ? 'var(--brand)' : 'var(--carnaval)',
+                    }}
+                  >
+                    {remainingFreeSearches}/{maxFreeSearches}
+                  </span>
+                </div>
+
+                {onOpenCommunity && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowGuestMenu(false);
+                      onOpenCommunity();
+                    }}
+                    style={{ ...menuRowStyle, color: 'var(--text-primary)', fontWeight: 600 }}
+                  >
+                    <MessageSquare size={14} color="var(--brand)" /> Comunidad y Foro
+                  </button>
+                )}
+
+                {!isNativeApp() && (
+                  canInstallPWA ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        fxTap();
+                        setShowGuestMenu(false);
+                        onInstallPWA?.();
+                      }}
+                      style={{ ...menuRowStyle, color: 'var(--brand)', fontWeight: 600 }}
+                    >
+                      <Download size={14} /> Instalar app
+                    </button>
+                  ) : (
+                    <a
+                      href="/downloads/RutaQuilla.apk"
+                      download="RutaQuilla.apk"
+                      onClick={(e) => {
+                        fxTap();
+                        setShowGuestMenu(false);
+                        if (typeof onDownloadAndroid === 'function') {
+                          e.preventDefault();
+                          onDownloadAndroid();
+                        }
+                      }}
+                      style={{ ...menuRowStyle, color: 'var(--brand)', fontWeight: 600 }}
+                    >
+                      <Smartphone size={14} /> Descargar App Android
+                    </a>
+                  )
+                )}
+
+                {onOpenChangelog && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowGuestMenu(false);
+                      onOpenChangelog();
+                    }}
+                    style={{ ...menuRowStyle, color: hasAndroidUpdate ? 'var(--mangle)' : 'var(--text-secondary)' }}
+                  >
+                    <Sparkles size={14} color="var(--mangle)" />
+                    {hasAndroidUpdate ? 'Actualizar app disponible' : `Novedades · v${appVersion}`}
+                  </button>
+                )}
+
+                {onOpenFaq && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowGuestMenu(false);
+                      onOpenFaq();
+                    }}
+                    style={menuRowStyle}
+                  >
+                    <HelpCircle size={14} color="var(--caribe)" /> Preguntas frecuentes
+                  </button>
+                )}
+
+                <a
+                  href={instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    mapsAPI.trackEvent('instagram_click');
+                    setShowGuestMenu(false);
+                  }}
+                  style={menuRowStyle}
+                >
+                  <InstagramIcon size={14} /> Instagram ({instagramHandle})
+                </a>
+
+                {donationEnabled && onOpenDonation && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowGuestMenu(false);
+                      onOpenDonation();
+                    }}
+                    style={{ ...menuRowStyle, color: 'var(--mangle)', fontWeight: 600 }}
+                  >
+                    <Heart size={14} /> Apoyar el proyecto
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowGuestMenu(false);
+                    onShowLegal?.('privacy');
+                  }}
+                  style={{ ...menuRowStyle, borderBottom: 'none' }}
+                >
+                  <Shield size={14} /> Privacidad y Legal
+                </button>
+              </div>
+            )}
           </div>
         )}
 
+        {/* Cuenta / Botón principal Ingresar */}
         {isAuthenticated ? (
           <div ref={menuRef} style={{ position: 'relative' }}>
             <button
               onClick={() => setShowUserMenu((v) => !v)}
               id="user-menu-btn"
-              className="h-[30px] sm:h-[34px] px-1.5 sm:px-2.5 sm:pl-1.5"
+              className="px-2 sm:px-2.5 sm:pl-1.5"
               style={{
+                height: 34,
                 position: 'relative',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 7,
-                borderRadius: 8,
+                gap: 6,
+                borderRadius: 9,
                 background: 'var(--bg-card)',
                 border: `1px solid ${showUserMenu ? 'var(--brand)' : 'var(--border-color)'}`,
                 cursor: 'pointer',
@@ -460,7 +712,6 @@ export default function Header({
               <ChevronDown
                 size={13}
                 color="var(--text-muted)"
-                className="hidden sm:block"
                 style={{ transition: 'transform 0.18s', transform: showUserMenu ? 'rotate(180deg)' : 'none' }}
               />
             </button>
@@ -472,7 +723,7 @@ export default function Header({
                   position: 'absolute',
                   right: 0,
                   top: 'calc(100% + 8px)',
-                  width: 232,
+                  width: 242,
                   borderRadius: 12,
                   overflow: 'hidden',
                   background: 'var(--bg-card)',
@@ -524,6 +775,20 @@ export default function Header({
                   </div>
                 </div>
 
+                {onAdminClick && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowUserMenu(false);
+                      onAdminClick();
+                    }}
+                    style={{ ...menuRowStyle, color: 'var(--brand)', fontWeight: 600 }}
+                  >
+                    <Shield size={14} /> Panel de administración
+                  </button>
+                )}
+
                 {onOpenChangelog && (
                   <button
                     onClick={() => {
@@ -532,20 +797,11 @@ export default function Header({
                       onOpenChangelog();
                     }}
                     style={{
-                      width: '100%',
-                      padding: '10px 14px',
-                      display: 'flex',
-                      alignItems: 'center',
+                      ...menuRowStyle,
                       justifyContent: 'space-between',
-                      gap: 9,
-                      border: 'none',
-                      borderBottom: '1px solid var(--border-color)',
                       background: hasAndroidUpdate ? 'var(--mangle-soft)' : 'transparent',
                       color: hasAndroidUpdate ? 'var(--mangle)' : 'var(--text-secondary)',
-                      fontSize: 12.5,
                       fontWeight: hasAndroidUpdate ? 700 : 500,
-                      cursor: 'pointer',
-                      textAlign: 'left',
                     }}
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
@@ -563,26 +819,13 @@ export default function Header({
                 {onOpenCommunity && (
                   <button
                     type="button"
-                    className="flex sm:hidden"
+                    className="flex md:hidden"
                     onClick={() => {
                       fxTap();
                       setShowUserMenu(false);
                       onOpenCommunity();
                     }}
-                    style={{
-                      width: '100%',
-                      padding: '10px 14px',
-                      alignItems: 'center',
-                      gap: 9,
-                      border: 'none',
-                      borderBottom: '1px solid var(--border-color)',
-                      background: 'transparent',
-                      color: 'var(--text-primary)',
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
+                    style={{ ...menuRowStyle, color: 'var(--text-primary)', fontWeight: 600 }}
                   >
                     <MessageSquare size={14} color="var(--brand)" />
                     Comunidad y Foro
@@ -593,7 +836,7 @@ export default function Header({
                   <a
                     href="/downloads/RutaQuilla.apk"
                     download="RutaQuilla.apk"
-                    className="flex sm:hidden"
+                    className="flex md:hidden"
                     onClick={(e) => {
                       fxTap();
                       setShowUserMenu(false);
@@ -602,18 +845,7 @@ export default function Header({
                         onDownloadAndroid();
                       }
                     }}
-                    style={{
-                      width: '100%',
-                      padding: '10px 14px',
-                      alignItems: 'center',
-                      gap: 9,
-                      borderBottom: '1px solid var(--border-color)',
-                      background: 'transparent',
-                      color: 'var(--brand)',
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      textDecoration: 'none',
-                    }}
+                    style={{ ...menuRowStyle, color: 'var(--brand)', fontWeight: 600 }}
                   >
                     <Smartphone size={14} />
                     Descargar App Android
@@ -624,27 +856,14 @@ export default function Header({
                   href={instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex sm:hidden"
+                  className="flex lg:hidden"
                   onClick={() => {
                     mapsAPI.trackEvent('instagram_click');
                     setShowUserMenu(false);
                   }}
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    alignItems: 'center',
-                    gap: 9,
-                    borderBottom: '1px solid var(--border-color)',
-                    background: 'transparent',
-                    color: 'var(--text-secondary)',
-                    fontSize: 12.5,
-                    fontWeight: 500,
-                    textDecoration: 'none',
-                  }}
+                  style={menuRowStyle}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z" />
-                  </svg>
+                  <InstagramIcon size={14} />
                   Instagram ({instagramHandle})
                 </a>
 
@@ -654,28 +873,7 @@ export default function Header({
                     setSoundMuted(nextMuted);
                     if (!nextMuted) fxTap();
                   }}
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 9,
-                    border: 'none',
-                    borderBottom: '1px solid var(--border-color)',
-                    background: 'transparent',
-                    color: 'var(--text-secondary)',
-                    fontSize: 12.5,
-                    fontWeight: 500,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = 'var(--subtle-bg)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'transparent';
-                  }}
+                  style={{ ...menuRowStyle, justifyContent: 'space-between' }}
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
                     {soundMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
@@ -691,27 +889,7 @@ export default function Header({
                     onShowLegal?.('privacy');
                     setShowUserMenu(false);
                   }}
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 9,
-                    border: 'none',
-                    borderBottom: '1px solid var(--border-color)',
-                    background: 'transparent',
-                    color: 'var(--text-secondary)',
-                    fontSize: 12.5,
-                    fontWeight: 500,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = 'var(--subtle-bg)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'transparent';
-                  }}
+                  style={menuRowStyle}
                 >
                   <Shield size={14} /> Privacidad y Legal
                 </button>
@@ -725,25 +903,8 @@ export default function Header({
                       onOpenFaq();
                     }}
                     style={{
-                      width: '100%',
-                      padding: '10px 14px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 9,
-                      border: 'none',
+                      ...menuRowStyle,
                       borderBottom: donationEnabled && onOpenDonation ? '1px solid var(--border-color)' : 'none',
-                      background: 'transparent',
-                      color: 'var(--text-secondary)',
-                      fontSize: 12.5,
-                      fontWeight: 500,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'var(--subtle-bg)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'transparent';
                     }}
                   >
                     <HelpCircle size={14} color="var(--caribe)" /> Preguntas frecuentes
@@ -758,26 +919,7 @@ export default function Header({
                       setShowUserMenu(false);
                       onOpenDonation();
                     }}
-                    style={{
-                      width: '100%',
-                      padding: '10px 14px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 9,
-                      border: 'none',
-                      background: 'transparent',
-                      color: 'var(--mangle)',
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'var(--mangle-soft)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'transparent';
-                    }}
+                    style={{ ...menuRowStyle, color: 'var(--mangle)', fontWeight: 600, borderBottom: 'none' }}
                   >
                     <Heart size={14} /> Apoyar el proyecto
                   </button>
@@ -804,12 +946,6 @@ export default function Header({
                     cursor: 'pointer',
                     textAlign: 'left',
                   }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = 'var(--carnaval-soft)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'transparent';
-                  }}
                 >
                   <LogOut size={14} /> Cerrar sesión
                 </button>
@@ -821,7 +957,14 @@ export default function Header({
             onClick={onLoginClick}
             id="login-btn"
             className="rq-btn-primary"
-            style={{ padding: '0 10px', fontSize: 11.5, height: 30, whiteSpace: 'nowrap' }}
+            style={{
+              padding: '0 12px',
+              fontSize: 12.5,
+              fontWeight: 700,
+              height: 34,
+              borderRadius: 9,
+              whiteSpace: 'nowrap',
+            }}
           >
             <span className="sm:hidden">Ingresar</span>
             <span className="hidden sm:inline">Iniciar sesión</span>

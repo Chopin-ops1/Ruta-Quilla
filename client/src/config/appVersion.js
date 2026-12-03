@@ -4,29 +4,29 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.4.1';
-export const LOCAL_ANDROID_VERSION_CODE = 10;
+export const LOCAL_APP_VERSION = '2.4.2';
+export const LOCAL_ANDROID_VERSION_CODE = 11;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.4.1 ya está disponible',
-  summary: 'Rutas a pie más directas hacia tu bus y destino, además de un mapa más limpio en Web y Android.',
+  title: 'RutaQuilla 2.4.2 ya está disponible',
+  summary: 'Nueva barra superior móvil más limpia y espaciosa en Web y Android, con acceso rápido a todas las funciones.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-12-01',
+  publishedAt: '2026-12-03',
   highlights: [
     {
-      category: 'Caminatas',
-      text: 'Nuevo cálculo peatonal real para mostrarte el camino más corto y directo a pie hasta el paradero y al bajarte hacia tu destino.',
+      category: 'Diseño',
+      text: 'Barra superior rediseñada en celular para mostrar la marca RutaQuilla con claridad y sin botones amontonados.',
     },
     {
-      category: 'Mapa',
-      text: 'Mapa más limpio y rápido sin marcadores innecesarios mientras exploras tus rutas.',
+      category: 'Accesos',
+      text: 'Nuevo menú compacto con acceso cómodo a Comunidad, preguntas frecuentes, novedades y descarga de la app.',
     },
     {
       category: 'Estabilidad',
-      text: 'Mejoras generales de rendimiento en versión web y app Android.',
+      text: 'Mejoras visuales en modo claro y oscuro para web móvil y app Android.',
     },
   ],
 };
