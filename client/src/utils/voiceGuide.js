@@ -1,18 +1,45 @@
 /**
  * ============================================
- * RutaQuilla - Guía de Voz y Notificaciones
+ * RutaQuilla - Guía de Voz Colombiana (Salomé) y Notificaciones
  * ============================================
  *
- * - Android nativo: delega TTS (TextToSpeech con audio focus) y
- *   notificaciones de alta prioridad al plugin NativeLocation.
- * - Web: usa Web Speech API (speechSynthesis) y Web Notifications API / Service Worker.
+ * Estrategia sin atrasos ("zero-lag"):
+ * 1. Clips MP3 estáticos pregenerados de Salomé (es-CO-SalomeNeural) en /audio/voice/*.mp3 (0 ms).
+ * 2. Caché en memoria de Blob URLs precargadas desde /api/maps/tts para giros y calles (0 ms).
+ * 3. Si una frase dinámica no está precargada, intenta síntesis neuronal con timeout corto (1.8 s)
+ *    y cae sin demora al motor nativo/sistema femenino en español.
  */
 
 import { registerPlugin } from '@capacitor/core';
 import { isNativeApp, isAndroidPlatform } from './platform';
+import { mapsAPI } from '../services/api';
 
 const NativeLocation = registerPlugin('NativeLocation');
 const VOICE_ENABLED_KEY = 'rutaquilla_voice_enabled';
+const MAX_BLOB_CACHE = 60;
+
+const STATIC_CLIPS = new Set([
+  'alight_1000',
+  'alight_400',
+  'alight_150',
+  'missed_stop',
+  'alighted',
+  'arrived',
+  'waiting_bus',
+  'boarded',
+  'rerouting',
+  'turn_left',
+  'turn_right',
+  'go_straight',
+  'voice_test',
+]);
+
+const blobCache = new Map();
+const inFlightFetch = new Map();
+const audioQueue = [];
+let currentAudio = null;
+let isPlaying = false;
+let queueGeneration = 0;
 
 export function isVoiceEnabled() {
   try {
@@ -22,15 +49,33 @@ export function isVoiceEnabled() {
   }
 }
 
+function stopAllAudio() {
+  queueGeneration += 1;
+  audioQueue.length = 0;
+  isPlaying = false;
+
+  if (currentAudio) {
+    try {
+      currentAudio.pause();
+      currentAudio.src = '';
+    } catch { /* ignore */ }
+    currentAudio = null;
+  }
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch { /* ignore */ }
+  }
+}
+
 export function setVoiceEnabled(enabled) {
   const val = Boolean(enabled);
   try {
     localStorage.setItem(VOICE_ENABLED_KEY, val ? 'true' : 'false');
   } catch { /* ignore */ }
-  if (!val && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch { /* ignore */ }
+  if (!val) {
+    stopAllAudio();
   }
   return val;
 }
@@ -41,36 +86,262 @@ function pickSpanishVoice() {
   const esVoices = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith('es'));
   if (esVoices.length === 0) return null;
 
-  const priority = ['es-co', 'es-mx', 'es-us', 'es-419', 'es-es'];
-  for (const code of priority) {
+  const femaleHints = ['salome', 'andrea', 'paulina', 'sabina', 'paloma', 'helena', 'monica', 'laura', 'google español'];
+  for (const hint of femaleHints) {
+    const match = esVoices.find((v) => String(v.name || '').toLowerCase().includes(hint));
+    if (match) return match;
+  }
+
+  const langPriority = ['es-co', 'es-mx', 'es-us', 'es-419', 'es-es'];
+  for (const code of langPriority) {
     const match = esVoices.find((v) => String(v.lang || '').toLowerCase().startsWith(code));
     if (match) return match;
   }
   return esVoices[0];
 }
 
-export function speak(text, { interrupt = false } = {}) {
-  if (!text || !isVoiceEnabled()) return;
+function playFallbackSpeech(text) {
+  return new Promise((resolve) => {
+    if (!text) {
+      resolve();
+      return;
+    }
 
-  if (isAndroidPlatform() && isNativeApp()) {
+    if (isAndroidPlatform() && isNativeApp()) {
+      try {
+        NativeLocation.speak({ text: String(text) })
+          .catch(() => {})
+          .finally(resolve);
+      } catch {
+        resolve();
+      }
+      return;
+    }
+
     try {
-      NativeLocation.speak({ text: String(text) }).catch(() => {});
-    } catch { /* ignore */ }
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        resolve();
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(String(text));
+      utterance.lang = 'es-CO';
+      utterance.rate = 1.0;
+      const voice = pickSpanishVoice();
+      if (voice) utterance.voice = voice;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        resolve();
+      };
+      utterance.onend = finish;
+      utterance.onerror = finish;
+      setTimeout(finish, 8000);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      resolve();
+    }
+  });
+}
+
+function playAudioUrl(url) {
+  return new Promise((resolve) => {
+    if (typeof Audio === 'undefined') {
+      resolve(false);
+      return;
+    }
+    try {
+      const audio = new Audio(url);
+      currentAudio = audio;
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        if (currentAudio === audio) {
+          currentAudio = null;
+        }
+        resolve(ok);
+      };
+      audio.onended = () => finish(true);
+      audio.onerror = () => finish(false);
+      setTimeout(() => finish(true), 15000);
+
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => finish(false));
+      }
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+async function pumpQueue() {
+  if (isPlaying) return;
+  isPlaying = true;
+  const gen = queueGeneration;
+
+  try {
+    while (audioQueue.length > 0 && gen === queueGeneration) {
+      const item = audioQueue.shift();
+      if (!item || !isVoiceEnabled()) continue;
+
+      if (item.type === 'url') {
+        const ok = await playAudioUrl(item.url);
+        if (!ok && gen === queueGeneration && item.fallbackText) {
+          await playFallbackSpeech(item.fallbackText);
+        }
+      } else if (item.type === 'fallback') {
+        await playFallbackSpeech(item.text);
+      }
+    }
+  } finally {
+    if (gen === queueGeneration) {
+      isPlaying = false;
+    }
+  }
+}
+
+function enqueueItem(item) {
+  audioQueue.push(item);
+  pumpQueue();
+}
+
+function normalizeTtsText(text) {
+  return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 280);
+}
+
+async function fetchTtsBlob(rawText, timeoutMs = 4500) {
+  const text = normalizeTtsText(rawText);
+  if (!text) return null;
+
+  if (blobCache.has(text)) {
+    const cachedUrl = blobCache.get(text);
+    blobCache.delete(text);
+    blobCache.set(text, cachedUrl);
+    return cachedUrl;
+  }
+
+  if (inFlightFetch.has(text)) {
+    return inFlightFetch.get(text);
+  }
+
+  const promise = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(mapsAPI.getTtsUrl(text), { signal: controller.signal });
+      if (!res.ok) return null;
+      const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('audio')) return null;
+
+      const blob = await res.blob();
+      if (!blob || blob.size === 0) return null;
+
+      const objectUrl = URL.createObjectURL(blob);
+      if (blobCache.size >= MAX_BLOB_CACHE) {
+        const oldestKey = blobCache.keys().next().value;
+        const oldUrl = blobCache.get(oldestKey);
+        blobCache.delete(oldestKey);
+        if (oldUrl) {
+          try {
+            URL.revokeObjectURL(oldUrl);
+          } catch { /* ignore */ }
+        }
+      }
+      blobCache.set(text, objectUrl);
+      return objectUrl;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+
+  inFlightFetch.set(text, promise);
+  try {
+    return await promise;
+  } finally {
+    inFlightFetch.delete(text);
+  }
+}
+
+export function prefetchSpeech(texts) {
+  if (!Array.isArray(texts) || !isVoiceEnabled()) return;
+  const unique = [];
+  const seen = new Set();
+  for (const raw of texts) {
+    const clean = normalizeTtsText(raw);
+    if (!clean || seen.has(clean) || blobCache.has(clean)) continue;
+    seen.add(clean);
+    unique.push(clean);
+    if (unique.length >= 12) break;
+  }
+  if (unique.length === 0) return;
+
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < unique.length) {
+      const idx = cursor++;
+      await fetchTtsBlob(unique[idx], 6000);
+    }
+  };
+
+  const concurrency = Math.min(2, unique.length);
+  for (let i = 0; i < concurrency; i += 1) {
+    worker().catch(() => {});
+  }
+}
+
+export function speak(text, { interrupt = false, clipKey = null } = {}) {
+  if (!isVoiceEnabled()) return;
+  if (interrupt) {
+    stopAllAudio();
+  }
+
+  const cleanText = normalizeTtsText(text);
+
+  // Prioridad 1 (0 ms): clip estático de Salomé empaquetado en la app
+  if (clipKey && STATIC_CLIPS.has(clipKey)) {
+    enqueueItem({
+      type: 'url',
+      url: `/audio/voice/${clipKey}.mp3`,
+      fallbackText: cleanText,
+    });
     return;
   }
 
-  try {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    if (interrupt) {
-      window.speechSynthesis.cancel();
-    }
-    const utterance = new SpeechSynthesisUtterance(String(text));
-    utterance.lang = 'es-CO';
-    utterance.rate = 1.0;
-    const voice = pickSpanishVoice();
-    if (voice) utterance.voice = voice;
-    window.speechSynthesis.speak(utterance);
-  } catch { /* ignore */ }
+  if (!cleanText) return;
+
+  // Prioridad 2 (0 ms): MP3 neuronal precargado en Blob cache
+  if (blobCache.has(cleanText)) {
+    const cachedUrl = blobCache.get(cleanText);
+    enqueueItem({ type: 'url', url: cachedUrl, fallbackText: cleanText });
+    return;
+  }
+
+  // Prioridad 3: síntesis neuronal en vivo (máx 1.8 s) o respaldo inmediato
+  const gen = queueGeneration;
+  fetchTtsBlob(cleanText, 1800)
+    .then((url) => {
+      if (gen !== queueGeneration || !isVoiceEnabled()) return;
+      if (url) {
+        enqueueItem({ type: 'url', url, fallbackText: cleanText });
+      } else {
+        enqueueItem({ type: 'fallback', text: cleanText });
+      }
+    })
+    .catch(() => {
+      if (gen !== queueGeneration || !isVoiceEnabled()) return;
+      enqueueItem({ type: 'fallback', text: cleanText });
+    });
+}
+
+export function playVoiceSample() {
+  speak(
+    'Hola, soy Salomé, tu guía de voz colombiana en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.',
+    { interrupt: true, clipKey: 'voice_test' }
+  );
 }
 
 export function notifyAlert(title, body) {
@@ -124,6 +395,21 @@ export function requestNavAlertPermission() {
       Notification.permission === 'default'
     ) {
       Notification.requestPermission().catch(() => {});
+    }
+  } catch { /* ignore */ }
+
+  // Desbloquea reproducción HTML5 Audio en navegadores móviles dentro del gesto de usuario
+  try {
+    if (typeof Audio !== 'undefined') {
+      const unlockAudio = new Audio('/audio/voice/voice_test.mp3');
+      unlockAudio.volume = 0;
+      const p = unlockAudio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          unlockAudio.pause();
+          unlockAudio.currentTime = 0;
+        }).catch(() => {});
+      }
     }
   } catch { /* ignore */ }
 

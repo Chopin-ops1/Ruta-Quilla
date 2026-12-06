@@ -14,6 +14,7 @@ import android.os.Build;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
@@ -31,6 +32,7 @@ import com.getcapacitor.annotation.PermissionCallback;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import me.rutaquilla.app.MainActivity;
 import me.rutaquilla.app.R;
@@ -88,6 +90,33 @@ public class NativeLocationPlugin extends Plugin {
                     int res = tts.setLanguage(co);
                     if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                         tts.setLanguage(new Locale("es"));
+                    }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        try {
+                            Voice bestVoice = null;
+                            int bestScore = -1;
+                            Set<Voice> voices = tts.getVoices();
+                            if (voices != null) {
+                                for (Voice v : voices) {
+                                    Locale vLoc = v.getLocale();
+                                    if (vLoc == null || !"es".equalsIgnoreCase(vLoc.getLanguage())) continue;
+                                    int score = 0;
+                                    String name = v.getName() != null ? v.getName().toLowerCase(Locale.ROOT) : "";
+                                    if ("CO".equalsIgnoreCase(vLoc.getCountry())) score += 100;
+                                    else if ("MX".equalsIgnoreCase(vLoc.getCountry()) || "US".equalsIgnoreCase(vLoc.getCountry())) score += 40;
+                                    if (!v.isNetworkConnectionRequired()) score += 20;
+                                    if (name.contains("female") || name.contains("salome") || name.contains("sfg") || name.contains("es-co")) score += 30;
+                                    if (score > bestScore) {
+                                        bestScore = score;
+                                        bestVoice = v;
+                                    }
+                                }
+                            }
+                            if (bestVoice != null) {
+                                tts.setVoice(bestVoice);
+                            }
+                        } catch (Exception ignored) {}
                     }
 
                     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {

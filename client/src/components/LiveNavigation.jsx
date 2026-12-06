@@ -29,6 +29,7 @@ import {
   isVoiceEnabled,
   setVoiceEnabled,
   speak,
+  prefetchSpeech,
   notifyAlert,
   nativeOwnsAlightAlerts,
   setNativeNavTarget,
@@ -268,6 +269,7 @@ export default function LiveNavigation({
           distance: res.distance ?? null,
           phaseKey: phase,
         });
+        prefetchSpeech((res.steps || []).map((s) => s.verbal || s.instruction));
         if (isToBoard && Number.isFinite(res.distance)) {
           setBoardWalkRealDist(Math.round(res.distance));
         } else if (!isToBoard && Number.isFinite(res.distance)) {
@@ -322,10 +324,17 @@ export default function LiveNavigation({
         getWalkingRoute(alightLat, alightLng, destination.lat, destination.lng)
           .then((res) => {
             alightWalkPrefetchRef.current = res;
-            setAlightFirstWalkStep(res?.steps?.[0]?.verbal || null);
+            const firstStep = res?.steps?.[0]?.verbal || null;
+            setAlightFirstWalkStep(firstStep);
             if (Number.isFinite(res?.distance)) {
               setDestWalkRealDist(Math.round(res.distance));
             }
+            const distApprox = Number.isFinite(res?.distance) ? Math.round(res.distance) : null;
+            prefetchSpeech([
+              firstStep ? `Solicita la parada ahora. Al bajar, ${lowerFirst(firstStep)}` : null,
+              `Bajaste del bus.${firstStep ? ` ${firstStep}.` : ''}${distApprox ? ` Tu destino está a ${distApprox} metros.` : ''}`,
+              ...(res?.steps || []).slice(0, 5).map((s) => s.verbal || s.instruction),
+            ].filter(Boolean));
           })
           .catch(() => {});
       }
@@ -465,7 +474,7 @@ export default function LiveNavigation({
           const targetLat = phase === PHASE.WALKING_TO_BOARD ? boardLat : destination.lat;
           const targetLng = phase === PHASE.WALKING_TO_BOARD ? boardLng : destination.lng;
           if (soundEnabledRef.current) {
-            speak('Recalculando ruta a pie');
+            speak('Recalculando tu ruta a pie.', { clipKey: 'rerouting' });
           }
           getWalkingRoute(userPosition.lat, userPosition.lng, targetLat, targetLng)
             .then((res) => {
@@ -500,7 +509,7 @@ export default function LiveNavigation({
         enterRidingBus();
         if (soundEnabledRef.current) {
           fxBoardBus();
-          speak(`Viaje iniciado en ${routeName}. Te avisaré antes de bajarte.`, { interrupt: true });
+          speak(`Viaje iniciado en ${routeName}. Te avisaré antes de bajarte.`, { interrupt: true, clipKey: 'boarded' });
         }
         return;
       }
@@ -511,7 +520,7 @@ export default function LiveNavigation({
       setPhase(PHASE.WAITING_FOR_BUS);
       if (soundEnabledRef.current) {
         fxBoardBus();
-        speak(`Llegaste al punto de abordaje. Espera el bus ${routeName}.`);
+        speak(`Llegaste al punto de abordaje. Espera el bus ${routeName}.`, { clipKey: 'waiting_bus' });
       }
       return;
     }
@@ -537,7 +546,7 @@ export default function LiveNavigation({
               ? `Solicita la parada ahora. Al bajar, ${lowerFirst(firstWalkStep)}`
               : `Solicita la parada ahora. Bájate cerca de ${alightLabelRef.current}`;
             if (soundEnabledRef.current) {
-              speak(text150, { interrupt: true });
+              speak(text150, { interrupt: true, clipKey: firstWalkStep ? null : 'alight_150' });
             }
             notifyAlert('¡Solicita la parada ahora!', text150);
           }
@@ -549,7 +558,7 @@ export default function LiveNavigation({
           const text400 = 'En 400 metros te bajas. Ve acercándote a la puerta.';
           if (!ownsNative) {
             if (soundEnabledRef.current) {
-              speak(text400);
+              speak(text400, { clipKey: 'alight_400' });
             }
             notifyAlert('Prepárate para bajar', text400);
           }
@@ -557,13 +566,13 @@ export default function LiveNavigation({
       } else if (alightRem <= prepThreshold) {
         if (!fired.has('prep')) {
           fired.add('prep');
-          const textPrep =
-            prepThreshold <= 1050
-              ? 'Tu parada está a 1 kilómetro. Prepárate.'
-              : `Tu parada está a ${prepThreshold} metros. Prepárate.`;
+          const isOneKm = prepThreshold <= 1050;
+          const textPrep = isOneKm
+            ? 'Tu parada está a un kilómetro. Ve preparándote.'
+            : `Tu parada está a ${prepThreshold} metros. Prepárate.`;
           if (!ownsNative) {
             if (soundEnabledRef.current) {
-              speak(textPrep);
+              speak(textPrep, { clipKey: isOneKm ? 'alight_1000' : null });
             }
             notifyAlert('Parada próxima', textPrep);
           }
@@ -582,7 +591,7 @@ export default function LiveNavigation({
           const missedMsg = 'Te pasaste de tu parada. Bájate lo antes posible.';
           if (soundEnabledRef.current) {
             fxAlightAlert();
-            speak(missedMsg, { interrupt: true });
+            speak(missedMsg, { interrupt: true, clipKey: 'missed_stop' });
           }
           notifyAlert('¡Te pasaste de tu parada!', missedMsg);
         }
@@ -620,7 +629,7 @@ export default function LiveNavigation({
       setPhase(PHASE.ARRIVED);
       if (soundEnabledRef.current) {
         fxArrived();
-        speak('Has llegado a tu destino', { interrupt: true });
+        speak('Has llegado a tu destino. Que tengas un excelente día.', { interrupt: true, clipKey: 'arrived' });
       }
     }
   }, [
@@ -645,7 +654,7 @@ export default function LiveNavigation({
     enterRidingBus();
     if (soundEnabled) {
       fxBoardBus();
-      speak(`Viaje iniciado en ${routeName}. Te avisaré antes de bajarte.`, { interrupt: true });
+      speak(`Viaje iniciado en ${routeName}. Te avisaré antes de bajarte.`, { interrupt: true, clipKey: 'boarded' });
     }
   };
 

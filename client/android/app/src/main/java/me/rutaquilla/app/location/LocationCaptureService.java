@@ -10,12 +10,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.content.res.AssetFileDescriptor;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -23,6 +25,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -143,12 +146,13 @@ public class LocationCaptureService extends Service {
     private long lastOngoingNotifUpdateMs = 0L;
     private final Set<Integer> firedThresholds = new HashSet<>();
 
-    // Native TTS & AudioFocus
+    // Native TTS, MediaPlayer & AudioFocus
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private final List<String> pendingSpeech = new ArrayList<>();
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
+    private MediaPlayer mediaPlayer;
 
     @Override
     public void onCreate() {
@@ -175,6 +179,33 @@ public class LocationCaptureService extends Service {
                     int res = tts.setLanguage(co);
                     if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                         tts.setLanguage(new Locale("es"));
+                    }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        try {
+                            Voice bestVoice = null;
+                            int bestScore = -1;
+                            Set<Voice> voices = tts.getVoices();
+                            if (voices != null) {
+                                for (Voice v : voices) {
+                                    Locale vLoc = v.getLocale();
+                                    if (vLoc == null || !"es".equalsIgnoreCase(vLoc.getLanguage())) continue;
+                                    int score = 0;
+                                    String name = v.getName() != null ? v.getName().toLowerCase(Locale.ROOT) : "";
+                                    if ("CO".equalsIgnoreCase(vLoc.getCountry())) score += 100;
+                                    else if ("MX".equalsIgnoreCase(vLoc.getCountry()) || "US".equalsIgnoreCase(vLoc.getCountry())) score += 40;
+                                    if (!v.isNetworkConnectionRequired()) score += 20;
+                                    if (name.contains("female") || name.contains("salome") || name.contains("sfg") || name.contains("es-co")) score += 30;
+                                    if (score > bestScore) {
+                                        bestScore = score;
+                                        bestVoice = v;
+                                    }
+                                }
+                            }
+                            if (bestVoice != null) {
+                                tts.setVoice(bestVoice);
+                            }
+                        } catch (Exception ignored) {}
                     }
 
                     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
@@ -433,6 +464,56 @@ public class LocationCaptureService extends Service {
             .build();
     }
 
+    private void releaseMediaPlayer() {
+        if (mediaPlayer != null) {
+            try {
+                if (mediaPlayer.isPlaying()) mediaPlayer.stop();
+                mediaPlayer.release();
+            } catch (Exception ignored) {}
+            mediaPlayer = null;
+        }
+    }
+
+    private void playAssetClipOrSpeak(String assetPath, String fallbackText) {
+        releaseMediaPlayer();
+        AssetFileDescriptor afd = null;
+        try {
+            afd = getAssets().openFd(assetPath);
+            MediaPlayer mp = new MediaPlayer();
+            mp.setAudioAttributes(
+                new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            );
+            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            afd.close();
+            afd = null;
+
+            mp.setOnCompletionListener(player -> {
+                releaseMediaPlayer();
+                abandonAudioFocus();
+            });
+            mp.setOnErrorListener((player, what, extra) -> {
+                releaseMediaPlayer();
+                abandonAudioFocus();
+                speakText(fallbackText);
+                return true;
+            });
+
+            mediaPlayer = mp;
+            requestAudioFocus();
+            mp.prepare();
+            mp.start();
+        } catch (Exception e) {
+            if (afd != null) {
+                try { afd.close(); } catch (Exception ignored) {}
+            }
+            releaseMediaPlayer();
+            speakText(fallbackText);
+        }
+    }
+
     private void fireAlightAlert(String title, String body, int thresholdMeters) {
         ensureAlertChannel(this);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -450,7 +531,7 @@ public class LocationCaptureService extends Service {
                 .build();
             nm.notify(ALERT_NOTIFICATION_BASE_ID + thresholdMeters, notif);
         }
-        speakText(body);
+        playAssetClipOrSpeak("public/audio/voice/alight_" + thresholdMeters + ".mp3", body);
     }
 
     private void evaluateNavGeofence(CapturedPoint pt) {
@@ -619,6 +700,7 @@ public class LocationCaptureService extends Service {
     public void onDestroy() {
         navAlertsOwnedNatively = false;
         stopLocationUpdates();
+        releaseMediaPlayer();
         if (tts != null) {
             try {
                 tts.stop();

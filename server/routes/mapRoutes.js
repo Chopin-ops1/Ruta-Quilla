@@ -16,6 +16,7 @@ const {
   getRiskZones,
   createRiskZone,
   trackPublicTelemetryEvent,
+  synthesizeSpeech,
 } = require('../controllers/mapController');
 const { verifyToken, requirePremium } = require('../middleware/authMiddleware');
 
@@ -33,6 +34,17 @@ const riskZoneCreateLimiter = rateLimit({
   message: {
     success: false,
     message: 'Has registrado varias zonas recientemente. Intenta en unos minutos.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const ttsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  message: {
+    success: false,
+    message: 'Demasiadas solicitudes de voz. Intenta en unos momentos.',
   },
   standardHeaders: true,
   legacyHeaders: false,
@@ -71,5 +83,8 @@ router.get('/sponsored', getSponsoredLocations);
 
 // POST /api/maps/telemetry-event - Evento anónimo de embudo (donación, Instagram, APK)
 router.post('/telemetry-event', telemetryEventLimiter, trackPublicTelemetryEvent);
+
+// GET /api/maps/tts?text=... - Voz neuronal colombiana para navegación
+router.get('/tts', ttsLimiter, synthesizeSpeech);
 
 module.exports = router;

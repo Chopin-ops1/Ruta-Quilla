@@ -4,18 +4,22 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.4.3';
-export const LOCAL_ANDROID_VERSION_CODE = 12;
+export const LOCAL_APP_VERSION = '2.4.4';
+export const LOCAL_ANDROID_VERSION_CODE = 13;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.4.3 ya está disponible',
-  summary: 'Caminatas por calles reales, GPS persistente y alertas de bajada con voz y notificaciones en Web y Android.',
+  title: 'RutaQuilla 2.4.4 ya está disponible',
+  summary: 'Nueva voz neuronal colombiana (Salomé) cálida, natural y sin atrasos, más rutas peatonales reales y GPS persistente.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
   publishedAt: '2026-12-06',
   highlights: [
+    {
+      category: 'Guía por voz',
+      text: 'Voz femenina colombiana cálida y natural (Salomé) con audio instantáneo para alertas de bajada e indicaciones a pie.',
+    },
     {
       category: 'Rutas a pie',
       text: 'Las caminatas hasta y desde el bus ahora siguen aceras y calles reales sin atravesar edificios.',
@@ -23,10 +27,6 @@ export const DEFAULT_RELEASE_NOTES = {
     {
       category: 'GPS en vivo',
       text: 'El punto azul te sigue automáticamente y la cámara acompaña tu recorrido sin congelarse.',
-    },
-    {
-      category: 'Guía de bajada',
-      text: 'Alertas por voz y notificación a 1 km, 400 m y 150 m antes de tu parada, más guía giro a giro al bajar.',
     },
   ],
 };

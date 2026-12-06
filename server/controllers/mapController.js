@@ -17,6 +17,7 @@ const { issueFormToken } = require('../services/emailSecurityService');
 const { isValidCoord } = require('../middleware/security');
 const { getAllPhysicalStops } = require('../services/transmetroStopsService');
 const { recordFunnelEvent } = require('../middleware/trafficTracker');
+const { synthesizeColombianVoice, VOICE_NAME } = require('../services/ttsService');
 
 const BQ_CENTER = { lat: 10.9685, lng: -74.7813 };
 const BQ_BBOX = { west: -75.15, south: 10.78, east: -74.68, north: 11.12 };
@@ -1058,6 +1059,35 @@ function trackPublicTelemetryEvent(req, res) {
   return res.json({ success: true });
 }
 
+/**
+ * GET /api/maps/tts?text=...
+ * Genera audio MP3 con voz neuronal colombiana (es-CO-SalomeNeural) para guía de navegación.
+ */
+async function synthesizeSpeech(req, res) {
+  try {
+    const raw = typeof req.query?.text === 'string' ? req.query.text : '';
+    const text = raw.replace(/\s+/g, ' ').trim();
+    if (!text) {
+      return res.status(400).json({ success: false, message: 'Texto requerido' });
+    }
+    if (text.length > 280) {
+      return res.status(400).json({ success: false, message: 'Texto demasiado largo (máx. 280 caracteres)' });
+    }
+
+    const buffer = await synthesizeColombianVoice(text);
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Voice', VOICE_NAME);
+    return res.status(200).send(buffer);
+  } catch (error) {
+    console.warn('TTS colombiano no disponible:', error?.message || error);
+    return res.status(503).json({
+      success: false,
+      message: 'TTS temporalmente no disponible',
+    });
+  }
+}
+
 module.exports = {
   downloadOfflineMap,
   getSponsoredLocations,
@@ -1072,5 +1102,6 @@ module.exports = {
   getRiskZones,
   createRiskZone,
   trackPublicTelemetryEvent,
+  synthesizeSpeech,
   normalizeBarranquillaQuery,
 };

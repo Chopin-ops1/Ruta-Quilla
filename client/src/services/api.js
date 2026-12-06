@@ -404,6 +404,9 @@ export const mapsAPI = {
   /** Configuración pública en vivo (banner, límites freemium, flags anti-bot/registro) */
   getPublicConfig: () => apiRequest('/maps/public-config', {}, 1),
 
+  /** URL de audio MP3 con voz neuronal colombiana (Salomé) */
+  getTtsUrl: (text) => `${API_BASE}/maps/tts?text=${encodeURIComponent(String(text || '').trim())}`,
+
   /** Registrar evento anónimo de conversión (donaciones, Instagram, APK) */
   trackEvent: (event) =>
     apiRequest('/maps/telemetry-event', {
