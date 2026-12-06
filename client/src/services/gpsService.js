@@ -136,6 +136,7 @@ export async function getCurrentPosition() {
         lat: pos.coords.latitude,
         lng: pos.coords.longitude,
         accuracy: pos.coords.accuracy,
+        speed: typeof pos.coords.speed === 'number' && Number.isFinite(pos.coords.speed) ? pos.coords.speed : null,
         timestamp: pos.timestamp,
       };
     } catch (err) {
@@ -150,6 +151,7 @@ export async function getCurrentPosition() {
           lat: position.coords.latitude,
           lng: position.coords.longitude,
           accuracy: position.coords.accuracy,
+          speed: typeof position.coords.speed === 'number' && Number.isFinite(position.coords.speed) ? position.coords.speed : null,
           timestamp: position.timestamp,
         });
       },
@@ -174,7 +176,9 @@ export function startTracking(onPosition, onError, options = {}) {
     maxAccuracy = 25,
     minInterval = 4500,
     minDistanceMeters = 8,
+    enableHighAccuracy = true,
     foregroundCapture = false,
+    mode = 'capture',
     routeName = 'Ruta en vivo',
     company = 'RutaQuilla',
   } = options;
@@ -186,20 +190,25 @@ export function startTracking(onPosition, onError, options = {}) {
     webWatchId: null,
     capWatchId: null,
     listener: null,
+    watchdogId: null,
+    restartWatch: null,
+    lastCallbackTime: Date.now(),
     lastCaptureTime: 0,
     lastPoint: null,
     acceptedCount: 0,
   };
   activeTrackers.set(trackerId, state);
 
-  const acceptRawPoint = (lat, lng, accuracy, timestamp = Date.now()) => {
+  const acceptRawPoint = (lat, lng, accuracy, timestamp = Date.now(), speed = null) => {
     if (state.cancelled) return;
+    state.lastCallbackTime = Date.now();
     if (typeof lat !== 'number' || typeof lng !== 'number' || Number.isNaN(lat) || Number.isNaN(lng)) return;
 
-    const acc = typeof accuracy === 'number' && Number.isFinite(accuracy) ? accuracy : 20;
-    if (acc > maxAccuracy) return;
-
     const now = Date.now();
+    const acc = typeof accuracy === 'number' && Number.isFinite(accuracy) ? accuracy : 20;
+    const lastAcceptAgeMs = state.lastCaptureTime > 0 ? now - state.lastCaptureTime : Infinity;
+    if (acc > maxAccuracy && lastAcceptAgeMs < 20000) return;
+
     if (now - state.lastCaptureTime < minInterval) return;
 
     if (state.lastPoint && minDistanceMeters > 0) {
@@ -211,7 +220,7 @@ export function startTracking(onPosition, onError, options = {}) {
     state.lastPoint = { lat, lng };
     state.acceptedCount += 1;
 
-    if (state.type === 'native-fg' && isAndroidPlatform()) {
+    if (state.type === 'native-fg' && mode === 'capture' && isAndroidPlatform()) {
       NativeLocation.updateCaptureNotification({ points: state.acceptedCount }).catch(() => {});
     }
 
@@ -219,6 +228,7 @@ export function startTracking(onPosition, onError, options = {}) {
       lat,
       lng,
       accuracy: acc,
+      speed: typeof speed === 'number' && Number.isFinite(speed) && speed >= 0 ? speed : null,
       timestamp,
       coordinate: [
         Math.round(lng * 1e6) / 1e6,
@@ -243,7 +253,7 @@ export function startTracking(onPosition, onError, options = {}) {
         }
 
         const listener = await NativeLocation.addListener('locationUpdate', (loc) => {
-          acceptRawPoint(loc.lat, loc.lng, loc.accuracy, loc.timestamp || Date.now());
+          acceptRawPoint(loc.lat, loc.lng, loc.accuracy, loc.timestamp || Date.now(), loc.speed ?? null);
         });
         if (state.cancelled) {
           listener.remove();
@@ -251,7 +261,7 @@ export function startTracking(onPosition, onError, options = {}) {
         }
         state.listener = listener;
 
-        await NativeLocation.startForegroundCapture({ routeName, company });
+        await NativeLocation.startForegroundCapture({ routeName, company, mode });
       } catch (err) {
         if (!state.cancelled) {
           onError?.(formatGeolocationError(err));
@@ -261,68 +271,120 @@ export function startTracking(onPosition, onError, options = {}) {
     return trackerId;
   }
 
-  if (isNativeApp()) {
-    state.type = 'capacitor';
-    (async () => {
+  const clearCurrentWatch = () => {
+    if (state.type === 'web' && state.webWatchId !== null) {
       try {
-        const ready = await ensureLocationReady({ backgroundCapture: false });
-        if (state.cancelled) return;
-        if (!ready.granted) {
-          onError?.(new Error(ready.message || 'Permiso de ubicación requerido.'));
-          return;
-        }
-        const watchId = await Geolocation.watchPosition(
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-          (pos, err) => {
-            if (state.cancelled) return;
-            if (err) {
-              onError?.(formatGeolocationError(err));
-              return;
-            }
-            if (pos?.coords) {
-              acceptRawPoint(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, pos.timestamp);
-            }
-          }
-        );
-        if (state.cancelled) {
-          Geolocation.clearWatch({ id: watchId }).catch(() => {});
-          return;
-        }
-        state.capWatchId = watchId;
-      } catch (err) {
-        if (!state.cancelled) {
-          onError?.(formatGeolocationError(err));
-        }
-      }
-    })();
-    return trackerId;
-  }
-
-  if (!isGeolocationAvailable()) {
-    onError?.(new Error('GPS no disponible en este dispositivo.'));
-    return trackerId;
-  }
-
-  state.webWatchId = navigator.geolocation.watchPosition(
-    (position) => {
-      acceptRawPoint(
-        position.coords.latitude,
-        position.coords.longitude,
-        position.coords.accuracy,
-        position.timestamp
-      );
-    },
-    (error) => {
-      onError?.(formatGeolocationError(error));
-    },
-    {
-      enableHighAccuracy: true,
-      timeout: 15000,
-      maximumAge: 0,
+        navigator.geolocation.clearWatch(state.webWatchId);
+      } catch { /* ignore */ }
+      state.webWatchId = null;
+    } else if (state.type === 'capacitor' && state.capWatchId !== null) {
+      const idToClear = state.capWatchId;
+      state.capWatchId = null;
+      Geolocation.clearWatch({ id: idToClear }).catch(() => {});
     }
-  );
+  };
+
+  const startWatch = () => {
+    if (state.cancelled) return;
+    clearCurrentWatch();
+
+    if (isNativeApp()) {
+      state.type = 'capacitor';
+      (async () => {
+        try {
+          const ready = await ensureLocationReady({ backgroundCapture: false });
+          if (state.cancelled) return;
+          if (!ready.granted) {
+            onError?.(new Error(ready.message || 'Permiso de ubicación requerido.'));
+            return;
+          }
+          const watchId = await Geolocation.watchPosition(
+            { enableHighAccuracy, timeout: 15000, maximumAge: 0 },
+            (pos, err) => {
+              if (state.cancelled) return;
+              if (err) {
+                onError?.(formatGeolocationError(err));
+                return;
+              }
+              if (pos?.coords) {
+                acceptRawPoint(
+                  pos.coords.latitude,
+                  pos.coords.longitude,
+                  pos.coords.accuracy,
+                  pos.timestamp,
+                  pos.coords.speed ?? null
+                );
+              }
+            }
+          );
+          if (state.cancelled) {
+            Geolocation.clearWatch({ id: watchId }).catch(() => {});
+            return;
+          }
+          state.capWatchId = watchId;
+        } catch (err) {
+          if (!state.cancelled) {
+            onError?.(formatGeolocationError(err));
+          }
+        }
+      })();
+      return;
+    }
+
+    if (!isGeolocationAvailable()) {
+      onError?.(new Error('GPS no disponible en este dispositivo.'));
+      return;
+    }
+
+    state.type = 'web';
+    state.webWatchId = navigator.geolocation.watchPosition(
+      (position) => {
+        acceptRawPoint(
+          position.coords.latitude,
+          position.coords.longitude,
+          position.coords.accuracy,
+          position.timestamp,
+          position.coords.speed ?? null
+        );
+      },
+      (error) => {
+        onError?.(formatGeolocationError(error));
+      },
+      {
+        enableHighAccuracy,
+        timeout: 15000,
+        maximumAge: 0,
+      }
+    );
+  };
+
+  state.restartWatch = startWatch;
+  startWatch();
+
+  // Watchdog para evitar que el puntero GPS se congele en buses o cambios de antena
+  state.watchdogId = setInterval(() => {
+    if (state.cancelled) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    if (Date.now() - state.lastCallbackTime <= 25000) return;
+
+    getCurrentPosition()
+      .then((pos) => {
+        if (state.cancelled || !pos) return;
+        acceptRawPoint(pos.lat, pos.lng, pos.accuracy, pos.timestamp || Date.now(), pos.speed ?? null);
+      })
+      .catch(() => {});
+
+    startWatch();
+  }, 15000);
 
   return trackerId;
+}
+
+export function restartTracking(trackerId) {
+  if (trackerId === null || trackerId === undefined) return;
+  const state = activeTrackers.get(trackerId);
+  if (!state || state.cancelled) return;
+  state.restartWatch?.();
 }
 
 /**
@@ -336,17 +398,22 @@ export async function stopTracking(trackerId) {
   activeTrackers.delete(trackerId);
   state.cancelled = true;
 
+  if (state.watchdogId !== null) {
+    clearInterval(state.watchdogId);
+    state.watchdogId = null;
+  }
+
   if (state.type === 'web' && state.webWatchId !== null) {
     try {
       navigator.geolocation.clearWatch(state.webWatchId);
-    } catch (_) {}
+    } catch { /* ignore */ }
     return [];
   }
 
   if (state.type === 'capacitor' && state.capWatchId !== null) {
     try {
       await Geolocation.clearWatch({ id: state.capWatchId });
-    } catch (_) {}
+    } catch { /* ignore */ }
     return [];
   }
 
@@ -357,7 +424,7 @@ export async function stopTracking(trackerId) {
       }
       const res = await NativeLocation.stopForegroundCapture();
       return Array.isArray(res?.bufferedPoints) ? res.bufferedPoints : [];
-    } catch (_) {
+    } catch {
       return [];
     }
   }
@@ -405,6 +472,7 @@ export default {
   openDeviceLocationSettings,
   getCurrentPosition,
   startTracking,
+  restartTracking,
   stopTracking,
   getSignalQuality,
 };

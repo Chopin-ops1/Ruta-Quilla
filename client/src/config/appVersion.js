@@ -4,29 +4,29 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.4.2';
-export const LOCAL_ANDROID_VERSION_CODE = 11;
+export const LOCAL_APP_VERSION = '2.4.3';
+export const LOCAL_ANDROID_VERSION_CODE = 12;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.4.2 ya está disponible',
-  summary: 'Nueva barra superior móvil más limpia y espaciosa en Web y Android, con acceso rápido a todas las funciones.',
+  title: 'RutaQuilla 2.4.3 ya está disponible',
+  summary: 'Caminatas por calles reales, GPS persistente y alertas de bajada con voz y notificaciones en Web y Android.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-12-03',
+  publishedAt: '2026-12-06',
   highlights: [
     {
-      category: 'Diseño',
-      text: 'Barra superior rediseñada en celular para mostrar la marca RutaQuilla con claridad y sin botones amontonados.',
+      category: 'Rutas a pie',
+      text: 'Las caminatas hasta y desde el bus ahora siguen aceras y calles reales sin atravesar edificios.',
     },
     {
-      category: 'Accesos',
-      text: 'Nuevo menú compacto con acceso cómodo a Comunidad, preguntas frecuentes, novedades y descarga de la app.',
+      category: 'GPS en vivo',
+      text: 'El punto azul te sigue automáticamente y la cámara acompaña tu recorrido sin congelarse.',
     },
     {
-      category: 'Estabilidad',
-      text: 'Mejoras visuales en modo claro y oscuro para web móvil y app Android.',
+      category: 'Guía de bajada',
+      text: 'Alertas por voz y notificación a 1 km, 400 m y 150 m antes de tu parada, más guía giro a giro al bajar.',
     },
   ],
 };

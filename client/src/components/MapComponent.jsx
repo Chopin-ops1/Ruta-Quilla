@@ -313,11 +313,17 @@ export default function MapComponent({
   const [mapBearing, setMapBearing] = useState(0);
   const [routeDirectionFilter, setRouteDirectionFilter] = useState('all');
   const [locatingGPS, setLocatingGPS] = useState(false);
+  const [followUser, setFollowUser] = useState(false);
   const [showOriginPrompt, setShowOriginPrompt] = useState(false);
   const [originSetting, setOriginSetting] = useState(false);
   const originPromptTimerRef = useRef(null);
   const locateLongPressTimerRef = useRef(null);
   const locateLongPressTriggeredRef = useRef(false);
+  const followUserRef = useRef(false);
+  const userDraggingRef = useRef(false);
+  const isLiveNavRef = useRef(isLiveNav);
+  followUserRef.current = followUser;
+  isLiveNavRef.current = isLiveNav;
 
   // Refs for fresh closures inside event handlers
   const poiIconsRef = useRef({});
@@ -357,6 +363,7 @@ export default function MapComponent({
   // Walking & bus segment states (stored as [lat, lng] from routingService, converted to [lng, lat] for GeoJSON)
   const [walkToBoard, setWalkToBoard] = useState([]);
   const [walkFromAlight, setWalkFromAlight] = useState([]);
+  const [walkFromAlightMeta, setWalkFromAlightMeta] = useState(null);
   const [smoothedBusSegment, setSmoothedBusSegment] = useState([]);
 
   const currentOption = navigationResult?.options?.[selectedOptionIdx];
@@ -366,11 +373,12 @@ export default function MapComponent({
     ? `${navigationResult.origin.lat},${navigationResult.origin.lng}-${navigationResult.destination.lat},${navigationResult.destination.lng}-${selectedOptionIdx}`
     : null;
 
-  // ---- Fetch OSRM walking paths for current navigation ----
+  // ---- Fetch OSRM/Valhalla walking paths for current navigation ----
   useEffect(() => {
     if (!navKey || !currentOption || !navigationResult) {
       setWalkToBoard([]);
       setWalkFromAlight([]);
+      setWalkFromAlightMeta(null);
       return;
     }
 
@@ -389,9 +397,14 @@ export default function MapComponent({
         if (!cancelled) {
           setWalkToBoard(walkIn.coordinates || []);
           setWalkFromAlight(walkOut.coordinates || []);
+          setWalkFromAlightMeta(
+            walkOut && Number.isFinite(walkOut.distance)
+              ? { distance: walkOut.distance, duration: walkOut.duration, source: walkOut.source }
+              : null
+          );
         }
       } catch (err) {
-        console.error('❌ OSRM walk fetch error:', err);
+        console.error('❌ Walk route fetch error:', err);
       }
     }
 
@@ -1271,6 +1284,15 @@ export default function MapComponent({
 
     map.on('zoomend', () => setMapZoom(map.getZoom()));
     map.on('rotate', () => setMapBearing(map.getBearing()));
+    map.on('dragstart', (e) => {
+      if (e?.originalEvent) {
+        userDraggingRef.current = true;
+        setFollowUser(false);
+      }
+    });
+    map.on('dragend', () => {
+      userDraggingRef.current = false;
+    });
 
     // Left click for pinMode
     map.on('click', (e) => {
@@ -1926,8 +1948,13 @@ export default function MapComponent({
       const rColor = safeColor(currentOption.route?.color, '#FFC21A');
       const rName = escapeHtml(currentOption.route?.name || currentOption.route?.nombre || 'Ruta');
       const dirText = currentOption.direction === 'ida' ? 'Ida' : 'Vuelta';
-      const walkAlightDist = currentOption.alightPoint?.walkDistance ?? 0;
-      const walkAlightMin = currentOption.alightPoint?.walkMinutes ?? Math.ceil(walkAlightDist / 80);
+      const serverWalkDist = currentOption.alightPoint?.walkDistance ?? 0;
+      const serverWalkMin = currentOption.alightPoint?.walkMinutes ?? Math.ceil(serverWalkDist / 80);
+      const hasRealWalkMeta = walkFromAlightMeta && Number.isFinite(walkFromAlightMeta.distance);
+      const walkAlightDist = hasRealWalkMeta ? Math.round(walkFromAlightMeta.distance) : serverWalkDist;
+      const walkAlightMin = hasRealWalkMeta
+        ? Math.max(1, Math.round((walkFromAlightMeta.duration || 0) / 60))
+        : serverWalkMin;
       const alightText =
         walkAlightDist < 45
           ? 'El bus te deja frente a tu destino'
@@ -1979,7 +2006,7 @@ export default function MapComponent({
         }
       }
     }
-  }, [navigationResult, currentOption, previewOrigin, previewDestination, selectedRoute, routeDirectionFilter, walkFromAlight]);
+  }, [navigationResult, currentOption, previewOrigin, previewDestination, selectedRoute, routeDirectionFilter, walkFromAlight, walkFromAlightMeta]);
 
   // ---- Sync Incident Report Markers ----
   useEffect(() => {
@@ -2003,6 +2030,11 @@ export default function MapComponent({
       reportMarkersRef.current.push(marker);
     }
   }, [activeReports]);
+
+  // ---- Auto-follow user camera when Live Navigation starts/stops ----
+  useEffect(() => {
+    setFollowUser(Boolean(isLiveNav));
+  }, [isLiveNav]);
 
   // ---- Sync User GPS Marker ----
   useEffect(() => {
@@ -2038,6 +2070,12 @@ export default function MapComponent({
         center: [userPosition.lng, userPosition.lat],
         zoom: 15,
         duration: 1400,
+      });
+    } else if (followUserRef.current && !userDraggingRef.current) {
+      map.easeTo({
+        center: [userPosition.lng, userPosition.lat],
+        zoom: Math.max(map.getZoom(), isLiveNavRef.current ? 16.5 : 15),
+        duration: 800,
       });
     }
   }, [userPosition]);
@@ -2091,6 +2129,7 @@ export default function MapComponent({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !navigationResult?.origin || !navigationResult?.destination) return;
+    if (isLiveNav && followUserRef.current) return;
 
     const bounds = new maplibregl.LngLatBounds(
       [navigationResult.origin.lng, navigationResult.origin.lat],
@@ -2107,7 +2146,7 @@ export default function MapComponent({
       maxZoom: 16,
       duration: 900,
     });
-  }, [navigationResult, currentOption, walkToBoard, walkFromAlight]);
+  }, [navigationResult, currentOption, walkToBoard, walkFromAlight, isLiveNav]);
 
   // ---- Camera Fit: Selected Route (once per route when geometry arrives) ----
   useEffect(() => {
@@ -2282,11 +2321,12 @@ export default function MapComponent({
   const handleRecenterGPS = async () => {
     const pos = await resolveFreshGPS();
     if (!pos) return;
+    setFollowUser(true);
     const map = mapRef.current;
     if (map) {
       map.flyTo({
         center: [pos.lng, pos.lat],
-        zoom: Math.max(map.getZoom(), 16),
+        zoom: Math.max(map.getZoom(), isLiveNavRef.current ? 16.5 : 16),
         duration: 850,
       });
     }
@@ -2748,13 +2788,19 @@ export default function MapComponent({
               width: compactLocateFab ? 40 : 44,
               height: compactLocateFab ? 40 : 44,
               borderRadius: '50%',
-              border: `1px solid ${
-                userPosition
-                  ? 'rgba(59, 139, 240, 0.45)'
-                  : 'var(--border-color)'
-              }`,
+              border: followUser
+                ? '1.5px solid var(--brand)'
+                : `1px solid ${
+                    userPosition
+                      ? 'rgba(59, 139, 240, 0.45)'
+                      : 'var(--border-color)'
+                  }`,
               background: 'var(--bg-card)',
-              color: userPosition ? '#3B8BF0' : 'var(--text-primary)',
+              color: followUser
+                ? 'var(--brand)'
+                : userPosition
+                ? '#3B8BF0'
+                : 'var(--text-primary)',
               boxShadow: 'var(--shadow-md)',
               cursor: locatingGPS || originSetting ? 'wait' : 'pointer',
               display: 'flex',
@@ -2764,11 +2810,13 @@ export default function MapComponent({
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-1px)';
-              e.currentTarget.style.borderColor = '#3B8BF0';
+              e.currentTarget.style.borderColor = followUser ? 'var(--brand)' : '#3B8BF0';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.borderColor = userPosition
+              e.currentTarget.style.borderColor = followUser
+                ? 'var(--brand)'
+                : userPosition
                 ? 'rgba(59, 139, 240, 0.45)'
                 : 'var(--border-color)';
             }}

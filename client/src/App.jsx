@@ -22,8 +22,9 @@ import { useToast } from './context/ToastContext';
 import { routesAPI, mapsAPI, reportAPI } from './services/api';
 import { getCurrentPosition, startTracking, stopTracking } from './services/gpsService';
 import { reverseGeocode } from './services/routingService';
-import { isNativeApp } from './utils/platform';
+import { isNativeApp, isAndroidPlatform } from './utils/platform';
 import { fxRouteFound, fxPinDrop } from './utils/soundAndHaptics';
+import { requestNavAlertPermission } from './utils/voiceGuide';
 import UpdateChangelogModal from './components/UpdateChangelogModal';
 import AndroidInstallGuideModal, {
   shouldSkipInstallGuide,
@@ -154,6 +155,10 @@ export default function App() {
   // ---- Live Navigation state ----
   const [liveNavOption, setLiveNavOption] = useState(null);
   const [liveNavPhase, setLiveNavPhase] = useState(null);
+  const [appVisible, setAppVisible] = useState(() =>
+    typeof document === 'undefined' ? true : document.visibilityState === 'visible'
+  );
+  const prevAppVisibleRef = useRef(appVisible);
 
   // ---- Capture Config state ----
   const [showCaptureConfig, setShowCaptureConfig] = useState(false);
@@ -383,19 +388,97 @@ export default function App() {
   }, [isAuthenticated]);
 
   /**
-   * Continuous GPS tracking during active Live Navigation (unless capture is active).
+   * Track foreground/background visibility (web + Capacitor native) for GPS lifecycle.
    */
   useEffect(() => {
-    if (!liveNavOption || isCapturing) return;
-    const watchId = startTracking(
-      (pos) => setUserPosition(pos),
-      (err) => console.warn('LiveNav GPS:', err.message),
-      { maxAccuracy: 50, minInterval: 2000 }
-    );
-    return () => stopTracking(watchId);
-  }, [liveNavOption, isCapturing]);
+    const handleVisibility = () => {
+      setAppVisible(document.visibilityState === 'visible');
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
-  // ---- PWA install prompt listener ----
+    let appStateHandle = null;
+    if (isNativeApp()) {
+      CapApp.addListener('appStateChange', ({ isActive }) => {
+        setAppVisible(Boolean(isActive));
+      })
+        .then((handle) => {
+          appStateHandle = handle;
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (appStateHandle) {
+        appStateHandle.remove().catch(() => {});
+      }
+    };
+  }, []);
+
+  /**
+   * Unified GPS tracking manager:
+   * - Active Live Nav: high-frequency tracking (Android Foreground Service in navigation mode, or Web/iOS watch).
+   * - Ambient visible app: battery-friendly tracking so the user dot follows without pressing locate.
+   * - Hidden outside Live Nav or during route capture: stopped/delegated.
+   */
+  useEffect(() => {
+    if (isCapturing) return undefined;
+    if (isNativeApp() && !isAuthenticated) return undefined;
+
+    if (liveNavOption) {
+      const navRouteName =
+        liveNavOption?.route?.name ||
+        liveNavOption?.route?.nombre ||
+        liveNavOption?.route?.codigo ||
+        'Ruta en vivo';
+
+      const watchId = isAndroidPlatform()
+        ? startTracking(
+            (pos) => setUserPosition(pos),
+            (err) => console.warn('LiveNav GPS:', err.message),
+            {
+              foregroundCapture: true,
+              mode: 'navigation',
+              routeName: navRouteName,
+              maxAccuracy: 60,
+              minInterval: 1500,
+              minDistanceMeters: 3,
+            }
+          )
+        : startTracking(
+            (pos) => setUserPosition(pos),
+            (err) => console.warn('LiveNav GPS:', err.message),
+            {
+              maxAccuracy: 60,
+              minInterval: 1500,
+              minDistanceMeters: 3,
+              enableHighAccuracy: true,
+            }
+          );
+
+      return () => {
+        stopTracking(watchId);
+      };
+    }
+
+    if (!appVisible) return undefined;
+
+    const ambientWatchId = startTracking(
+      (pos) => setUserPosition(pos),
+      (err) => console.log('📍 Ambient GPS:', err.message),
+      {
+        maxAccuracy: 100,
+        minInterval: 3000,
+        minDistanceMeters: 5,
+        enableHighAccuracy: true,
+      }
+    );
+
+    return () => {
+      stopTracking(ambientWatchId);
+    };
+  }, [liveNavOption, isCapturing, isAuthenticated, appVisible]);
+
   useEffect(() => {
     const handleBeforeInstall = (e) => {
       e.preventDefault();
@@ -437,6 +520,14 @@ export default function App() {
       return null;
     }
   }, [toast]);
+
+  useEffect(() => {
+    const wasVisible = prevAppVisibleRef.current;
+    prevAppVisibleRef.current = appVisible;
+    if (!wasVisible && appVisible && !isCapturing && !(isNativeApp() && !isAuthenticated)) {
+      handleRequestGPS();
+    }
+  }, [appVisible, isCapturing, isAuthenticated, handleRequestGPS]);
 
   const handleUseLocationAsOrigin = useCallback(async (pos) => {
     if (!pos || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lng)) return;
@@ -627,11 +718,11 @@ export default function App() {
    * Start live navigation with a selected route option.
    */
   const handleStartLiveNav = useCallback((option) => {
+    requestNavAlertPermission();
     setLiveNavOption(option);
     setLiveNavPhase(null);
     setMenuOpen(false);
-    // GPS tracking will be handled by the LiveNavigation component
-    // via the existing userPosition updates
+    // GPS tracking will be handled by the unified tracking manager
   }, []);
 
   const handleCancelLiveNav = useCallback(() => {

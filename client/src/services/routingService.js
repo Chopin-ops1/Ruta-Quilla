@@ -14,6 +14,7 @@ import { mapsAPI } from './api';
 
 const OSRM_BASE = 'https://router.project-osrm.org';
 const OSRM_FOOT_BASE = 'https://routing.openstreetmap.de/routed-foot';
+const VALHALLA_BASE = 'https://valhalla1.openstreetmap.de';
 const PHOTON_BASE = 'https://photon.komoot.io';
 const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org';
 const GOOGLE_GEOCODE_BASE = 'https://maps.googleapis.com/maps/api/geocode/json';
@@ -78,19 +79,57 @@ function decodePolyline(encoded, precision = 5) {
 // OSRM Routes (Walking / Driving)
 // ============================================
 
+const walkingRouteCache = new Map();
+const MAX_WALK_CACHE = 60;
+
+function osrmStepToSpanish(step) {
+  const m = step?.maneuver || {};
+  const type = m.type || '';
+  const mod = m.modifier || '';
+  const name = (step?.name || '').trim();
+  const suffix = name ? ` por ${name}` : '';
+  const enSuffix = name ? ` en ${name}` : '';
+
+  if (type === 'arrive') return 'Llegas a tu destino';
+  if (type === 'depart') return name ? `Camina por ${name}` : 'Comienza a caminar';
+  if (type === 'roundabout' || type === 'rotary') {
+    const exit = m.exit ? ` ${m.exit}` : '';
+    return `En la glorieta toma la salida${exit}${suffix}`;
+  }
+  if (mod === 'left' || mod === 'slight left' || mod === 'sharp left') {
+    if (type === 'turn' || type === 'end of road' || type === 'fork' || type === 'continue') {
+      return `Gira a la izquierda${enSuffix}`;
+    }
+  }
+  if (mod === 'right' || mod === 'slight right' || mod === 'sharp right') {
+    if (type === 'turn' || type === 'end of road' || type === 'fork' || type === 'continue') {
+      return `Gira a la derecha${enSuffix}`;
+    }
+  }
+  if (mod === 'straight' || type === 'continue' || type === 'new name') {
+    return `Continúa recto${suffix}`;
+  }
+  return name ? `Continúa por ${name}` : 'Continúa caminando';
+}
+
 export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
   const straightDistance = haversineM(fromLat, fromLng, toLat, toLng);
   const directFallback = () => ({
     coordinates: [[fromLat, fromLng], [toLat, toLng]],
     distance: straightDistance,
     duration: Math.max(1, Math.ceil(straightDistance / 1.28)),
+    steps: [],
+    source: 'direct',
   });
 
   if (straightDistance < 35) {
     return directFallback();
   }
 
-  const coords = `${fromLng},${fromLat};${toLng},${toLat}`;
+  const cacheKey = `${Number(fromLat).toFixed(5)},${Number(fromLng).toFixed(5)}->${Number(toLat).toFixed(5)},${Number(toLng).toFixed(5)}`;
+  if (walkingRouteCache.has(cacheKey)) {
+    return walkingRouteCache.get(cacheKey);
+  }
 
   const anchorEndpoints = (decoded) => {
     const out = Array.isArray(decoded) ? [...decoded] : [];
@@ -105,60 +144,131 @@ export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
     return out;
   };
 
-  // 1. Perfil peatonal real (bidireccional en aceras/senderos, sin vueltas de carro)
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5500);
-    const footUrl = `${OSRM_FOOT_BASE}/route/v1/foot/${coords}?overview=full&geometries=polyline&alternatives=true&steps=false`;
-    const res = await fetch(footUrl, { signal: controller.signal });
-    clearTimeout(timer);
-    const data = await res.json();
+  const fetchPromise = (async () => {
+    // 1. Primario: Valhalla pedestrian (calles, aceras y pasos peatonales sin sentido vehicular)
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(`${VALHALLA_BASE}/route`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          locations: [
+            { lat: Number(fromLat), lon: Number(fromLng) },
+            { lat: Number(toLat), lon: Number(toLng) },
+          ],
+          costing: 'pedestrian',
+          directions_options: { language: 'es-ES', units: 'kilometers' },
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
 
-    if (data.code === 'Ok' && Array.isArray(data.routes) && data.routes.length > 0) {
-      // Elegir la alternativa peatonal más corta y eficiente en distancia
-      const best = data.routes.reduce((min, r) =>
-        (r?.distance ?? Infinity) < (min?.distance ?? Infinity) ? r : min
-      , data.routes[0]);
-
-      const maxDetourFactor = straightDistance < 500 ? 2.4 : 3.0;
-      if (best.distance > straightDistance * maxDetourFactor) {
-        return directFallback();
+      if (res.ok) {
+        const data = await res.json();
+        const leg = data?.trip?.legs?.[0];
+        const shape = leg?.shape;
+        if (shape) {
+          const decoded = decodePolyline(shape, 6);
+          const distance = Number(data?.trip?.summary?.length || 0) * 1000;
+          if (decoded.length >= 2 && distance > 0 && distance <= straightDistance * 6) {
+            const duration = Math.max(
+              Math.round(Number(data?.trip?.summary?.time || 0)),
+              Math.ceil(distance / 1.3)
+            );
+            const steps = (leg.maneuvers || []).map((m) => {
+              const idx = Number.isInteger(m.begin_shape_index) ? m.begin_shape_index : 0;
+              const pt = decoded[idx] || decoded[0] || [fromLat, fromLng];
+              const instruction = m.instruction || 'Continúa caminando';
+              return {
+                instruction,
+                verbal: m.verbal_pre_transition_instruction || instruction,
+                lat: pt[0],
+                lng: pt[1],
+                distance: Math.round(Number(m.length || 0) * 1000),
+              };
+            });
+            return {
+              coordinates: anchorEndpoints(decoded),
+              distance,
+              duration,
+              steps,
+              source: 'valhalla',
+            };
+          }
+        }
       }
-
-      const pathCoords = anchorEndpoints(decodePolyline(best.geometry));
-      const walkDuration = Math.max(
-        Math.round(best.duration || 0),
-        Math.ceil(best.distance / 1.3)
-      );
-
-      return {
-        coordinates: pathCoords,
-        distance: best.distance,
-        duration: walkDuration,
-      };
+    } catch (err) {
+      console.warn('Fallo en Valhalla peatonal, intentando respaldo OSRM foot:', err?.message || err);
     }
-  } catch (err) {
-    console.warn('Fallo en servidor peatonal OSM.de, intentando respaldo:', err?.message || err);
-  }
 
-  // 2. Respaldo solo si no genera un rodeo de vehículo (> 1.45x línea recta)
+    // 2. Respaldo: OSRM foot (bidireccional peatonal, con pasos)
+    try {
+      const coords = `${fromLng},${fromLat};${toLng},${toLat}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const footUrl = `${OSRM_FOOT_BASE}/route/v1/foot/${coords}?overview=full&geometries=polyline&alternatives=true&steps=true`;
+      const res = await fetch(footUrl, { signal: controller.signal });
+      clearTimeout(timer);
+      const data = await res.json();
+
+      if (data.code === 'Ok' && Array.isArray(data.routes) && data.routes.length > 0) {
+        const best = data.routes.reduce((min, r) =>
+          (r?.distance ?? Infinity) < (min?.distance ?? Infinity) ? r : min
+        , data.routes[0]);
+
+        if (best.distance <= straightDistance * 6) {
+          const decoded = decodePolyline(best.geometry, 5);
+          const rawSteps = best.legs?.[0]?.steps || [];
+          const steps = rawSteps.map((st) => {
+            const loc = st?.maneuver?.location;
+            const instruction = osrmStepToSpanish(st);
+            return {
+              instruction,
+              verbal: instruction,
+              lat: Array.isArray(loc) && loc.length >= 2 ? loc[1] : fromLat,
+              lng: Array.isArray(loc) && loc.length >= 2 ? loc[0] : fromLng,
+              distance: Math.round(Number(st?.distance || 0)),
+            };
+          });
+          const walkDuration = Math.max(
+            Math.round(best.duration || 0),
+            Math.ceil(best.distance / 1.3)
+          );
+          return {
+            coordinates: anchorEndpoints(decoded),
+            distance: best.distance,
+            duration: walkDuration,
+            steps,
+            source: 'osrm-foot',
+          };
+        }
+      }
+    } catch (err) {
+      console.warn('Fallo en servidor peatonal OSRM foot:', err?.message || err);
+    }
+
+    return directFallback();
+  })();
+
+  if (walkingRouteCache.size >= MAX_WALK_CACHE) {
+    const oldestKey = walkingRouteCache.keys().next().value;
+    walkingRouteCache.delete(oldestKey);
+  }
+  walkingRouteCache.set(cacheKey, fetchPromise);
+
   try {
-    const fallbackUrl = `${OSRM_BASE}/route/v1/driving/${coords}?overview=full&geometries=polyline`;
-    const res = await fetch(fallbackUrl);
-    const data = await res.json();
-    if (data.code === 'Ok' && data.routes?.length && data.routes[0].distance <= straightDistance * 1.45) {
-      const route = data.routes[0];
-      return {
-        coordinates: anchorEndpoints(decodePolyline(route.geometry)),
-        distance: route.distance,
-        duration: Math.ceil(route.distance / 1.28),
-      };
+    const result = await fetchPromise;
+    if (result?.source === 'direct' && walkingRouteCache.get(cacheKey) === fetchPromise) {
+      walkingRouteCache.delete(cacheKey);
     }
-  } catch {
-    // Caer al segmento directo peatonal
+    return result;
+  } catch (err) {
+    if (walkingRouteCache.get(cacheKey) === fetchPromise) {
+      walkingRouteCache.delete(cacheKey);
+    }
+    throw err;
   }
-
-  return directFallback();
 }
 
 export async function getDrivingRoute(fromLat, fromLng, toLat, toLng) {
