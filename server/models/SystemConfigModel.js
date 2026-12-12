@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.4.5', trim: true },
-      androidVersionCode: { type: Number, default: 14 },
-      title: { type: String, default: 'RutaQuilla 2.4.5 ya está disponible', trim: true },
+      versionName: { type: String, default: '2.4.6', trim: true },
+      androidVersionCode: { type: Number, default: 15 },
+      title: { type: String, default: 'RutaQuilla 2.4.6 ya está disponible', trim: true },
       summary: {
         type: String,
-        default: 'Mejoras de privacidad en el apartado de apoyo, sincronización instantánea de configuración en Web y Android, y mayor estabilidad general.',
+        default: 'Mejor velocidad, conexión más estable y navegación más fluida en Web y Android para moverte por Barranquilla.',
         trim: true,
       },
       downloadUrl: {
@@ -171,24 +171,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.4.5',
-  androidVersionCode: 14,
-  title: 'RutaQuilla 2.4.5 ya está disponible',
-  summary: 'Mejoras de privacidad en el apartado de apoyo, sincronización instantánea de configuración en Web y Android, y mayor estabilidad general.',
+  versionName: '2.4.6',
+  androidVersionCode: 15,
+  title: 'RutaQuilla 2.4.6 ya está disponible',
+  summary: 'Mejor velocidad, conexión más estable y navegación más fluida en Web y Android para moverte por Barranquilla.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-11',
   highlights: [
     {
-      category: 'Privacidad',
-      text: 'Actualización en vivo de los medios de apoyo sin mostrar datos personales cuando se desactivan.',
-    },
-    {
-      category: 'Sincronización',
-      text: 'La aplicación Web, móvil y Android ahora reflejan cambios de configuración al instante al abrir o volver a la app.',
+      category: 'Velocidad',
+      text: 'Carga más rápida de rutas, mapa y opciones al abrir o volver a la aplicación.',
     },
     {
       category: 'Estabilidad',
-      text: 'Optimizaciones de red, telemetría en tiempo real y guía de rutas más fluida en toda Barranquilla.',
+      text: 'Mejor manejo de conexión en redes móviles 3G/4G para consultar recorridos sin interrupciones.',
+    },
+    {
+      category: 'Experiencia',
+      text: 'Ajustes visuales y de rendimiento en Web, móvil y app Android para un viaje más cómodo.',
     },
   ],
 };

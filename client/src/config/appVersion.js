@@ -4,29 +4,29 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.4.5';
-export const LOCAL_ANDROID_VERSION_CODE = 14;
+export const LOCAL_APP_VERSION = '2.4.6';
+export const LOCAL_ANDROID_VERSION_CODE = 15;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.4.5 ya está disponible',
-  summary: 'Mejoras de privacidad en el apartado de apoyo, sincronización instantánea de configuración en Web y Android, y mayor estabilidad general.',
+  title: 'RutaQuilla 2.4.6 ya está disponible',
+  summary: 'Mejor velocidad, conexión más estable y navegación más fluida en Web y Android para moverte por Barranquilla.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
   publishedAt: '2026-12-11',
   highlights: [
     {
-      category: 'Privacidad',
-      text: 'Actualización en vivo de los medios de apoyo sin mostrar datos personales cuando se desactivan.',
-    },
-    {
-      category: 'Sincronización',
-      text: 'La aplicación Web, móvil y Android ahora reflejan cambios de configuración al instante al abrir o volver a la app.',
+      category: 'Velocidad',
+      text: 'Carga más rápida de rutas, mapa y opciones al abrir o volver a la aplicación.',
     },
     {
       category: 'Estabilidad',
-      text: 'Optimizaciones de red, telemetría en tiempo real y guía de rutas más fluida en toda Barranquilla.',
+      text: 'Mejor manejo de conexión en redes móviles 3G/4G para consultar recorridos sin interrupciones.',
+    },
+    {
+      category: 'Experiencia',
+      text: 'Ajustes visuales y de rendimiento en Web, móvil y app Android para un viaje más cómodo.',
     },
   ],
 };
