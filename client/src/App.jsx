@@ -292,6 +292,7 @@ export default function App() {
     if (isNativeApp() && !isAuthenticated) return;
     if (hasCompletedOnboarding()) return;
     if (
+      dailyReminderOpen ||
       showLogin ||
       showLegal ||
       showFaq ||
@@ -312,6 +313,7 @@ export default function App() {
     authLoading,
     currentPage,
     isAuthenticated,
+    dailyReminderOpen,
     showLogin,
     showLegal,
     showFaq,
@@ -323,6 +325,10 @@ export default function App() {
   ]);
 
   const handleStartTutorial = useCallback(() => {
+    setShowFaq(false);
+    setShowDonation(false);
+    setShowCommunity(false);
+    setReleaseModal((prev) => ({ ...prev, open: false }));
     setShowOnboarding(true);
   }, []);
 
@@ -1338,6 +1344,8 @@ export default function App() {
 
       <AndroidAppInviteBanner
         blocked={Boolean(
+          loading ||
+          !hasCompletedOnboarding() ||
           showLogin ||
           showLegal ||
           showFaq ||
@@ -1398,7 +1406,9 @@ export default function App() {
         reminderConfig={publicConfig?.dailyReminder}
         donationEnabled={publicConfig?.donation?.enabled !== false}
         blocked={Boolean(
+          loading ||
           authLoading ||
+          !hasCompletedOnboarding() ||
           (isNativeApp() && !isAuthenticated) ||
           showLogin ||
           showLegal ||

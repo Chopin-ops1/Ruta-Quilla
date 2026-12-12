@@ -4,7 +4,7 @@
  * ============================================
  *
  * Guía paso a paso con spotlight dinámico sobre los controles reales de la app.
- * Funciona de forma adaptativa en:
+ * Funciona de forma adaptativa sin cortes en:
  * - Web escritorio (>= 768px)
  * - Web móvil (< 768px)
  * - App Android (Capacitor + Safe Area)
@@ -42,6 +42,7 @@ const TOUR_STEPS = [
     icon: Compass,
     accent: 'var(--brand)',
     selector: null,
+    heroVisual: true,
     prepare: ({ isDesktop, onOpenSidebar }) => {
       if (!isDesktop) onOpenSidebar?.(false);
     },
@@ -134,6 +135,7 @@ const TOUR_STEPS = [
     icon: Sparkles,
     accent: 'var(--mangle)',
     selector: null,
+    heroVisual: true,
     prepare: ({ isDesktop, onOpenSidebar, onSelectSidebarTab }) => {
       onSelectSidebarTab?.('navigate');
       if (isDesktop) onOpenSidebar?.(true);
@@ -141,64 +143,42 @@ const TOUR_STEPS = [
   },
 ];
 
-function computeCardLayout({ targetRect, viewport, cardHeight }) {
+function computeAnchoredStyle({ targetRect, viewport, cardHeight }) {
   const vw = viewport.width;
   const vh = viewport.height;
   const isMobile = vw < 768;
 
-  if (!targetRect) {
-    return {
-      mode: 'center',
-      style: {
-        position: 'fixed',
-        left: '50%',
-        top: '50%',
-        transform: 'translate(-50%, -50%)',
-        width: isMobile ? 'min(92vw, 390px)' : 'min(90vw, 430px)',
-        maxHeight: 'calc(100vh - 32px)',
-      },
-    };
-  }
-
   if (isMobile) {
     const targetCenterY = targetRect.top + targetRect.height / 2;
-    const placeTop = targetCenterY > vh * 0.52;
+    const placeTop = targetCenterY > vh * 0.5;
     return {
-      mode: placeTop ? 'mobile-top' : 'mobile-bottom',
-      style: {
-        position: 'fixed',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        width: 'min(94vw, 410px)',
-        ...(placeTop
-          ? { top: 'calc(12px + env(safe-area-inset-top, 0px))' }
-          : { bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))' }),
-      },
+      position: 'fixed',
+      left: 12,
+      right: 12,
+      margin: '0 auto',
+      maxWidth: 410,
+      maxHeight: 'calc(100vh - 28px)',
+      ...(placeTop
+        ? { top: 'calc(12px + env(safe-area-inset-top, 0px))' }
+        : { bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))' }),
     };
   }
 
   const cardWidth = Math.min(390, vw - 32);
-  const estHeight = Math.max(230, cardHeight || 260);
+  const estHeight = Math.max(230, cardHeight || 270);
   const gap = 16;
 
-  // Prefer placing to the right when target sits in the left sidebar/header
+  // En escritorio, ubicar a la derecha si el objetivo está en el panel izquierdo
   if (targetRect.left < vw * 0.45 && targetRect.right + gap + cardWidth <= vw - 16) {
-    const clampedTop = Math.max(
-      70,
-      Math.min(vh - estHeight - 16, targetRect.top - 10)
-    );
+    const clampedTop = Math.max(70, Math.min(vh - estHeight - 16, targetRect.top - 10));
     return {
-      mode: 'desktop-right',
-      style: {
-        position: 'fixed',
-        left: Math.round(targetRect.right + gap),
-        top: Math.round(clampedTop),
-        width: cardWidth,
-      },
+      position: 'fixed',
+      left: Math.round(targetRect.right + gap),
+      top: Math.round(clampedTop),
+      width: cardWidth,
     };
   }
 
-  // Otherwise try placing above or below the target
   const spaceBelow = vh - targetRect.bottom - gap;
   const placeBelow = spaceBelow >= estHeight + 16 || targetRect.top < vh * 0.4;
   const left = Math.max(
@@ -210,13 +190,10 @@ function computeCardLayout({ targetRect, viewport, cardHeight }) {
     : Math.max(70, targetRect.top - estHeight - gap);
 
   return {
-    mode: placeBelow ? 'desktop-below' : 'desktop-above',
-    style: {
-      position: 'fixed',
-      left: Math.round(left),
-      top: Math.round(top),
-      width: cardWidth,
-    },
+    position: 'fixed',
+    left: Math.round(left),
+    top: Math.round(top),
+    width: cardWidth,
   };
 }
 
@@ -250,7 +227,7 @@ function OnboardingTourContent({
     width: typeof window !== 'undefined' ? window.innerWidth : 1024,
     height: typeof window !== 'undefined' ? window.innerHeight : 768,
   }));
-  const [cardHeight, setCardHeight] = useState(260);
+  const [cardHeight, setCardHeight] = useState(270);
   const cardRef = useRef(null);
 
   const step = TOUR_STEPS[stepIndex] || TOUR_STEPS[0];
@@ -295,18 +272,16 @@ function OnboardingTourContent({
     });
   }, [step]);
 
-  // Prepare UI state (open/close sidebar, switch tab) and measure after transition
   useEffect(() => {
     step.prepare?.({ isDesktop, onOpenSidebar, onSelectSidebarTab });
-    const t1 = setTimeout(measureTarget, 60);
-    const t2 = setTimeout(measureTarget, 320);
+    const t1 = setTimeout(measureTarget, 70);
+    const t2 = setTimeout(measureTarget, 340);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
   }, [stepIndex, isDesktop, step, onOpenSidebar, onSelectSidebarTab, measureTarget]);
 
-  // Re-measure on resize / orientationchange / scroll
   useEffect(() => {
     const onUpdate = () => measureTarget();
     window.addEventListener('resize', onUpdate);
@@ -319,14 +294,12 @@ function OnboardingTourContent({
     };
   }, [measureTarget]);
 
-  // Measure rendered card height for desktop collision avoidance
   useLayoutEffect(() => {
     if (!cardRef.current) return;
     const h = cardRef.current.getBoundingClientRect().height;
     if (h > 0) setCardHeight(h);
   }, [stepIndex, targetRect]);
 
-  // Keyboard navigation
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
@@ -350,8 +323,220 @@ function OnboardingTourContent({
   }, [isFirst, isLast, finishTour]);
 
   const StepIcon = step.icon || Compass;
-  const cardLayout = computeCardLayout({ targetRect, viewport, cardHeight });
   const maskId = 'rq-onboarding-spotlight-mask';
+  const isCentered = !targetRect;
+  const anchoredStyle = targetRect
+    ? computeAnchoredStyle({ targetRect, viewport, cardHeight })
+    : undefined;
+
+  const cardElement = (
+    <div
+      ref={cardRef}
+      className={`rounded-2xl overflow-hidden rq-tour-card-enter ${
+        isCentered ? 'w-full max-w-[420px] pointer-events-auto' : ''
+      }`}
+      style={{
+        ...(anchoredStyle || {}),
+        zIndex: 3,
+        background: 'var(--bg-card)',
+        border: '1px solid var(--border-color)',
+        boxShadow: '0 22px 54px rgba(0, 0, 0, 0.56)',
+        transition: isCentered
+          ? undefined
+          : 'top 0.28s cubic-bezier(0.22, 1, 0.36, 1), left 0.28s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+    >
+      {/* Barra superior tricolor de señalética */}
+      <div style={{ display: 'flex', height: 3 }}>
+        <div style={{ width: '46%', background: 'var(--brand)' }} />
+        <div style={{ width: '28%', background: 'var(--mangle)' }} />
+        <div style={{ width: '26%', background: 'var(--caribe)' }} />
+      </div>
+
+      {/* Barra de progreso animada */}
+      <div style={{ height: 3, width: '100%', background: 'var(--bg-surface)' }}>
+        <div
+          style={{
+            height: '100%',
+            width: `${progressPct}%`,
+            background: step.accent || 'var(--brand)',
+            transition: 'width 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease',
+          }}
+        />
+      </div>
+
+      <div className="p-4 sm:p-5 space-y-3">
+        {/* Cabecera: Badge + Saltar + Cerrar */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span
+            className="font-mono inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
+            style={{
+              background: `color-mix(in srgb, ${step.accent || 'var(--brand)'} 16%, transparent)`,
+              color: step.accent || 'var(--brand)',
+            }}
+          >
+            <StepIcon size={11} />
+            {step.badge}
+          </span>
+
+          <div className="flex items-center gap-1.5">
+            {!isLast && (
+              <button
+                type="button"
+                onClick={() => finishTour('skipped')}
+                className="rq-pressable inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                style={{
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <SkipForward size={11} />
+                Saltar tutorial
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => finishTour('skipped')}
+              aria-label="Cerrar tutorial"
+              className="rq-icon-btn rq-pressable"
+              style={{ width: 28, height: 28 }}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+
+        {/* Contenido animado por paso */}
+        <div key={step.id} className="rq-tour-step-content space-y-2.5">
+          {step.heroVisual && (
+            <div className="flex items-center gap-3 pt-0.5">
+              <div
+                className="rq-tour-icon-float w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
+                style={{
+                  background: `color-mix(in srgb, ${step.accent || 'var(--brand)'} 16%, var(--bg-surface))`,
+                  border: `1px solid color-mix(in srgb, ${step.accent || 'var(--brand)'} 38%, var(--border-color))`,
+                  color: step.accent || 'var(--brand)',
+                }}
+              >
+                <StepIcon size={21} />
+              </div>
+              <h2
+                id="rq-tour-title"
+                className="font-display text-[17px] sm:text-[18px] font-extrabold leading-snug m-0"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {step.title}
+              </h2>
+            </div>
+          )}
+
+          {!step.heroVisual && (
+            <h2
+              id="rq-tour-title"
+              className="font-display text-[16px] sm:text-[17px] font-extrabold leading-snug m-0"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {step.title}
+            </h2>
+          )}
+
+          <p className="text-[12.5px] sm:text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
+            {step.description}
+          </p>
+
+          {step.tip && (
+            <div
+              className="px-2.5 py-1.5 rounded-lg text-[11px] leading-snug"
+              style={{
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-muted)',
+              }}
+            >
+              {step.tip}
+            </div>
+          )}
+        </div>
+
+        {/* Puntos indicadores + botones de navegación */}
+        <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+          <div className="flex items-center gap-1.5" aria-label={`Paso ${stepIndex + 1} de ${TOUR_STEPS.length}`}>
+            {TOUR_STEPS.map((s, idx) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => {
+                  fxTap();
+                  setStepIndex(idx);
+                }}
+                aria-label={`Ir al paso ${idx + 1}`}
+                style={{
+                  width: idx === stepIndex ? 16 : 6,
+                  height: 6,
+                  borderRadius: 999,
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  background: idx === stepIndex ? step.accent || 'var(--brand)' : 'var(--border-color)',
+                  transition: 'width 0.22s ease, background 0.22s ease',
+                }}
+              />
+            ))}
+            <span className="font-mono text-[10px] font-semibold ml-1" style={{ color: 'var(--text-muted)' }}>
+              {stepIndex + 1}/{TOUR_STEPS.length}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 ml-auto">
+            {!isFirst && (
+              <button
+                type="button"
+                onClick={() => {
+                  fxTap();
+                  setStepIndex((i) => Math.max(0, i - 1));
+                }}
+                className="rq-btn-secondary rq-pressable px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1"
+              >
+                <ChevronLeft size={13} />
+                Atrás
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                if (isLast) {
+                  finishTour('completed');
+                } else {
+                  fxTap();
+                  setStepIndex((i) => Math.min(TOUR_STEPS.length - 1, i + 1));
+                }
+              }}
+              className="rq-btn-primary rq-pressable px-3.5 py-1.5 text-xs font-bold inline-flex items-center gap-1.5"
+            >
+              {isFirst ? (
+                <>
+                  Empezar tutorial
+                  <ChevronRight size={13} />
+                </>
+              ) : isLast ? (
+                <>
+                  <Check size={13} />
+                  ¡Empezar!
+                </>
+              ) : (
+                <>
+                  Siguiente
+                  <ChevronRight size={13} />
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div
@@ -361,7 +546,7 @@ function OnboardingTourContent({
       aria-labelledby="rq-tour-title"
       style={{ pointerEvents: 'auto' }}
     >
-      {/* Backdrop SVG con recorte luminoso alrededor del elemento activo */}
+      {/* Backdrop SVG con recorte limpio (sin blur para mantener nítido el elemento destacado) */}
       <svg
         width={viewport.width}
         height={viewport.height}
@@ -395,22 +580,23 @@ function OnboardingTourContent({
           y="0"
           width={viewport.width}
           height={viewport.height}
-          fill="rgba(10, 13, 18, 0.72)"
+          fill="rgba(10, 13, 18, 0.74)"
           mask={`url(#${maskId})`}
         />
       </svg>
 
-      {/* Click catcher on backdrop (does not trigger underlying app elements unintentionally) */}
       <div
         style={{ position: 'fixed', inset: 0, zIndex: 1, background: 'transparent' }}
         onClick={(e) => e.stopPropagation()}
       />
 
-      {/* Halo resaltado sobre el elemento objetivo */}
+      {/* Halo animado alrededor del elemento objetivo */}
       {targetRect && (
         <div
           aria-hidden="true"
+          className="rq-tour-spotlight-ring"
           style={{
+            '--tour-accent': step.accent || 'var(--brand)',
             position: 'fixed',
             left: targetRect.left,
             top: targetRect.top,
@@ -418,184 +604,26 @@ function OnboardingTourContent({
             height: targetRect.height,
             borderRadius: 12,
             border: `2px solid ${step.accent || 'var(--brand)'}`,
-            boxShadow: `0 0 0 4px color-mix(in srgb, ${step.accent || 'var(--brand)'} 26%, transparent), 0 8px 28px rgba(0,0,0,0.45)`,
             zIndex: 2,
             pointerEvents: 'none',
-            transition: 'all 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
+            transition: 'all 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         />
       )}
 
-      {/* Tarjeta interactiva del paso */}
-      <div
-        ref={cardRef}
-        className="rounded-2xl overflow-hidden animate-slide-up"
-        style={{
-          ...cardLayout.style,
-          zIndex: 3,
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border-color)',
-          boxShadow: '0 18px 48px rgba(0, 0, 0, 0.55)',
-          transition: 'top 0.22s ease, left 0.22s ease, bottom 0.22s ease',
-        }}
-      >
-        {/* Barra de progreso */}
-        <div style={{ height: 3.5, width: '100%', background: 'var(--bg-surface)' }}>
-          <div
-            style={{
-              height: '100%',
-              width: `${progressPct}%`,
-              background: step.accent || 'var(--brand)',
-              transition: 'width 0.25s ease',
-            }}
-          />
+      {isCentered ? (
+        <div
+          className="fixed inset-0 z-[3] flex items-center justify-center p-3 sm:p-4 pointer-events-none"
+          style={{
+            paddingTop: 'max(16px, env(safe-area-inset-top, 0px))',
+            paddingBottom: 'max(16px, env(safe-area-inset-bottom, 0px))',
+          }}
+        >
+          {cardElement}
         </div>
-
-        <div className="p-4 sm:p-4.5 space-y-3">
-          {/* Cabecera: Badge + Saltar + Cerrar */}
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className="font-mono inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
-              style={{
-                background: `color-mix(in srgb, ${step.accent || 'var(--brand)'} 16%, transparent)`,
-                color: step.accent || 'var(--brand)',
-              }}
-            >
-              <StepIcon size={11} />
-              {step.badge}
-            </span>
-
-            <div className="flex items-center gap-1.5">
-              {!isLast && (
-                <button
-                  type="button"
-                  onClick={() => finishTour('skipped')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
-                  style={{
-                    background: 'var(--bg-surface)',
-                    border: '1px solid var(--border-color)',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  <SkipForward size={11} />
-                  Saltar tutorial
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => finishTour('skipped')}
-                aria-label="Cerrar tutorial"
-                className="rq-icon-btn"
-                style={{ width: 28, height: 28 }}
-              >
-                <X size={13} />
-              </button>
-            </div>
-          </div>
-
-          {/* Título y explicación */}
-          <div className="space-y-1.5">
-            <h2
-              id="rq-tour-title"
-              className="font-display text-[16px] sm:text-[17px] font-extrabold leading-snug m-0"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {step.title}
-            </h2>
-            <p className="text-[12.5px] sm:text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
-              {step.description}
-            </p>
-            {step.tip && (
-              <div
-                className="px-2.5 py-1.5 rounded-lg text-[11px] leading-snug"
-                style={{
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-color)',
-                  color: 'var(--text-muted)',
-                }}
-              >
-                {step.tip}
-              </div>
-            )}
-          </div>
-
-          {/* Puntos indicadores + botones de navegación */}
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <div className="flex items-center gap-1.5" aria-label={`Paso ${stepIndex + 1} de ${TOUR_STEPS.length}`}>
-              {TOUR_STEPS.map((s, idx) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => {
-                    fxTap();
-                    setStepIndex(idx);
-                  }}
-                  aria-label={`Ir al paso ${idx + 1}`}
-                  style={{
-                    width: idx === stepIndex ? 16 : 6,
-                    height: 6,
-                    borderRadius: 999,
-                    border: 'none',
-                    padding: 0,
-                    cursor: 'pointer',
-                    background: idx === stepIndex ? step.accent || 'var(--brand)' : 'var(--border-color)',
-                    transition: 'width 0.2s ease, background 0.2s ease',
-                  }}
-                />
-              ))}
-              <span className="font-mono text-[10px] font-semibold ml-1" style={{ color: 'var(--text-muted)' }}>
-                {stepIndex + 1}/{TOUR_STEPS.length}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {!isFirst && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    fxTap();
-                    setStepIndex((i) => Math.max(0, i - 1));
-                  }}
-                  className="rq-btn-secondary px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1"
-                >
-                  <ChevronLeft size={13} />
-                  Atrás
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (isLast) {
-                    finishTour('completed');
-                  } else {
-                    fxTap();
-                    setStepIndex((i) => Math.min(TOUR_STEPS.length - 1, i + 1));
-                  }
-                }}
-                className="rq-btn-primary px-3.5 py-1.5 text-xs font-bold inline-flex items-center gap-1.5"
-              >
-                {isFirst ? (
-                  <>
-                    Empezar tutorial
-                    <ChevronRight size={13} />
-                  </>
-                ) : isLast ? (
-                  <>
-                    <Check size={13} />
-                    ¡Empezar!
-                  </>
-                ) : (
-                  <>
-                    Siguiente
-                    <ChevronRight size={13} />
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      ) : (
+        cardElement
+      )}
     </div>
   );
 }

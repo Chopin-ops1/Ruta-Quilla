@@ -4,29 +4,29 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.4.7';
-export const LOCAL_ANDROID_VERSION_CODE = 16;
+export const LOCAL_APP_VERSION = '2.4.8';
+export const LOCAL_ANDROID_VERSION_CODE = 17;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.4.7 ya está disponible',
-  summary: 'Nuevo tutorial interactivo paso a paso para aprender a buscar buses, usar el mapa GPS y guardar favoritos en segundos.',
+  title: 'RutaQuilla 2.4.8 ya está disponible',
+  summary: 'Tutorial de bienvenida rediseñado y animado en Web, móvil y Android para aprender a viajar sin cortes ni interrupciones.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
   publishedAt: '2026-12-11',
   highlights: [
     {
-      category: 'Tutorial',
-      text: 'Guía interactiva al entrar por primera vez en Web, móvil y Android con opción para avanzar o saltar en cualquier momento.',
+      category: 'Diseño',
+      text: 'Tutorial interactivo perfectamente centrado en pantallas de celular, tablet y escritorio, con transiciones fluidas.',
     },
     {
-      category: 'Acceso rápido',
-      text: 'Puedes repetir el tutorial cuando quieras desde el menú superior o desde Preguntas frecuentes.',
+      category: 'Claridad',
+      text: 'Cada paso resalta con nitidez los botones de rutas, mapa y GPS sin avisos superpuestos ni fondos borrosos.',
     },
     {
       category: 'Experiencia',
-      text: 'Diseño adaptado a cualquier tamaño de pantalla para empezar a viajar por Barranquilla sin complicaciones.',
+      text: 'Navegación más limpia al abrir la app por primera vez, con opción de avanzar o saltar cuando prefieras.',
     },
   ],
 };

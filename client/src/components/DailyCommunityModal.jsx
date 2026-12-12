@@ -83,7 +83,7 @@ export default function DailyCommunityModal({
     return () => clearTimeout(timer);
   }, [cfg.enabled, blocked, isOpen]);
 
-  if (!isOpen || cfg.enabled === false) return null;
+  if (!isOpen || blocked || cfg.enabled === false) return null;
 
   const handleClose = () => {
     fxTap();

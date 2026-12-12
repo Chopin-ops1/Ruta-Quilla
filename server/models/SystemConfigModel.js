@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.4.7', trim: true },
-      androidVersionCode: { type: Number, default: 16 },
-      title: { type: String, default: 'RutaQuilla 2.4.7 ya está disponible', trim: true },
+      versionName: { type: String, default: '2.4.8', trim: true },
+      androidVersionCode: { type: Number, default: 17 },
+      title: { type: String, default: 'RutaQuilla 2.4.8 ya está disponible', trim: true },
       summary: {
         type: String,
-        default: 'Nuevo tutorial interactivo paso a paso para aprender a buscar buses, usar el mapa GPS y guardar favoritos en segundos.',
+        default: 'Tutorial de bienvenida rediseñado y animado en Web, móvil y Android para aprender a viajar sin cortes ni interrupciones.',
         trim: true,
       },
       downloadUrl: {
@@ -171,24 +171,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.4.7',
-  androidVersionCode: 16,
-  title: 'RutaQuilla 2.4.7 ya está disponible',
-  summary: 'Nuevo tutorial interactivo paso a paso para aprender a buscar buses, usar el mapa GPS y guardar favoritos en segundos.',
+  versionName: '2.4.8',
+  androidVersionCode: 17,
+  title: 'RutaQuilla 2.4.8 ya está disponible',
+  summary: 'Tutorial de bienvenida rediseñado y animado en Web, móvil y Android para aprender a viajar sin cortes ni interrupciones.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-11',
   highlights: [
     {
-      category: 'Tutorial',
-      text: 'Guía interactiva al entrar por primera vez en Web, móvil y Android con opción para avanzar o saltar en cualquier momento.',
+      category: 'Diseño',
+      text: 'Tutorial interactivo perfectamente centrado en pantallas de celular, tablet y escritorio, con transiciones fluidas.',
     },
     {
-      category: 'Acceso rápido',
-      text: 'Puedes repetir el tutorial cuando quieras desde el menú superior o desde Preguntas frecuentes.',
+      category: 'Claridad',
+      text: 'Cada paso resalta con nitidez los botones de rutas, mapa y GPS sin avisos superpuestos ni fondos borrosos.',
     },
     {
       category: 'Experiencia',
-      text: 'Diseño adaptado a cualquier tamaño de pantalla para empezar a viajar por Barranquilla sin complicaciones.',
+      text: 'Navegación más limpia al abrir la app por primera vez, con opción de avanzar o saltar cuando prefieras.',
     },
   ],
 };
