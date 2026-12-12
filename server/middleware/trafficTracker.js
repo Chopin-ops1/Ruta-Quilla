@@ -8,12 +8,18 @@
  * reinicios sin penalizar la latencia de cada petición HTTP.
  */
 
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const TelemetryBucket = require('../models/TelemetryBucketModel');
 
 const FLUSH_INTERVAL_MS = 20 * 1000;
 const SLOW_REQUEST_MS = 1000;
 const MAX_PENDING_BUCKETS = 48;
+const MAX_LIVE_SESSIONS = 5000;
+const LIVE_FEED_LIMIT = 15;
+const WINDOW_5M_MS = 5 * 60 * 1000;
+const WINDOW_15M_MS = 15 * 60 * 1000;
+const WINDOW_30M_MS = 30 * 60 * 1000;
 
 const ENDPOINT_LABELS = {
   routes_navigate: 'Navegación punto a punto',
@@ -33,6 +39,45 @@ const ENDPOINT_LABELS = {
 // Map<hourKey, { inc: Record<string, number>, maxLatencyMs: number, bucketDate: Date }>
 const pendingBuckets = new Map();
 let flushing = false;
+
+// Estado en vivo en memoria (sesiones recientes, ritmo por minuto, pico diario, feed)
+const liveSessions = new Map();
+const hourVisitors = new Map();
+const recentRequestTimestamps = [];
+const liveFeed = [];
+let peakOnlineTracker = {
+  dayKey: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }),
+  count: 0,
+};
+
+function getColombiaDayKey(date = new Date()) {
+  return date.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+}
+
+function pruneLiveSessions(now = Date.now()) {
+  const cutoff30m = now - WINDOW_30M_MS;
+  for (const [k, s] of liveSessions.entries()) {
+    if (s.lastSeen < cutoff30m) {
+      liveSessions.delete(k);
+    }
+  }
+  while (liveSessions.size > MAX_LIVE_SESSIONS) {
+    const oldest = liveSessions.keys().next().value;
+    if (!oldest) break;
+    liveSessions.delete(oldest);
+  }
+}
+
+function getVisitorKey(req) {
+  const rawSid = String(req.headers?.['x-rutaquilla-session'] || '').trim();
+  if (/^[a-zA-Z0-9_-]{8,64}$/.test(rawSid)) {
+    return `sid:${rawSid}`;
+  }
+  const ip = String(req.ip || req.headers?.['x-forwarded-for'] || 'unknown').split(',')[0].trim();
+  const ua = String(req.headers?.['user-agent'] || '').slice(0, 120);
+  const hash = crypto.createHash('sha256').update(`${ip}|${ua}`).digest('hex').slice(0, 16);
+  return `anon:${hash}`;
+}
 
 function getUtcHourKey(date = new Date()) {
   return date.toISOString().slice(0, 13); // "YYYY-MM-DDTHH"
@@ -89,8 +134,17 @@ function detectPlatform(req) {
   ) {
     return 'android';
   }
+  if (clientHeader === 'web_mobile') {
+    return 'web_mobile';
+  }
+  if (clientHeader === 'web_desktop') {
+    return 'web_desktop';
+  }
+  if (/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry/i.test(ua)) {
+    return 'web_mobile';
+  }
   if (/Mozilla|Chrome|Safari|Firefox|Edg/i.test(ua)) {
-    return 'web';
+    return 'web_desktop';
   }
   return 'other';
 }
@@ -124,11 +178,14 @@ function trafficTracker(req, res, next) {
   const startNs = process.hrtime.bigint();
   const platform = detectPlatform(req);
   const endpointKey = classifyEndpoint(urlPath);
+  const visitorKey = endpointKey !== 'admin' ? getVisitorKey(req) : null;
+  const hasAuthHeader = Boolean(req.headers?.authorization);
 
   res.on('finish', () => {
     try {
+      const now = Date.now();
       const elapsedMs = Math.max(0, Math.round(Number(process.hrtime.bigint() - startNs) / 1e6));
-      const hourKey = getUtcHourKey();
+      const hourKey = getUtcHourKey(new Date(now));
       const status = res.statusCode || 200;
 
       const entry = ensurePendingBucket(hourKey);
@@ -150,8 +207,95 @@ function trafficTracker(req, res, next) {
         entry.inc.rateLimited = (entry.inc.rateLimited || 0) + 1;
       }
 
-      entry.inc[`platforms.${platform}`] = (entry.inc[`platforms.${platform}`] || 0) + 1;
+      if (platform === 'android') {
+        entry.inc['platforms.android'] = (entry.inc['platforms.android'] || 0) + 1;
+      } else if (platform === 'web_mobile') {
+        entry.inc['platforms.web'] = (entry.inc['platforms.web'] || 0) + 1;
+        entry.inc['platforms.webMobile'] = (entry.inc['platforms.webMobile'] || 0) + 1;
+      } else if (platform === 'web_desktop') {
+        entry.inc['platforms.web'] = (entry.inc['platforms.web'] || 0) + 1;
+        entry.inc['platforms.webDesktop'] = (entry.inc['platforms.webDesktop'] || 0) + 1;
+      } else {
+        entry.inc['platforms.other'] = (entry.inc['platforms.other'] || 0) + 1;
+      }
       entry.inc[`endpoints.${endpointKey}`] = (entry.inc[`endpoints.${endpointKey}`] || 0) + 1;
+
+      // Presencia en vivo + visitantes únicos (excluyendo llamadas del panel admin)
+      if (visitorKey && platform !== 'other') {
+        pruneLiveSessions(now);
+
+        let hourSet = hourVisitors.get(hourKey);
+        if (!hourSet) {
+          hourSet = new Set();
+          hourVisitors.set(hourKey, hourSet);
+          while (hourVisitors.size > 3) {
+            const oldestHour = hourVisitors.keys().next().value;
+            if (!oldestHour || oldestHour === hourKey) break;
+            hourVisitors.delete(oldestHour);
+          }
+        }
+        if (!hourSet.has(visitorKey)) {
+          hourSet.add(visitorKey);
+          entry.inc.uniqueVisitors = (entry.inc.uniqueVisitors || 0) + 1;
+        }
+
+        const existingSession = liveSessions.get(visitorKey);
+        if (existingSession) {
+          existingSession.lastSeen = now;
+          existingSession.platform = platform;
+          if (hasAuthHeader) existingSession.authenticated = true;
+          existingSession.lastAction = endpointKey;
+          existingSession.reqCount += 1;
+        } else {
+          liveSessions.set(visitorKey, {
+            firstSeen: now,
+            lastSeen: now,
+            platform,
+            authenticated: hasAuthHeader,
+            lastAction: endpointKey,
+            reqCount: 1,
+          });
+        }
+
+        recentRequestTimestamps.push(now);
+        const cutoff60s = now - 60 * 1000;
+        while (recentRequestTimestamps.length > 0 && recentRequestTimestamps[0] < cutoff60s) {
+          recentRequestTimestamps.shift();
+        }
+
+        // Actualizar pico en línea hoy (hora Colombia)
+        const todayKey = getColombiaDayKey(new Date(now));
+        if (peakOnlineTracker.dayKey !== todayKey) {
+          peakOnlineTracker = { dayKey: todayKey, count: 0 };
+        }
+        const cutoff5m = now - WINDOW_5M_MS;
+        let onlineCountNow = 0;
+        for (const s of liveSessions.values()) {
+          if (s.lastSeen >= cutoff5m) onlineCountNow += 1;
+        }
+        if (onlineCountNow > peakOnlineTracker.count) {
+          peakOnlineTracker.count = onlineCountNow;
+        }
+
+        // Feed de actividad real en vivo (sin heartbeat ni public-config)
+        if (
+          urlPath !== '/api/maps/heartbeat' &&
+          urlPath !== '/api/maps/public-config' &&
+          urlPath !== '/api/users/form-token'
+        ) {
+          liveFeed.unshift({
+            ts: now,
+            action: ENDPOINT_LABELS[endpointKey] || endpointKey,
+            endpointKey,
+            platform,
+            latencyMs: elapsedMs,
+            status,
+          });
+          if (liveFeed.length > LIVE_FEED_LIMIT) {
+            liveFeed.length = LIVE_FEED_LIMIT;
+          }
+        }
+      }
     } catch (_) {
       // Telemetría nunca debe interrumpir una respuesta
     }
@@ -263,6 +407,7 @@ if (typeof flushTimer.unref === 'function') {
 function createEmptyAgg() {
   return {
     requests: 0,
+    uniqueVisitors: 0,
     status2xx: 0,
     status3xx: 0,
     status4xx: 0,
@@ -271,7 +416,7 @@ function createEmptyAgg() {
     slowRequests: 0,
     totalLatencyMs: 0,
     maxLatencyMs: 0,
-    platforms: { web: 0, android: 0, other: 0 },
+    platforms: { web: 0, webDesktop: 0, webMobile: 0, android: 0, other: 0 },
     navigation: { searches: 0, covered: 0, uncovered: 0 },
     funnel: { donationClicks: 0, instagramClicks: 0, apkDownloads: 0 },
     endpoints: new Map(),
@@ -282,6 +427,7 @@ function createEmptyAgg() {
 function mergeDocIntoAgg(agg, doc) {
   if (!doc) return;
   agg.requests += Number(doc.requests || 0);
+  agg.uniqueVisitors += Number(doc.uniqueVisitors || 0);
   agg.status2xx += Number(doc.status2xx || 0);
   agg.status3xx += Number(doc.status3xx || 0);
   agg.status4xx += Number(doc.status4xx || 0);
@@ -292,6 +438,8 @@ function mergeDocIntoAgg(agg, doc) {
   agg.maxLatencyMs = Math.max(agg.maxLatencyMs, Number(doc.maxLatencyMs || 0));
 
   agg.platforms.web += Number(doc.platforms?.web || 0);
+  agg.platforms.webDesktop += Number(doc.platforms?.webDesktop || 0);
+  agg.platforms.webMobile += Number(doc.platforms?.webMobile || 0);
   agg.platforms.android += Number(doc.platforms?.android || 0);
   agg.platforms.other += Number(doc.platforms?.other || 0);
 
@@ -318,6 +466,7 @@ function mergePendingIntoAgg(agg, entry) {
   if (!entry) return;
   const inc = entry.inc || {};
   agg.requests += Number(inc.requests || 0);
+  agg.uniqueVisitors += Number(inc.uniqueVisitors || 0);
   agg.status2xx += Number(inc.status2xx || 0);
   agg.status3xx += Number(inc.status3xx || 0);
   agg.status4xx += Number(inc.status4xx || 0);
@@ -328,6 +477,8 @@ function mergePendingIntoAgg(agg, entry) {
   agg.maxLatencyMs = Math.max(agg.maxLatencyMs, Number(entry.maxLatencyMs || 0));
 
   agg.platforms.web += Number(inc['platforms.web'] || 0);
+  agg.platforms.webDesktop += Number(inc['platforms.webDesktop'] || 0);
+  agg.platforms.webMobile += Number(inc['platforms.webMobile'] || 0);
   agg.platforms.android += Number(inc['platforms.android'] || 0);
   agg.platforms.other += Number(inc['platforms.other'] || 0);
 
@@ -404,6 +555,7 @@ async function getTelemetryRange(range = '24h') {
           hour12: false,
         }),
         requests: bucket.requests,
+        uniqueVisitors: bucket.uniqueVisitors,
         errors,
         avgLatencyMs: bucket.requests > 0 ? Math.round(bucket.totalLatencyMs / bucket.requests) : 0,
         searches: bucket.navigation.searches,
@@ -443,6 +595,7 @@ async function getTelemetryRange(range = '24h') {
           day: 'numeric',
         }),
         requests: bucket.requests,
+        uniqueVisitors: bucket.uniqueVisitors,
         errors,
         avgLatencyMs: bucket.requests > 0 ? Math.round(bucket.totalLatencyMs / bucket.requests) : 0,
         searches: bucket.navigation.searches,
@@ -450,6 +603,28 @@ async function getTelemetryRange(range = '24h') {
       });
     }
   }
+
+  // Top 3 horas pico en horario de Barranquilla (America/Bogota)
+  const hourBucketsMap = new Map();
+  for (let i = hoursCount - 1; i >= 0; i -= 1) {
+    const d = new Date(now.getTime() - i * 60 * 60 * 1000);
+    const hk = getUtcHourKey(d);
+    const bucket = byHour.get(hk);
+    if (!bucket || bucket.requests === 0) continue;
+    const bogotaHour = d.toLocaleTimeString('es-CO', {
+      timeZone: 'America/Bogota',
+      hour: '2-digit',
+      hour12: false,
+    });
+    const label = `${bogotaHour}:00`;
+    const cur = hourBucketsMap.get(label) || { hourLabel: label, requests: 0, uniqueVisitors: 0 };
+    cur.requests += bucket.requests;
+    cur.uniqueVisitors += bucket.uniqueVisitors;
+    hourBucketsMap.set(label, cur);
+  }
+  const peakHours = Array.from(hourBucketsMap.values())
+    .sort((a, b) => b.requests - a.requests)
+    .slice(0, 3);
 
   const totalErrors = totalAgg.status4xx + totalAgg.status5xx;
   const totalRequests = totalAgg.requests;
@@ -479,6 +654,7 @@ async function getTelemetryRange(range = '24h') {
     persistent: mongoose.connection.readyState === 1,
     summary: {
       totalRequests,
+      uniqueVisitorsTotal: totalAgg.uniqueVisitors,
       avgLatencyMs,
       maxLatencyMs: totalAgg.maxLatencyMs,
       errorRate,
@@ -498,6 +674,63 @@ async function getTelemetryRange(range = '24h') {
     },
     topRoutes,
     funnel: totalAgg.funnel,
+    peakHours,
+  };
+}
+
+/**
+ * Retorna una fotografía en tiempo real de usuarios conectados, ritmo y feed reciente.
+ */
+function getLiveSnapshot() {
+  const now = Date.now();
+  pruneLiveSessions(now);
+
+  const cutoff5m = now - WINDOW_5M_MS;
+  const cutoff15m = now - WINDOW_15M_MS;
+  const cutoff60s = now - 60 * 1000;
+
+  let onlineNow = 0;
+  let activeLast15m = 0;
+  const activeLast30m = liveSessions.size;
+  const onlineByPlatform = { webDesktop: 0, webMobile: 0, android: 0, other: 0 };
+  const onlineAuthSplit = { authenticated: 0, guests: 0 };
+
+  for (const session of liveSessions.values()) {
+    if (session.lastSeen >= cutoff15m) {
+      activeLast15m += 1;
+    }
+    if (session.lastSeen >= cutoff5m) {
+      onlineNow += 1;
+      if (session.platform === 'android') onlineByPlatform.android += 1;
+      else if (session.platform === 'web_mobile') onlineByPlatform.webMobile += 1;
+      else if (session.platform === 'web_desktop') onlineByPlatform.webDesktop += 1;
+      else onlineByPlatform.other += 1;
+
+      if (session.authenticated) onlineAuthSplit.authenticated += 1;
+      else onlineAuthSplit.guests += 1;
+    }
+  }
+
+  while (recentRequestTimestamps.length > 0 && recentRequestTimestamps[0] < cutoff60s) {
+    recentRequestTimestamps.shift();
+  }
+
+  const todayKey = getColombiaDayKey(new Date(now));
+  if (peakOnlineTracker.dayKey !== todayKey) {
+    peakOnlineTracker = { dayKey: todayKey, count: onlineNow };
+  } else if (onlineNow > peakOnlineTracker.count) {
+    peakOnlineTracker.count = onlineNow;
+  }
+
+  return {
+    onlineNow,
+    activeLast15m,
+    activeLast30m,
+    peakOnlineToday: peakOnlineTracker.count,
+    requestsPerMin: recentRequestTimestamps.length,
+    onlineByPlatform,
+    onlineAuthSplit,
+    liveFeed: liveFeed.slice(0, LIVE_FEED_LIMIT),
   };
 }
 
@@ -519,6 +752,7 @@ module.exports = {
   trafficTracker,
   getTrafficData,
   getTelemetryRange,
+  getLiveSnapshot,
   flushTelemetry,
   sanitizeMapKey,
   recordNavigationTelemetry,

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { adminAPI } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
 
 const CATEGORY_META = {
   all: { label: 'Todas', color: 'var(--text-secondary)' },
@@ -45,6 +46,7 @@ const SEARCH_LIMIT_PRESETS = [
 
 export default function SecurityAuditTab({ refreshTick = 0 }) {
   const toast = useToast();
+  const { refreshPublicConfig } = useAuth();
   const [health, setHealth] = useState(null);
   const [config, setConfig] = useState(null);
   const [newBlockedDomain, setNewBlockedDomain] = useState('');
@@ -93,6 +95,7 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
       const payload = overridePatch ? { ...config, ...overridePatch } : config;
       const res = await adminAPI.updateSecurityConfig(payload);
       setConfig(res.data || payload);
+      await refreshPublicConfig?.({ force: true });
       toast.success('Configuración aplicada en vivo en toda la app');
       loadAll();
     } catch (err) {
@@ -655,7 +658,7 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
             {/* Donaciones y Apoyo al Proyecto */}
             <div className="p-3 rounded-xl space-y-2.5" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <Heart size={14} color="var(--mangle)" />
                   <span className="text-[12px] font-bold" style={{ color: 'var(--text-primary)' }}>
                     Donaciones y Apoyo al Proyecto
@@ -682,6 +685,40 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                 >
                   {config.donation?.enabled !== false ? 'Apartado Visible' : 'Apartado Oculto'}
                 </button>
+              </div>
+
+              {/* Resumen de visibilidad en vivo */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[
+                  {
+                    label: 'Ko-fi',
+                    active: /^https:\/\//i.test(String(config.donation?.primaryUrl || '').trim()),
+                  },
+                  {
+                    label: 'Bre-B',
+                    active: Boolean(String(config.donation?.llaveBreB || '').trim()),
+                  },
+                  {
+                    label: 'Nequi',
+                    active: Boolean(String(config.donation?.nequiNumber || '').trim()),
+                  },
+                  {
+                    label: 'Daviplata',
+                    active: Boolean(String(config.donation?.daviplataNumber || '').trim()),
+                  },
+                ].map((item) => (
+                  <span
+                    key={item.label}
+                    className="font-mono text-[10px] font-bold px-2 py-0.5 rounded"
+                    style={{
+                      background: item.active ? 'var(--mangle-soft)' : 'var(--bg-card)',
+                      color: item.active ? 'var(--mangle)' : 'var(--text-muted)',
+                      border: '1px solid var(--border-color)',
+                    }}
+                  >
+                    {item.label}: {item.active ? 'Visible' : 'Oculto'}
+                  </span>
+                ))}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -747,55 +784,112 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                   <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
                     Número Nequi
                   </label>
-                  <input
-                    type="text"
-                    maxLength={40}
-                    placeholder="Ej. 300 123 4567"
-                    value={config.donation?.nequiNumber || ''}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        donation: { ...(prev.donation || {}), nequiNumber: e.target.value },
-                      }))
-                    }
-                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
-                  />
+                  <div className="relative flex items-center">
+                    <input
+                      type="text"
+                      maxLength={40}
+                      placeholder="Vacío = oculto"
+                      value={config.donation?.nequiNumber || ''}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          donation: { ...(prev.donation || {}), nequiNumber: e.target.value },
+                        }))
+                      }
+                      className="rq-input w-full px-2.5 py-1.5 pr-7 text-xs font-mono"
+                    />
+                    {Boolean(config.donation?.nequiNumber) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            donation: { ...(prev.donation || {}), nequiNumber: '' },
+                          }))
+                        }
+                        title="Quitar número Nequi"
+                        aria-label="Quitar número Nequi"
+                        className="absolute right-1.5 p-0.5 rounded bg-transparent border-0 cursor-pointer"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
                     Número Daviplata
                   </label>
-                  <input
-                    type="text"
-                    maxLength={40}
-                    placeholder="Ej. 300 123 4567"
-                    value={config.donation?.daviplataNumber || ''}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        donation: { ...(prev.donation || {}), daviplataNumber: e.target.value },
-                      }))
-                    }
-                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
-                  />
+                  <div className="relative flex items-center">
+                    <input
+                      type="text"
+                      maxLength={40}
+                      placeholder="Vacío = oculto"
+                      value={config.donation?.daviplataNumber || ''}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          donation: { ...(prev.donation || {}), daviplataNumber: e.target.value },
+                        }))
+                      }
+                      className="rq-input w-full px-2.5 py-1.5 pr-7 text-xs font-mono"
+                    />
+                    {Boolean(config.donation?.daviplataNumber) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            donation: { ...(prev.donation || {}), daviplataNumber: '' },
+                          }))
+                        }
+                        title="Quitar número Daviplata"
+                        aria-label="Quitar número Daviplata"
+                        className="absolute right-1.5 p-0.5 rounded bg-transparent border-0 cursor-pointer"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
                     Llave Bre-B / Bancolombia
                   </label>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    placeholder="Ej. @rutaquilla o número llave"
-                    value={config.donation?.llaveBreB || ''}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        donation: { ...(prev.donation || {}), llaveBreB: e.target.value },
-                      }))
-                    }
-                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
-                  />
+                  <div className="relative flex items-center">
+                    <input
+                      type="text"
+                      maxLength={80}
+                      placeholder="Vacío = oculto"
+                      value={config.donation?.llaveBreB || ''}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          donation: { ...(prev.donation || {}), llaveBreB: e.target.value },
+                        }))
+                      }
+                      className="rq-input w-full px-2.5 py-1.5 pr-7 text-xs font-mono"
+                    />
+                    {Boolean(config.donation?.llaveBreB) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            donation: { ...(prev.donation || {}), llaveBreB: '' },
+                          }))
+                        }
+                        title="Quitar llave Bre-B"
+                        aria-label="Quitar llave Bre-B"
+                        className="absolute right-1.5 p-0.5 rounded bg-transparent border-0 cursor-pointer"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -837,9 +931,21 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                   />
                 </div>
               </div>
-              <p className="text-[10px] m-0" style={{ color: 'var(--text-muted)' }}>
-                Recuerda presionar <strong>Guardar cambios</strong> arriba después de actualizar tus datos de donación.
-              </p>
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                <p className="text-[10px] m-0" style={{ color: 'var(--text-muted)' }}>
+                  Deja un campo vacío para ocultarlo de inmediato en Web, Móvil y Android.
+                </p>
+                <button
+                  type="button"
+                  disabled={!config || savingConfig}
+                  onClick={() => handleSaveConfig()}
+                  className="rq-btn-primary text-xs"
+                  style={{ padding: '6px 12px' }}
+                >
+                  {savingConfig ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
+                  <span>{savingConfig ? 'Aplicando...' : 'Guardar donaciones'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Anuncio Diario (Donación + Instagram) */}

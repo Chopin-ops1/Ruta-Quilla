@@ -16,6 +16,7 @@ const {
   getRiskZones,
   createRiskZone,
   trackPublicTelemetryEvent,
+  recordPresenceHeartbeat,
   synthesizeSpeech,
 } = require('../controllers/mapController');
 const { verifyToken, requirePremium } = require('../middleware/authMiddleware');
@@ -24,6 +25,14 @@ const telemetryEventLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
   message: { success: false, message: 'Límite de eventos alcanzado.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const heartbeatLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: { success: false, message: 'Demasiados pulsos de presencia.' },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -83,6 +92,9 @@ router.get('/sponsored', getSponsoredLocations);
 
 // POST /api/maps/telemetry-event - Evento anónimo de embudo (donación, Instagram, APK)
 router.post('/telemetry-event', telemetryEventLimiter, trackPublicTelemetryEvent);
+
+// POST /api/maps/heartbeat - Pulso ligero de presencia en vivo
+router.post('/heartbeat', heartbeatLimiter, recordPresenceHeartbeat);
 
 // GET /api/maps/tts?text=... - Voz neuronal colombiana para navegación
 router.get('/tts', ttsLimiter, synthesizeSpeech);

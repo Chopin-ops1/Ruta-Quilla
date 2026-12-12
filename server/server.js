@@ -151,7 +151,7 @@ app.use(cors({
     : ['http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173'],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-RutaQuilla-Client', 'X-RutaQuilla-Session'],
 }));
 
 /**
@@ -174,6 +174,7 @@ const limiter = rateLimit({
       urlPath === '/api/health' ||
       urlPath === '/api/ping' ||
       urlPath === '/api/maps/public-config' ||
+      urlPath === '/api/maps/heartbeat' ||
       urlPath === '/api/users/form-token' ||
       urlPath === '/api/maps/geocode' ||
       urlPath === '/api/maps/reverse' ||

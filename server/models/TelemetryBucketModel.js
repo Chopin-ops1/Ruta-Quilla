@@ -34,9 +34,12 @@ const telemetryBucketSchema = new mongoose.Schema(
     maxLatencyMs: { type: Number, default: 0, min: 0 },
     platforms: {
       web: { type: Number, default: 0, min: 0 },
+      webDesktop: { type: Number, default: 0, min: 0 },
+      webMobile: { type: Number, default: 0, min: 0 },
       android: { type: Number, default: 0, min: 0 },
       other: { type: Number, default: 0, min: 0 },
     },
+    uniqueVisitors: { type: Number, default: 0, min: 0 },
     navigation: {
       searches: { type: Number, default: 0, min: 0 },
       covered: { type: Number, default: 0, min: 0 },

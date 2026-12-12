@@ -924,6 +924,7 @@ async function getPublicConfig(req, res) {
   try {
     const cfg = await getSystemConfig();
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
     res.json({
       success: true,
       data: {
@@ -1060,6 +1061,15 @@ function trackPublicTelemetryEvent(req, res) {
 }
 
 /**
+ * POST /api/maps/heartbeat
+ * Pulso ligero de presencia en vivo (el middleware trafficTracker registra la sesión activa).
+ */
+function recordPresenceHeartbeat(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(200).json({ success: true });
+}
+
+/**
  * GET /api/maps/tts?text=...
  * Genera audio MP3 con voz neuronal colombiana (es-CO-SalomeNeural) para guía de navegación.
  */
@@ -1102,6 +1112,7 @@ module.exports = {
   getRiskZones,
   createRiskZone,
   trackPublicTelemetryEvent,
+  recordPresenceHeartbeat,
   synthesizeSpeech,
   normalizeBarranquillaQuery,
 };

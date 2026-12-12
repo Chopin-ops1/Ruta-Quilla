@@ -21,6 +21,12 @@ import {
   Database,
   Clock,
   Heart,
+  Radio,
+  Monitor,
+  UserCheck,
+  Flame,
+  BarChart3,
+  Radar,
 } from 'lucide-react';
 import { adminAPI, communityAPI } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -389,6 +395,22 @@ function formatUptime(seconds = 0) {
   return `${m}m`;
 }
 
+function formatRelativeSeconds(ts) {
+  const diffSec = Math.max(0, Math.floor((Date.now() - Number(ts || 0)) / 1000));
+  if (diffSec < 5) return 'ahora';
+  if (diffSec < 60) return `hace ${diffSec}s`;
+  const min = Math.floor(diffSec / 60);
+  if (min < 60) return `hace ${min}m`;
+  return `hace ${Math.floor(min / 60)}h`;
+}
+
+const PLATFORM_META = {
+  android: { label: 'Android', color: 'var(--mangle)' },
+  web_mobile: { label: 'Web Móvil', color: 'var(--brand)' },
+  web_desktop: { label: 'Web PC', color: 'var(--caribe)' },
+  other: { label: 'Otro', color: 'var(--text-muted)' },
+};
+
 export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
   const toast = useToast();
   const [range, setRange] = useState('24h');
@@ -398,6 +420,7 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
   const [health, setHealth] = useState(null);
   const [clearingCache, setClearingCache] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [lastLiveAt, setLastLiveAt] = useState(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -411,6 +434,7 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
       setTelemetry(telRes.data || null);
       setLeaderboard(lbRes.data || []);
       setHealth(healthRes.data || null);
+      setLastLiveAt(new Date());
     } catch (e) {
       console.error('Error cargando dashboard:', e);
     } finally {
@@ -420,7 +444,7 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
 
   useEffect(() => {
     loadData();
-    const timer = setInterval(loadData, 30000);
+    const timer = setInterval(loadData, 15000);
     return () => clearInterval(timer);
   }, [loadData, refreshTick]);
 
@@ -456,11 +480,48 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
 
   const telSummary = telemetry?.summary || {};
   const telNav = telemetry?.navigation || { searches: 0, covered: 0, uncovered: 0, coverageRate: 100 };
-  const telPlatforms = telemetry?.platforms || { web: 0, android: 0, other: 0 };
+  const telPlatforms = telemetry?.platforms || { web: 0, webDesktop: 0, webMobile: 0, android: 0, other: 0 };
   const telEndpoints = telemetry?.endpoints || [];
   const telTopRoutes = telemetry?.topRoutes || [];
   const telFunnel = telemetry?.funnel || { donationClicks: 0, instagramClicks: 0, apkDownloads: 0 };
+  const telPeakHours = telemetry?.peakHours || [];
   const growth = telemetry?.growth || {};
+  const live = telemetry?.live || {
+    onlineNow: 0,
+    activeLast15m: 0,
+    activeLast30m: 0,
+    peakOnlineToday: 0,
+    requestsPerMin: 0,
+    onlineByPlatform: { webDesktop: 0, webMobile: 0, android: 0, other: 0 },
+    onlineAuthSplit: { authenticated: 0, guests: 0 },
+    liveFeed: [],
+  };
+  const audience = telemetry?.audience || {
+    totalUsers: stats.users?.total || 0,
+    verifiedUsers: 0,
+    verificationRate: 0,
+    dau: 0,
+    wau: stats.users?.active || 0,
+    mau: 0,
+    stickinessPct: 0,
+    newUsers24h: growth.newUsers24h || 0,
+    newUsers7d: growth.newUsers7d || 0,
+    newUsers30d: growth.newUsers30d || 0,
+    contributorsCount: 0,
+    authProviders: { google: 0, local: 0 },
+    premiumUsers: stats.users?.premium || 0,
+    freeUsers: stats.users?.free || 0,
+  };
+  const communityActivity = telemetry?.communityActivity || {
+    reports24h: 0,
+    reports7d: 0,
+    activeReportsNow: stats.reports?.activeNow || 0,
+    captures24h: 0,
+    captures7d: 0,
+    activeRiskZones: 0,
+  };
+  const dailySignups = telemetry?.dailySignups || [];
+  const maxDailySignup = Math.max(1, ...dailySignups.map((d) => d.count || 0));
 
   const cacheTotal = health?.caches
     ? Object.values(health.caches).reduce((s, n) => s + (Number(n) || 0), 0)
@@ -483,7 +544,12 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
   const memPct = Math.min(100, Math.round((rssMB / 512) * 100)); // Render Free = 512MB RAM
 
   const totalPlatformHits = (telPlatforms.web || 0) + (telPlatforms.android || 0) + (telPlatforms.other || 0);
+  const hasGranularWeb = (telPlatforms.webDesktop || 0) + (telPlatforms.webMobile || 0) > 0;
+  const webDesktopHits = hasGranularWeb ? (telPlatforms.webDesktop || 0) : (telPlatforms.web || 0);
+  const webMobileHits = hasGranularWeb ? (telPlatforms.webMobile || 0) : 0;
   const webPct = totalPlatformHits > 0 ? Math.round((telPlatforms.web / totalPlatformHits) * 100) : 0;
+  const webDesktopPct = totalPlatformHits > 0 ? Math.round((webDesktopHits / totalPlatformHits) * 100) : 0;
+  const webMobilePct = totalPlatformHits > 0 ? Math.round((webMobileHits / totalPlatformHits) * 100) : 0;
   const androidPct = totalPlatformHits > 0 ? Math.round((telPlatforms.android / totalPlatformHits) * 100) : 0;
   const otherPct = totalPlatformHits > 0 ? Math.max(0, 100 - webPct - androidPct) : 0;
 
@@ -538,6 +604,20 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
             <Clock size={13} color="var(--brand)" />
             <span className="font-mono tabular-nums">Uptime {formatUptime(health?.uptimeSeconds)}</span>
           </div>
+
+          <div
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded font-mono text-[10px]"
+            style={{ background: 'var(--mangle-soft)', color: 'var(--mangle)' }}
+            title="Auto-actualización cada 15 segundos"
+          >
+            <span className="admin-live-dot" />
+            <span>
+              EN VIVO 15s
+              {lastLiveAt
+                ? ` · ${lastLiveAt.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+                : ''}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -566,6 +646,126 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
             <Trash2 size={12} color="var(--brand)" />
             <span>{clearingCache ? 'Limpiando...' : `Vaciar cachés (${cacheTotal})`}</span>
           </button>
+        </div>
+      </div>
+
+      {/* 1.5 Audiencia en Vivo (Tiempo Real) */}
+      <div
+        className="rq-card p-3.5 space-y-3"
+        style={{
+          borderTop: '2.5px solid var(--mangle)',
+          background: 'var(--bg-card)',
+        }}
+      >
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Radio size={15} color="var(--mangle)" />
+            <span className="font-display text-[13.5px] font-bold" style={{ color: 'var(--text-primary)' }}>
+              Audiencia en Vivo
+            </span>
+            <span
+              className="inline-flex items-center gap-1 font-mono text-[9.5px] font-bold px-2 py-0.5 rounded"
+              style={{ background: 'var(--mangle-soft)', color: 'var(--mangle)' }}
+            >
+              <span className="admin-live-dot" />
+              TIEMPO REAL
+            </span>
+          </div>
+          <span className="text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>
+            Basado en sesiones activas y pulsos de presencia (Web PC, Móvil y Android)
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-2.5">
+          {/* Card principal: Conectados ahora */}
+          <div
+            className="lg:col-span-2 p-3 rounded-xl flex flex-col justify-between gap-2"
+            style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid color-mix(in srgb, var(--mangle) 38%, var(--border-color))',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="rq-section-label">Conectados ahora (5 min)</span>
+              <span className="font-mono text-[10px] font-bold" style={{ color: 'var(--mangle)' }}>
+                {live.onlineAuthSplit?.authenticated || 0} reg · {live.onlineAuthSplit?.guests || 0} inv
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-mono text-[30px] font-extrabold tabular-nums leading-none" style={{ color: 'var(--mangle)' }}>
+                {live.onlineNow || 0}
+              </span>
+              <span className="text-[11.5px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+                {live.onlineNow === 1 ? 'persona usando RutaQuilla' : 'personas usando RutaQuilla'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span
+                className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2 py-0.5 rounded"
+                style={{ background: 'var(--caribe-soft)', color: 'var(--caribe)' }}
+              >
+                <Monitor size={10} /> PC: {live.onlineByPlatform?.webDesktop || 0}
+              </span>
+              <span
+                className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2 py-0.5 rounded"
+                style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+              >
+                <Globe size={10} /> Móvil: {live.onlineByPlatform?.webMobile || 0}
+              </span>
+              <span
+                className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2 py-0.5 rounded"
+                style={{ background: 'var(--mangle-soft)', color: 'var(--mangle)' }}
+              >
+                <Smartphone size={10} /> Android: {live.onlineByPlatform?.android || 0}
+              </span>
+            </div>
+          </div>
+
+          {/* 4 sub-métricas en vivo */}
+          <div className="lg:col-span-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[
+              {
+                label: 'Activos 15m / 30m',
+                value: `${live.activeLast15m || 0} / ${live.activeLast30m || 0}`,
+                sub: 'Sesiones recientes',
+                color: 'var(--caribe)',
+              },
+              {
+                label: 'Pico en línea hoy',
+                value: live.peakOnlineToday || 0,
+                sub: 'Máximo simultáneo',
+                color: 'var(--brand)',
+              },
+              {
+                label: 'Ritmo en vivo',
+                value: `${live.requestsPerMin || 0}/m`,
+                sub: 'Peticiones últimos 60s',
+                color: 'var(--mangle)',
+              },
+              {
+                label: `Únicos (${range})`,
+                value: (telSummary.uniqueVisitorsTotal || 0).toLocaleString('es-CO'),
+                sub: 'Visitantes por hora',
+                color: 'var(--text-primary)',
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="p-2.5 rounded-xl flex flex-col justify-between"
+                style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+              >
+                <span className="text-[10px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+                  {item.label}
+                </span>
+                <div className="font-mono text-[20px] font-extrabold tabular-nums my-1" style={{ color: item.color }}>
+                  {item.value}
+                </div>
+                <span className="text-[10px] truncate" style={{ color: 'var(--text-secondary)' }}>
+                  {item.sub}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -718,19 +918,50 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
             </div>
 
             <div className="space-y-1.5 text-[11px]">
-              <div>
-                <div className="flex items-center justify-between mb-0.5">
-                  <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
-                    <Globe size={11} color="var(--caribe)" /> Web / PWA
-                  </span>
-                  <span className="font-mono font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
-                    {webPct}% ({telPlatforms.web || 0})
-                  </span>
+              {hasGranularWeb ? (
+                <>
+                  <div>
+                    <div className="flex items-center justify-between mb-0.5">
+                      <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+                        <Monitor size={11} color="var(--caribe)" /> Web PC
+                      </span>
+                      <span className="font-mono font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                        {webDesktopPct}% ({webDesktopHits})
+                      </span>
+                    </div>
+                    <div className="admin-meter">
+                      <div style={{ width: `${webDesktopPct}%`, background: 'var(--caribe)' }} />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-0.5">
+                      <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+                        <Globe size={11} color="var(--brand)" /> Web Móvil
+                      </span>
+                      <span className="font-mono font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                        {webMobilePct}% ({webMobileHits})
+                      </span>
+                    </div>
+                    <div className="admin-meter">
+                      <div style={{ width: `${webMobilePct}%`, background: 'var(--brand)' }} />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <div className="flex items-center justify-between mb-0.5">
+                    <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+                      <Globe size={11} color="var(--caribe)" /> Web / PWA
+                    </span>
+                    <span className="font-mono font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                      {webPct}% ({telPlatforms.web || 0})
+                    </span>
+                  </div>
+                  <div className="admin-meter">
+                    <div style={{ width: `${webPct}%`, background: 'var(--caribe)' }} />
+                  </div>
                 </div>
-                <div className="admin-meter">
-                  <div style={{ width: `${webPct}%`, background: 'var(--caribe)' }} />
-                </div>
-              </div>
+              )}
 
               <div>
                 <div className="flex items-center justify-between mb-0.5">
@@ -771,6 +1002,179 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
                 }}
               />
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 4.5 Adopción, Retención y Pulso Comunitario (3 columnas) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {/* Retención y Perfil de Audiencia */}
+        <div className="rq-card p-3.5 flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <UserCheck size={13} color="var(--caribe)" />
+              <span className="rq-section-label">Retención (DAU / WAU / MAU)</span>
+            </div>
+            <span
+              className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded"
+              style={{ background: 'var(--caribe-soft)', color: 'var(--caribe)' }}
+            >
+              Stickiness {audience.stickinessPct || 0}%
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5 text-center">
+            {[
+              { label: 'Hoy (24h)', val: audience.dau || 0, color: 'var(--mangle)' },
+              { label: 'Semana', val: audience.wau || 0, color: 'var(--caribe)' },
+              { label: 'Mes (30d)', val: audience.mau || 0, color: 'var(--brand)' },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="py-1.5 px-1 rounded-lg"
+                style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+              >
+                <div className="font-mono text-sm font-extrabold tabular-nums" style={{ color: item.color }}>
+                  {item.val}
+                </div>
+                <div className="text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
+                  {item.label}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-1 text-[11px] pt-1" style={{ borderTop: '1px solid var(--border-color)' }}>
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--text-secondary)' }}>Cuentas verificadas</span>
+              <span className="font-mono font-bold tabular-nums" style={{ color: 'var(--mangle)' }}>
+                {audience.verifiedUsers || 0} ({audience.verificationRate || 0}%)
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--text-secondary)' }}>Acceso Google / Correo</span>
+              <span className="font-mono font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                {audience.authProviders?.google || 0} / {audience.authProviders?.local || 0}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--text-secondary)' }}>Contribuidores GPS</span>
+              <span className="font-mono font-bold tabular-nums" style={{ color: 'var(--brand)' }}>
+                {audience.contributorsCount || 0}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Crecimiento 7 días */}
+        <div className="rq-card p-3.5 flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <BarChart3 size={13} color="var(--brand)" />
+              <span className="rq-section-label">Registros últimos 7 días</span>
+            </div>
+            <span
+              className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded"
+              style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+            >
+              +{audience.newUsers7d || 0} / 7d
+            </span>
+          </div>
+
+          <div className="flex items-end gap-1.5 h-[78px] pt-2">
+            {dailySignups.length === 0 ? (
+              <p className="text-xs m-0" style={{ color: 'var(--text-muted)' }}>
+                Sin registros recientes.
+              </p>
+            ) : (
+              dailySignups.map((d) => {
+                const hPct = Math.max(8, Math.round(((d.count || 0) / maxDailySignup) * 100));
+                return (
+                  <div key={d.key} className="flex-1 flex flex-col items-center gap-1 min-w-0">
+                    <span className="font-mono text-[9.5px] font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                      {d.count}
+                    </span>
+                    <div
+                      className="w-full rounded-t"
+                      style={{
+                        height: `${Math.max(4, Math.round(hPct * 0.42))}px`,
+                        background: d.count > 0 ? 'var(--brand)' : 'var(--border-color)',
+                      }}
+                      title={`${d.label}: ${d.count} registros`}
+                    />
+                    <span className="text-[9px] truncate w-full text-center" style={{ color: 'var(--text-muted)' }}>
+                      {d.label.split(' ')[0]}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="flex items-center justify-between text-[10.5px] pt-1" style={{ borderTop: '1px solid var(--border-color)' }}>
+            <span style={{ color: 'var(--text-secondary)' }}>
+              24h: <strong className="font-mono" style={{ color: 'var(--mangle)' }}>+{audience.newUsers24h || 0}</strong>
+            </span>
+            <span style={{ color: 'var(--text-secondary)' }}>
+              30d: <strong className="font-mono" style={{ color: 'var(--caribe)' }}>+{audience.newUsers30d || 0}</strong>
+            </span>
+            <span style={{ color: 'var(--text-secondary)' }}>
+              Pro: <strong className="font-mono" style={{ color: 'var(--brand)' }}>{audience.premiumUsers || 0}</strong>
+            </span>
+          </div>
+        </div>
+
+        {/* Pulso Comunitario y Horas Pico */}
+        <div className="rq-card p-3.5 flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <Flame size={13} color="var(--carnaval)" />
+              <span className="rq-section-label">Pulso Comunitario & Horas Pico</span>
+            </div>
+          </div>
+
+          <div className="space-y-1 text-[11px]">
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--text-secondary)' }}>Reportes viales (24h / 7d)</span>
+              <span className="font-mono font-bold tabular-nums" style={{ color: 'var(--carnaval)' }}>
+                {communityActivity.reports24h || 0} / {communityActivity.reports7d || 0}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--text-secondary)' }}>Capturas GPS (24h / 7d)</span>
+              <span className="font-mono font-bold tabular-nums" style={{ color: 'var(--mangle)' }}>
+                {communityActivity.captures24h || 0} / {communityActivity.captures7d || 0}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--text-secondary)' }}>Zonas de riesgo activas</span>
+              <span className="font-mono font-bold tabular-nums" style={{ color: 'var(--brand)' }}>
+                {communityActivity.activeRiskZones || 0}
+              </span>
+            </div>
+          </div>
+
+          <div className="pt-1.5 space-y-1" style={{ borderTop: '1px solid var(--border-color)' }}>
+            <span className="text-[10px] font-bold uppercase tracking-wide block" style={{ color: 'var(--text-muted)' }}>
+              Horas pico en Barranquilla ({range})
+            </span>
+            {telPeakHours.length === 0 ? (
+              <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                Sin muestras horarias suficientes
+              </span>
+            ) : (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {telPeakHours.map((ph) => (
+                  <span
+                    key={ph.hourLabel}
+                    className="font-mono text-[10px] font-bold px-2 py-0.5 rounded"
+                    style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
+                  >
+                    {ph.hourLabel} · {ph.requests} req
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -903,6 +1307,53 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* 5.5 Actividad en Tiempo Real */}
+      <div className="rq-card p-3.5">
+        <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <Radar size={13} color="var(--mangle)" />
+            <span className="rq-section-label">Actividad en Tiempo Real (últimos eventos)</span>
+          </div>
+          <span className="font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
+            Anonimizado · excluye tráfico de administración
+          </span>
+        </div>
+
+        {(live.liveFeed || []).length === 0 ? (
+          <p className="text-xs m-0" style={{ color: 'var(--text-muted)' }}>
+            Esperando actividad de usuarios en vivo...
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {(live.liveFeed || []).slice(0, 9).map((ev, idx) => {
+              const pMeta = PLATFORM_META[ev.platform] || PLATFORM_META.other;
+              const isErr = Number(ev.status) >= 400;
+              return (
+                <div
+                  key={`${ev.ts}-${idx}`}
+                  className="p-2 rounded-lg flex items-center justify-between gap-2 text-[11px]"
+                  style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                      {ev.action}
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-0.5 font-mono text-[9.5px]">
+                      <span style={{ color: pMeta.color }}>{pMeta.label}</span>
+                      <span style={{ color: 'var(--text-muted)' }}>· {ev.latencyMs}ms</span>
+                      <span style={{ color: isErr ? 'var(--carnaval)' : 'var(--mangle)' }}>· {ev.status}</span>
+                    </div>
+                  </div>
+                  <span className="font-mono text-[9.5px] flex-shrink-0" style={{ color: 'var(--text-muted)' }}>
+                    {formatRelativeSeconds(ev.ts)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* 6. Comunidad, Capturas y Auditoría (3 columnas) */}

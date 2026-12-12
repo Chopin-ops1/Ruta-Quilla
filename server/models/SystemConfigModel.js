@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.4.2', trim: true },
-      androidVersionCode: { type: Number, default: 11 },
-      title: { type: String, default: 'RutaQuilla 2.4.2 ya está disponible', trim: true },
+      versionName: { type: String, default: '2.4.5', trim: true },
+      androidVersionCode: { type: Number, default: 14 },
+      title: { type: String, default: 'RutaQuilla 2.4.5 ya está disponible', trim: true },
       summary: {
         type: String,
-        default: 'Nueva barra superior móvil más limpia y espaciosa en Web y Android, con acceso rápido a todas las funciones.',
+        default: 'Mejoras de privacidad en el apartado de apoyo, sincronización instantánea de configuración en Web y Android, y mayor estabilidad general.',
         trim: true,
       },
       downloadUrl: {
@@ -100,7 +100,7 @@ const SystemConfigSchema = new mongoose.Schema(
         default: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-01', trim: true },
+      publishedAt: { type: String, default: '2026-12-11', trim: true },
       highlights: {
         type: [
           {
@@ -124,8 +124,8 @@ const SystemConfigSchema = new mongoose.Schema(
       primaryLabel: { type: String, default: 'Realizar donación', trim: true, maxlength: 45 },
       nequiNumber: { type: String, default: '', trim: true, maxlength: 40 },
       daviplataNumber: { type: String, default: '', trim: true, maxlength: 40 },
-      llaveBreB: { type: String, default: '0093752088', trim: true, maxlength: 80 },
-      accountHolder: { type: String, default: 'Rutaquilla · Daniel Barraza', trim: true, maxlength: 80 },
+      llaveBreB: { type: String, default: '', trim: true, maxlength: 80 },
+      accountHolder: { type: String, default: '', trim: true, maxlength: 80 },
     },
     dailyReminder: {
       enabled: { type: Boolean, default: true },
@@ -171,24 +171,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.4.2',
-  androidVersionCode: 11,
-  title: 'RutaQuilla 2.4.2 ya está disponible',
-  summary: 'Nueva barra superior móvil más limpia y espaciosa en Web y Android, con acceso rápido a todas las funciones.',
+  versionName: '2.4.5',
+  androidVersionCode: 14,
+  title: 'RutaQuilla 2.4.5 ya está disponible',
+  summary: 'Mejoras de privacidad en el apartado de apoyo, sincronización instantánea de configuración en Web y Android, y mayor estabilidad general.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
-  publishedAt: '2026-12-03',
+  publishedAt: '2026-12-11',
   highlights: [
     {
-      category: 'Diseño',
-      text: 'Barra superior rediseñada en celular para mostrar la marca RutaQuilla con claridad y sin botones amontonados.',
+      category: 'Privacidad',
+      text: 'Actualización en vivo de los medios de apoyo sin mostrar datos personales cuando se desactivan.',
     },
     {
-      category: 'Accesos',
-      text: 'Nuevo menú compacto con acceso cómodo a Comunidad, preguntas frecuentes, novedades y descarga de la app.',
+      category: 'Sincronización',
+      text: 'La aplicación Web, móvil y Android ahora reflejan cambios de configuración al instante al abrir o volver a la app.',
     },
     {
       category: 'Estabilidad',
-      text: 'Mejoras visuales en modo claro y oscuro para web móvil y app Android.',
+      text: 'Optimizaciones de red, telemetría en tiempo real y guía de rutas más fluida en toda Barranquilla.',
     },
   ],
 };
@@ -249,8 +249,8 @@ function normalizeDonation(raw) {
     primaryLabel: String(d.primaryLabel || 'Realizar donación').trim().slice(0, 45) || 'Realizar donación',
     nequiNumber: String(d.nequiNumber || '').trim().slice(0, 40),
     daviplataNumber: String(d.daviplataNumber || '').trim().slice(0, 40),
-    llaveBreB: (d.llaveBreB === undefined ? '0093752088' : String(d.llaveBreB || '')).trim().slice(0, 80),
-    accountHolder: (d.accountHolder === undefined ? 'Rutaquilla · Daniel Barraza' : String(d.accountHolder || '')).trim().slice(0, 80),
+    llaveBreB: String(d.llaveBreB || '').trim().slice(0, 80),
+    accountHolder: String(d.accountHolder || '').trim().slice(0, 80),
   };
 }
 

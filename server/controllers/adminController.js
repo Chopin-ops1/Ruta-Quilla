@@ -21,7 +21,7 @@ const Report = require('../models/ReportModel');
 const RiskZone = require('../models/RiskZoneModel');
 const { getSystemConfig, updateSystemConfig } = require('../models/SystemConfigModel');
 const { AdminLog, CATEGORIES, logAdminAction } = require('../models/AdminLogModel');
-const { getTrafficData, getTelemetryRange } = require('../middleware/trafficTracker');
+const { getTrafficData, getTelemetryRange, getLiveSnapshot } = require('../middleware/trafficTracker');
 const { escapeRegex } = require('../middleware/security');
 const { getMapCacheStats, clearMapCaches } = require('./mapController');
 const { generateVerificationCode, sendVerificationEmail, verifySmtpStatus, isEmailConfigured } = require('../services/emailService');
@@ -363,23 +363,125 @@ async function getTelemetryOverview(req, res) {
     const d1 = new Date(now - 24 * 60 * 60 * 1000);
     const d7 = new Date(now - 7 * 24 * 60 * 60 * 1000);
     const d30 = new Date(now - 30 * 24 * 60 * 60 * 1000);
+    const nowDate = new Date(now);
 
-    const [telemetry, totalUsers, activeUsers7d, newUsers24h, newUsers7d, newUsers30d] = await Promise.all([
+    const [
+      telemetry,
+      totalUsers,
+      dau,
+      wau,
+      mau,
+      newUsers24h,
+      newUsers7d,
+      newUsers30d,
+      verifiedUsers,
+      contributorsCount,
+      googleUsers,
+      localUsers,
+      premiumUsers,
+      freeUsers,
+      reports24h,
+      reports7d,
+      activeReportsNow,
+      captures24h,
+      captures7d,
+      activeRiskZones,
+      dailySignupsRaw,
+    ] = await Promise.all([
       getTelemetryRange(range),
       User.countDocuments(),
+      User.countDocuments({ updatedAt: { $gte: d1 } }),
       User.countDocuments({ updatedAt: { $gte: d7 } }),
+      User.countDocuments({ updatedAt: { $gte: d30 } }),
       User.countDocuments({ createdAt: { $gte: d1 } }),
       User.countDocuments({ createdAt: { $gte: d7 } }),
       User.countDocuments({ createdAt: { $gte: d30 } }),
+      User.countDocuments({ isVerified: true }),
+      User.countDocuments({ contributions: { $gt: 0 } }),
+      User.countDocuments({ authProvider: { $in: ['google', 'both'] } }),
+      User.countDocuments({ authProvider: 'local' }),
+      User.countDocuments({ $or: [{ role: 'premium' }, { isPremium: true }] }),
+      User.countDocuments({ role: 'free', isPremium: { $ne: true } }),
+      Report.countDocuments({ createdAt: { $gte: d1 } }),
+      Report.countDocuments({ createdAt: { $gte: d7 } }),
+      Report.countDocuments({ status: 'active', expiresAt: { $gt: nowDate } }),
+      CapturedRoute.countDocuments({ createdAt: { $gte: d1 } }),
+      CapturedRoute.countDocuments({ createdAt: { $gte: d7 } }),
+      RiskZone.countDocuments({ active: true }),
+      User.aggregate([
+        { $match: { createdAt: { $gte: d7 } } },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: '%Y-%m-%d',
+                date: '$createdAt',
+                timezone: 'America/Bogota',
+              },
+            },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
     ]);
+
+    const signupMap = new Map((dailySignupsRaw || []).map((row) => [row._id, row.count]));
+    const dailySignups = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date(now - i * 24 * 60 * 60 * 1000);
+      const dayKey = d.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+      const label = d.toLocaleDateString('es-CO', {
+        timeZone: 'America/Bogota',
+        weekday: 'short',
+        day: 'numeric',
+      });
+      dailySignups.push({
+        key: dayKey,
+        label,
+        count: signupMap.get(dayKey) || 0,
+      });
+    }
+
+    const verificationRate = totalUsers > 0 ? Math.round((verifiedUsers / totalUsers) * 1000) / 10 : 0;
+    const stickinessPct = mau > 0 ? Math.round((dau / mau) * 1000) / 10 : 0;
 
     res.json({
       success: true,
       data: {
         ...telemetry,
+        live: getLiveSnapshot(),
+        audience: {
+          totalUsers,
+          verifiedUsers,
+          verificationRate,
+          dau,
+          wau,
+          mau,
+          stickinessPct,
+          newUsers24h,
+          newUsers7d,
+          newUsers30d,
+          contributorsCount,
+          authProviders: {
+            google: googleUsers,
+            local: localUsers,
+          },
+          premiumUsers,
+          freeUsers,
+        },
+        communityActivity: {
+          reports24h,
+          reports7d,
+          activeReportsNow,
+          captures24h,
+          captures7d,
+          activeRiskZones,
+        },
+        dailySignups,
         growth: {
           totalUsers,
-          activeUsers7d,
+          activeUsers7d: wau,
           newUsers24h,
           newUsers7d,
           newUsers30d,

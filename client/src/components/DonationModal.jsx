@@ -9,7 +9,7 @@
  * 3. Otras cuentas directas (Nequi / Daviplata)
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   X,
   Heart,
@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { fxTap, fxRouteFound } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 
 const DEFAULT_DONATION = {
   enabled: true,
@@ -35,8 +36,8 @@ const DEFAULT_DONATION = {
   primaryLabel: 'Apoyar en Ko-fi',
   nequiNumber: '',
   daviplataNumber: '',
-  llaveBreB: '0093752088',
-  accountHolder: 'Rutaquilla · Daniel Barraza',
+  llaveBreB: '',
+  accountHolder: '',
 };
 
 export default function DonationModal({
@@ -45,6 +46,14 @@ export default function DonationModal({
   onClose,
   onShowLegal,
 }) {
+  const { refreshPublicConfig } = useAuth();
+
+  useEffect(() => {
+    if (isOpen) {
+      refreshPublicConfig?.();
+    }
+  }, [isOpen, refreshPublicConfig]);
+
   if (!isOpen) return null;
   return (
     <DonationModalContent
@@ -60,17 +69,18 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
   const [copiedKey, setCopiedKey] = useState(null);
   const [showQr, setShowQr] = useState(false);
 
+  const hasServer = Boolean(donationConfig && typeof donationConfig === 'object');
   const cfg = {
     ...DEFAULT_DONATION,
-    ...(donationConfig || {}),
-    llaveBreB:
-      donationConfig && donationConfig.llaveBreB !== undefined
-        ? donationConfig.llaveBreB || DEFAULT_DONATION.llaveBreB
-        : DEFAULT_DONATION.llaveBreB,
-    accountHolder:
-      donationConfig && donationConfig.accountHolder !== undefined
-        ? donationConfig.accountHolder || DEFAULT_DONATION.accountHolder
-        : DEFAULT_DONATION.accountHolder,
+    ...(hasServer ? donationConfig : {}),
+    nequiNumber: hasServer ? String(donationConfig.nequiNumber || '').trim() : '',
+    daviplataNumber: hasServer ? String(donationConfig.daviplataNumber || '').trim() : '',
+    llaveBreB: hasServer ? String(donationConfig.llaveBreB || '').trim() : '',
+    accountHolder: hasServer ? String(donationConfig.accountHolder || '').trim() : '',
+    primaryUrl: hasServer ? String(donationConfig.primaryUrl || '').trim() : '',
+    primaryLabel: hasServer
+      ? String(donationConfig.primaryLabel || '').trim() || DEFAULT_DONATION.primaryLabel
+      : DEFAULT_DONATION.primaryLabel,
   };
 
   const safeUrl = /^https:\/\//i.test(String(cfg.primaryUrl || '').trim())

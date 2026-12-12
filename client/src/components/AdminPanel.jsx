@@ -108,7 +108,11 @@ const ADMIN_TABS = [
 ];
 
 export default function AdminPanel({ onBack }) {
-  const { user } = useAuth();
+  const { user, refreshPublicConfig } = useAuth();
+  const handleBack = useCallback(() => {
+    refreshPublicConfig?.({ force: true });
+    onBack?.();
+  }, [refreshPublicConfig, onBack]);
   const { isDark, toggleTheme } = useTheme();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [refreshTick, setRefreshTick] = useState(0);
@@ -221,7 +225,7 @@ export default function AdminPanel({ onBack }) {
         >
           <button
             type="button"
-            onClick={onBack}
+            onClick={handleBack}
             className="rq-btn-ghost"
             style={{ padding: '6px 10px', fontSize: 12 }}
           >
@@ -306,7 +310,7 @@ export default function AdminPanel({ onBack }) {
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={onBack}
+              onClick={handleBack}
               className="rq-icon-btn md:hidden flex-shrink-0"
               style={{ width: 34, height: 34, borderRadius: 9 }}
               aria-label="Volver al mapa"

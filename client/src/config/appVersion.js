@@ -4,29 +4,29 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.4.4';
-export const LOCAL_ANDROID_VERSION_CODE = 13;
+export const LOCAL_APP_VERSION = '2.4.5';
+export const LOCAL_ANDROID_VERSION_CODE = 14;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.4.4 ya está disponible',
-  summary: 'Nueva voz neuronal colombiana (Salomé) cálida, natural y sin atrasos, más rutas peatonales reales y GPS persistente.',
+  title: 'RutaQuilla 2.4.5 ya está disponible',
+  summary: 'Mejoras de privacidad en el apartado de apoyo, sincronización instantánea de configuración en Web y Android, y mayor estabilidad general.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-12-06',
+  publishedAt: '2026-12-11',
   highlights: [
     {
-      category: 'Guía por voz',
-      text: 'Voz femenina colombiana cálida y natural (Salomé) con audio instantáneo para alertas de bajada e indicaciones a pie.',
+      category: 'Privacidad',
+      text: 'Actualización en vivo de los medios de apoyo sin mostrar datos personales cuando se desactivan.',
     },
     {
-      category: 'Rutas a pie',
-      text: 'Las caminatas hasta y desde el bus ahora siguen aceras y calles reales sin atravesar edificios.',
+      category: 'Sincronización',
+      text: 'La aplicación Web, móvil y Android ahora reflejan cambios de configuración al instante al abrir o volver a la app.',
     },
     {
-      category: 'GPS en vivo',
-      text: 'El punto azul te sigue automáticamente y la cámara acompaña tu recorrido sin congelarse.',
+      category: 'Estabilidad',
+      text: 'Optimizaciones de red, telemetría en tiempo real y guía de rutas más fluida en toda Barranquilla.',
     },
   ],
 };

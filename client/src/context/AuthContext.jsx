@@ -11,8 +11,10 @@
  * - Funciones de auth disponibles en toda la app
  */
 
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import { usersAPI, mapsAPI, setToken, removeToken } from '../services/api';
+import { isNativeApp } from '../utils/platform';
 
 const AuthContext = createContext(null);
 
@@ -32,6 +34,7 @@ const DEFAULT_PUBLIC_CONFIG = {
   maxFreeSearches: DEFAULT_FREE_SEARCHES,
   banner: { enabled: false, type: 'info', text: '' },
   appRelease: null,
+  donation: null,
   formToken: '',
 };
 
@@ -40,8 +43,12 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [publicConfig, setPublicConfig] = useState(DEFAULT_PUBLIC_CONFIG);
+  const lastConfigRefreshRef = useRef(0);
 
-  const refreshPublicConfig = useCallback(async () => {
+  const refreshPublicConfig = useCallback(async ({ force = true } = {}) => {
+    const now = Date.now();
+    if (!force && now - lastConfigRefreshRef.current < 20000) return;
+    lastConfigRefreshRef.current = now;
     try {
       const res = await mapsAPI.getPublicConfig();
       if (res?.data) {
@@ -53,8 +60,45 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    refreshPublicConfig();
+    refreshPublicConfig({ force: true });
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshPublicConfig({ force: false });
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    let appStateHandle = null;
+    if (isNativeApp()) {
+      Promise.resolve(
+        CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+          if (isActive) {
+            refreshPublicConfig({ force: false });
+          }
+        })
+      )
+        .then((handle) => {
+          appStateHandle = handle;
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      appStateHandle?.remove?.();
+    };
   }, [refreshPublicConfig]);
+
+  useEffect(() => {
+    const sendPulse = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      mapsAPI.sendHeartbeat().catch(() => {});
+    };
+    sendPulse();
+    const timer = setInterval(sendPulse, 90000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Freemium: usage counter (persisted in localStorage)
   const [usageCount, setUsageCount] = useState(() => {

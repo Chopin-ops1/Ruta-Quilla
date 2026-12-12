@@ -21,6 +21,35 @@ const API_BASE = import.meta.env.VITE_API_URL || (isNativeApp() ? 'https://ruta-
 
 const OFFLINE_ROUTES_KEY = 'rutaquilla_offline_routes_v1';
 const OFFLINE_GEOM_KEY = 'rutaquilla_offline_geoms_v1';
+const ANON_SESSION_KEY = 'rq_anon_sid';
+
+function getAnonSessionId() {
+  try {
+    let sid = localStorage.getItem(ANON_SESSION_KEY);
+    if (sid && /^[a-zA-Z0-9_-]{8,64}$/.test(sid)) return sid;
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      sid = crypto.randomUUID().replace(/-/g, '').slice(0, 24);
+    } else {
+      sid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+    }
+    localStorage.setItem(ANON_SESSION_KEY, sid);
+    return sid;
+  } catch {
+    return '';
+  }
+}
+
+function getClientPlatform() {
+  if (isNativeApp()) return 'android';
+  if (typeof navigator !== 'undefined') {
+    const ua = navigator.userAgent || '';
+    if (/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry/i.test(ua)) return 'web_mobile';
+  }
+  if (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 768) {
+    return 'web_mobile';
+  }
+  return 'web_desktop';
+}
 
 function readJsonStorage(key, fallback) {
   try {
@@ -109,8 +138,11 @@ async function apiRequest(endpoint, options = {}, retries = 3, timeoutMs = 10000
 
   // Agregar token JWT si existe
   const token = getToken();
+  const anonSessionId = getAnonSessionId();
   const headers = {
     'Content-Type': 'application/json',
+    'X-RutaQuilla-Client': getClientPlatform(),
+    ...(anonSessionId ? { 'X-RutaQuilla-Session': anonSessionId } : {}),
     ...options.headers,
   };
   if (token) {
@@ -402,7 +434,11 @@ export const mapsAPI = {
     }),
 
   /** Configuración pública en vivo (banner, límites freemium, flags anti-bot/registro) */
-  getPublicConfig: () => apiRequest('/maps/public-config', {}, 1),
+  getPublicConfig: () => apiRequest(`/maps/public-config?_t=${Date.now()}`, { cache: 'no-store' }, 1),
+
+  /** Pulso ligero de presencia en vivo */
+  sendHeartbeat: () =>
+    apiRequest('/maps/heartbeat', { method: 'POST', body: '{}' }, 1, 5000),
 
   /** URL de audio MP3 con voz neuronal colombiana (Salomé) */
   getTtsUrl: (text) => `${API_BASE}/maps/tts?text=${encodeURIComponent(String(text || '').trim())}`,
