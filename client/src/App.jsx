@@ -1404,6 +1404,7 @@ export default function App() {
 
       <DailyCommunityModal
         reminderConfig={publicConfig?.dailyReminder}
+        donationConfig={publicConfig?.donation}
         donationEnabled={publicConfig?.donation?.enabled !== false}
         blocked={Boolean(
           loading ||

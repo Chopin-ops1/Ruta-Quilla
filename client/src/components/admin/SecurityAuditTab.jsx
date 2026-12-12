@@ -931,6 +931,154 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                   />
                 </div>
               </div>
+
+              {/* Meta de donaciones Ko-fi */}
+              <div
+                className="p-2.5 rounded-lg space-y-2"
+                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                    Meta de donaciones (Ko-fi)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        donation: {
+                          ...(prev.donation || {}),
+                          goalEnabled: prev.donation?.goalEnabled === false,
+                        },
+                      }))
+                    }
+                    className="rq-chip"
+                    style={{
+                      padding: '3px 9px',
+                      fontSize: 10,
+                      background: config.donation?.goalEnabled !== false ? 'var(--mangle-soft)' : 'var(--bg-surface)',
+                      color: config.donation?.goalEnabled !== false ? 'var(--mangle)' : 'var(--text-muted)',
+                    }}
+                  >
+                    {config.donation?.goalEnabled !== false ? 'Meta Visible' : 'Meta Oculta'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <div className="sm:col-span-2">
+                    <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                      Título de la meta
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={90}
+                      placeholder="Meta Ko-fi · Servidores y dominio"
+                      value={config.donation?.goalTitle ?? ''}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          donation: { ...(prev.donation || {}), goalTitle: e.target.value },
+                        }))
+                      }
+                      className="rq-input w-full px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                      Recaudado actual
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={config.donation?.goalCurrent ?? 0}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          donation: { ...(prev.donation || {}), goalCurrent: Number(e.target.value || 0) },
+                        }))
+                      }
+                      className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div>
+                      <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                        Objetivo
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        step="1"
+                        value={config.donation?.goalTarget ?? 50}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            donation: { ...(prev.donation || {}), goalTarget: Math.max(1, Number(e.target.value || 1)) },
+                          }))
+                        }
+                        className="rq-input w-full px-2 py-1.5 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                        Moneda
+                      </label>
+                      <select
+                        value={config.donation?.goalCurrency || 'USD'}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            donation: { ...(prev.donation || {}), goalCurrency: e.target.value },
+                          }))
+                        }
+                        className="rq-input w-full px-1.5 py-1.5 text-xs font-mono"
+                      >
+                        <option value="USD">USD</option>
+                        <option value="COP">COP</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Descripción de la meta (Ko-fi)
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={260}
+                    placeholder="Ayúdanos a cubrir el alojamiento del servidor, el dominio rutaquilla.me, las bases de datos y las nuevas funciones..."
+                    value={config.donation?.goalDescription ?? ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        donation: { ...(prev.donation || {}), goalDescription: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+
+                {(() => {
+                  const cur = Math.max(0, Number(config.donation?.goalCurrent || 0));
+                  const tgt = Math.max(1, Number(config.donation?.goalTarget || 50));
+                  const pct = Math.min(100, Math.round((cur / tgt) * 100));
+                  return (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[10px] font-mono">
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          Vista previa: {cur} / {tgt} {config.donation?.goalCurrency || 'USD'}
+                        </span>
+                        <span style={{ color: 'var(--mangle)', fontWeight: 700 }}>{pct}%</span>
+                      </div>
+                      <div className="admin-meter" style={{ height: 6 }}>
+                        <div style={{ width: `${pct}%`, background: 'var(--mangle)' }} />
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
               <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
                 <p className="text-[10px] m-0" style={{ color: 'var(--text-muted)' }}>
                   Deja un campo vacío para ocultarlo de inmediato en Web, Móvil y Android.
@@ -957,27 +1105,50 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                     Anuncio Diario (Donación + Instagram)
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      dailyReminder: {
-                        ...(prev.dailyReminder || {}),
-                        enabled: prev.dailyReminder?.enabled === false,
-                      },
-                    }))
-                  }
-                  className="rq-chip"
-                  style={{
-                    padding: '4px 10px',
-                    fontSize: 10.5,
-                    background: config.dailyReminder?.enabled !== false ? 'var(--mangle-soft)' : 'var(--bg-card)',
-                    color: config.dailyReminder?.enabled !== false ? 'var(--mangle)' : 'var(--text-muted)',
-                  }}
-                >
-                  {config.dailyReminder?.enabled !== false ? 'Activo (1x por día)' : 'Pausado'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="Veces al día"
+                    value={config.dailyReminder?.maxShowsPerDay ?? 2}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        dailyReminder: {
+                          ...(prev.dailyReminder || {}),
+                          maxShowsPerDay: Number(e.target.value || 2),
+                        },
+                      }))
+                    }
+                    className="rq-input px-2 py-1 text-[10.5px] font-mono"
+                  >
+                    <option value={1}>1x / día</option>
+                    <option value={2}>2x / día</option>
+                    <option value={3}>3x / día</option>
+                    <option value={4}>4x / día</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        dailyReminder: {
+                          ...(prev.dailyReminder || {}),
+                          enabled: prev.dailyReminder?.enabled === false,
+                        },
+                      }))
+                    }
+                    className="rq-chip"
+                    style={{
+                      padding: '4px 10px',
+                      fontSize: 10.5,
+                      background: config.dailyReminder?.enabled !== false ? 'var(--mangle-soft)' : 'var(--bg-card)',
+                      color: config.dailyReminder?.enabled !== false ? 'var(--mangle)' : 'var(--text-muted)',
+                    }}
+                  >
+                    {config.dailyReminder?.enabled !== false
+                      ? `Activo (${config.dailyReminder?.maxShowsPerDay ?? 2}x por día)`
+                      : 'Pausado'}
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

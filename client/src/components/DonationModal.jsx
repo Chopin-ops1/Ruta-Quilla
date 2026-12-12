@@ -3,10 +3,11 @@
  * RutaQuilla - Modal de Donaciones y Apoyo
  * ============================================
  *
- * Presenta en secciones independientes y bien espaciadas:
- * 1. Ko-fi (tarjeta débito/crédito o PayPal)
- * 2. Llave Bre-B / Nequi Negocios (copiado en 1 toque + QR)
- * 3. Otras cuentas directas (Nequi / Daviplata)
+ * Presenta de forma clara, interactiva y elegante:
+ * 1. Meta interactiva de Ko-fi (progreso en vivo + simulador de impacto por aporte)
+ * 2. Ko-fi (tarjeta débito/crédito o PayPal)
+ * 3. Llave Bre-B / Nequi Negocios (si está configurada en Admin)
+ * 4. Otras cuentas directas (Nequi / Daviplata, si están configuradas)
  */
 
 import { useState, useEffect } from 'react';
@@ -22,10 +23,13 @@ import {
   QrCode,
   KeyRound,
   Coffee,
+  Target,
+  Sparkles,
 } from 'lucide-react';
 import { fxTap, fxRouteFound } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
+import { mapsAPI } from '../services/api';
 
 const DEFAULT_DONATION = {
   enabled: true,
@@ -38,7 +42,35 @@ const DEFAULT_DONATION = {
   daviplataNumber: '',
   llaveBreB: '',
   accountHolder: '',
+  goalEnabled: true,
+  goalTitle: 'Meta Ko-fi · Servidores y dominio',
+  goalDescription:
+    'Ayúdanos a cubrir el alojamiento del servidor, el dominio rutaquilla.me, las bases de datos y las nuevas funciones de la web y app Android para toda Barranquilla.',
+  goalCurrent: 0,
+  goalTarget: 50,
+  goalCurrency: 'USD',
 };
+
+const IMPACT_TIERS_USD = [
+  { id: 'coffee', amount: 1, label: '$1 USD', sub: 'Un café' },
+  { id: 'pass', amount: 3, label: '$3 USD', sub: 'Recomendado', badge: true },
+  { id: 'boost', amount: 5, label: '$5 USD', sub: 'Impulsor' },
+];
+
+const IMPACT_TIERS_COP = [
+  { id: 'coffee', amount: 5000, label: '$5.000', sub: 'Un tinto' },
+  { id: 'pass', amount: 12000, label: '$12.000', sub: 'Recomendado', badge: true },
+  { id: 'boost', amount: 25000, label: '$25.000', sub: 'Impulsor' },
+];
+
+function formatGoalAmount(val, currency) {
+  const num = Number(val) || 0;
+  if (currency === 'COP') {
+    return `$${Math.round(num).toLocaleString('es-CO')} COP`;
+  }
+  const formatted = Number.isInteger(num) ? num.toLocaleString('es-CO') : num.toFixed(1);
+  return `$${formatted} USD`;
+}
 
 export default function DonationModal({
   isOpen,
@@ -50,7 +82,7 @@ export default function DonationModal({
 
   useEffect(() => {
     if (isOpen) {
-      refreshPublicConfig?.();
+      refreshPublicConfig?.({ force: true });
     }
   }, [isOpen, refreshPublicConfig]);
 
@@ -68,6 +100,7 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
   const toast = useToast();
   const [copiedKey, setCopiedKey] = useState(null);
   const [showQr, setShowQr] = useState(false);
+  const [selectedTierId, setSelectedTierId] = useState('pass');
 
   const hasServer = Boolean(donationConfig && typeof donationConfig === 'object');
   const cfg = {
@@ -81,6 +114,16 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
     primaryLabel: hasServer
       ? String(donationConfig.primaryLabel || '').trim() || DEFAULT_DONATION.primaryLabel
       : DEFAULT_DONATION.primaryLabel,
+    goalEnabled: hasServer ? donationConfig.goalEnabled !== false : true,
+    goalTitle: hasServer
+      ? String(donationConfig.goalTitle || '').trim() || DEFAULT_DONATION.goalTitle
+      : DEFAULT_DONATION.goalTitle,
+    goalDescription: hasServer
+      ? String(donationConfig.goalDescription || '').trim() || DEFAULT_DONATION.goalDescription
+      : DEFAULT_DONATION.goalDescription,
+    goalCurrent: hasServer ? Math.max(0, Number(donationConfig.goalCurrent || 0)) : 0,
+    goalTarget: hasServer ? Math.max(1, Number(donationConfig.goalTarget || 50)) : 50,
+    goalCurrency: hasServer && donationConfig.goalCurrency === 'COP' ? 'COP' : 'USD',
   };
 
   const safeUrl = /^https:\/\//i.test(String(cfg.primaryUrl || '').trim())
@@ -95,6 +138,14 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
   const hasBreB = Boolean(String(cfg.llaveBreB || '').trim());
   const hasAnyMethod = Boolean(safeUrl || hasBreB || transferMethods.length > 0);
   const showOfficialQr = hasBreB && String(cfg.llaveBreB).trim() === '0093752088';
+
+  const tiers = cfg.goalCurrency === 'COP' ? IMPACT_TIERS_COP : IMPACT_TIERS_USD;
+  const selectedTier = tiers.find((t) => t.id === selectedTierId) || tiers[1];
+  const basePct = Math.min(100, Math.round((cfg.goalCurrent / cfg.goalTarget) * 100));
+  const projectedTotal = cfg.goalCurrent + (selectedTier?.amount || 0);
+  const projectedPct = Math.min(100, Math.round((projectedTotal / cfg.goalTarget) * 100));
+  const boostPct = Math.max(0, projectedPct - basePct);
+  const remaining = Math.max(0, cfg.goalTarget - cfg.goalCurrent);
 
   const handleCopy = async (id, label, value) => {
     fxTap();
@@ -113,6 +164,7 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
   const handleOpenExternal = () => {
     if (!safeUrl) return;
     fxRouteFound();
+    mapsAPI.trackEvent('donation_click');
     window.open(safeUrl, '_blank', 'noopener,noreferrer');
   };
 
@@ -125,7 +177,7 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
       aria-labelledby="rq-donation-title"
     >
       <div
-        className="w-full max-w-[470px] rounded-2xl overflow-hidden animate-slide-up"
+        className="w-full max-w-[480px] rounded-2xl overflow-hidden animate-slide-up"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -176,7 +228,7 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
         </div>
 
         {/* Cuerpo con secciones bien separadas */}
-        <div className="p-4 sm:p-5 space-y-5 max-h-[72vh] overflow-y-auto">
+        <div className="p-4 sm:p-5 space-y-4 max-h-[73vh] overflow-y-auto">
           <div className="space-y-3">
             <p className="text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
               {cfg.message}
@@ -203,6 +255,127 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
               </div>
             </div>
           </div>
+
+          {/* Meta Interactiva Ko-fi */}
+          {cfg.goalEnabled && (
+            <div
+              className="p-3.5 rounded-xl space-y-3"
+              style={{
+                background: 'linear-gradient(145deg, color-mix(in srgb, var(--caribe) 8%, var(--bg-surface)), var(--bg-surface))',
+                border: '1px solid color-mix(in srgb, var(--caribe) 38%, var(--border-color))',
+              }}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Target size={13} color="var(--caribe)" />
+                    <span className="font-mono text-[10px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--caribe)' }}>
+                      {cfg.goalTitle}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5 mt-1 flex-wrap">
+                    <span className="font-mono text-[18px] font-extrabold tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                      {formatGoalAmount(cfg.goalCurrent, cfg.goalCurrency)}
+                    </span>
+                    <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      de {formatGoalAmount(cfg.goalTarget, cfg.goalCurrency)}
+                    </span>
+                  </div>
+                </div>
+
+                <span
+                  className="font-mono text-[11px] font-extrabold px-2 py-0.5 rounded-md tabular-nums flex-shrink-0"
+                  style={{
+                    background: basePct >= 100 ? 'var(--mangle-soft)' : 'var(--caribe-soft)',
+                    color: basePct >= 100 ? 'var(--mangle)' : 'var(--caribe)',
+                  }}
+                >
+                  {basePct}%
+                </span>
+              </div>
+
+              {/* Barra interactiva: progreso actual + proyección con tu aporte */}
+              <div className="space-y-1.5">
+                <div
+                  className="w-full rounded-full overflow-hidden flex"
+                  style={{ height: 10, background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
+                >
+                  <div
+                    className="rq-goal-shimmer h-full"
+                    style={{
+                      width: `${Math.max(basePct > 0 ? 4 : 0, basePct)}%`,
+                      background: 'linear-gradient(90deg, var(--caribe), var(--mangle))',
+                      transition: 'width 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                  />
+                  {boostPct > 0 && (
+                    <div
+                      className="h-full"
+                      style={{
+                        width: `${boostPct}%`,
+                        background: 'color-mix(in srgb, var(--brand) 75%, transparent)',
+                        transition: 'width 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+                      }}
+                    />
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-[10.5px] flex-wrap">
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    {remaining > 0
+                      ? `Faltan ${formatGoalAmount(remaining, cfg.goalCurrency)} para cubrir la meta`
+                      : '¡Meta alcanzada! Todo aporte extra impulsa mejoras'}
+                  </span>
+                  {selectedTier && (
+                    <span className="font-mono font-bold" style={{ color: 'var(--brand)' }}>
+                      Con {selectedTier.label} → {projectedPct}%
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Simulador táctil de aporte */}
+              <div className="space-y-1.5 pt-0.5">
+                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                  <Sparkles size={10} color="var(--brand)" />
+                  Simula tu aporte para la meta:
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {tiers.map((tier) => {
+                    const active = tier.id === selectedTier?.id;
+                    return (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        onClick={() => {
+                          fxTap();
+                          setSelectedTierId(tier.id);
+                        }}
+                        className="rq-pressable rounded-xl p-2 text-center cursor-pointer transition-all"
+                        style={{
+                          background: active ? 'var(--brand-soft)' : 'var(--bg-card)',
+                          border: `1.5px solid ${active ? 'var(--brand)' : 'var(--border-color)'}`,
+                        }}
+                      >
+                        <div className="font-mono text-[12px] font-extrabold" style={{ color: active ? 'var(--brand)' : 'var(--text-primary)' }}>
+                          {tier.label}
+                        </div>
+                        <div className="text-[9.5px] truncate mt-0.5" style={{ color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                          {tier.sub}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {cfg.goalDescription && (
+                <p className="text-[11.5px] leading-snug m-0" style={{ color: 'var(--text-secondary)' }}>
+                  {cfg.goalDescription}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Apartado 1: Ko-fi */}
           {safeUrl && (
@@ -234,10 +407,12 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
                 <button
                   type="button"
                   onClick={handleOpenExternal}
-                  className="rq-btn-primary w-full py-2.5 px-4 text-xs font-bold inline-flex items-center justify-center gap-2"
+                  className="rq-btn-primary rq-pressable w-full py-2.5 px-4 text-xs font-bold inline-flex items-center justify-center gap-2"
                 >
                   <Coffee size={14} />
-                  {cfg.primaryLabel || 'Apoyar en Ko-fi'}
+                  {selectedTier
+                    ? `${cfg.primaryLabel || 'Apoyar en Ko-fi'} (${selectedTier.label})`
+                    : cfg.primaryLabel || 'Apoyar en Ko-fi'}
                   <ExternalLink size={12} />
                 </button>
               </div>

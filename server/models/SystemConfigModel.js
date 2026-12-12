@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.4.8', trim: true },
-      androidVersionCode: { type: Number, default: 17 },
-      title: { type: String, default: 'RutaQuilla 2.4.8 ya está disponible', trim: true },
+      versionName: { type: String, default: '2.4.9', trim: true },
+      androidVersionCode: { type: Number, default: 18 },
+      title: { type: String, default: 'RutaQuilla 2.4.9 ya está disponible', trim: true },
       summary: {
         type: String,
-        default: 'Tutorial de bienvenida rediseñado y animado en Web, móvil y Android para aprender a viajar sin cortes ni interrupciones.',
+        default: 'Nuevo seguimiento interactivo de la meta de apoyo en Ko-fi y aplicación Android mucho más ligera al descargar.',
         trim: true,
       },
       downloadUrl: {
@@ -126,9 +126,21 @@ const SystemConfigSchema = new mongoose.Schema(
       daviplataNumber: { type: String, default: '', trim: true, maxlength: 40 },
       llaveBreB: { type: String, default: '', trim: true, maxlength: 80 },
       accountHolder: { type: String, default: '', trim: true, maxlength: 80 },
+      goalEnabled: { type: Boolean, default: true },
+      goalTitle: { type: String, default: 'Meta Ko-fi · Servidores y dominio', trim: true, maxlength: 90 },
+      goalDescription: {
+        type: String,
+        default: 'Ayúdanos a cubrir el alojamiento del servidor, el dominio rutaquilla.me, las bases de datos y las nuevas funciones de la web y app Android para toda Barranquilla.',
+        trim: true,
+        maxlength: 260,
+      },
+      goalCurrent: { type: Number, default: 0, min: 0, max: 100000000 },
+      goalTarget: { type: Number, default: 50, min: 1, max: 100000000 },
+      goalCurrency: { type: String, enum: ['USD', 'COP'], default: 'USD' },
     },
     dailyReminder: {
       enabled: { type: Boolean, default: true },
+      maxShowsPerDay: { type: Number, default: 2, min: 1, max: 6 },
       instagramHandle: { type: String, default: '@ruta.quilla', trim: true, maxlength: 60 },
       instagramUrl: { type: String, default: 'https://instagram.com/ruta.quilla', trim: true, maxlength: 220 },
       title: { type: String, default: '¡Gracias por moverte con RutaQuilla!', trim: true, maxlength: 90 },
@@ -171,24 +183,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.4.8',
-  androidVersionCode: 17,
-  title: 'RutaQuilla 2.4.8 ya está disponible',
-  summary: 'Tutorial de bienvenida rediseñado y animado en Web, móvil y Android para aprender a viajar sin cortes ni interrupciones.',
+  versionName: '2.4.9',
+  androidVersionCode: 18,
+  title: 'RutaQuilla 2.4.9 ya está disponible',
+  summary: 'Nuevo seguimiento interactivo de la meta de apoyo en Ko-fi y aplicación Android mucho más ligera al descargar.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-11',
   highlights: [
     {
-      category: 'Diseño',
-      text: 'Tutorial interactivo perfectamente centrado en pantallas de celular, tablet y escritorio, con transiciones fluidas.',
+      category: 'Comunidad',
+      text: 'Ahora puedes ver en tiempo real cuánto falta para cubrir los servidores mensuales y simular el impacto de tu aporte en Ko-fi.',
     },
     {
-      category: 'Claridad',
-      text: 'Cada paso resalta con nitidez los botones de rutas, mapa y GPS sin avisos superpuestos ni fondos borrosos.',
+      category: 'App más ligera',
+      text: 'Optimizamos el paquete de la app Android para que descargue y actualice mucho más rápido consumiendo menos datos.',
     },
     {
       category: 'Experiencia',
-      text: 'Navegación más limpia al abrir la app por primera vez, con opción de avanzar o saltar cuando prefieras.',
+      text: 'Diseño renovado en la ventana de apoyo voluntario y recordatorios amigables para mantener el servicio gratuito.',
     },
   ],
 };
@@ -235,6 +247,14 @@ function normalizeDonation(raw) {
   const d = raw && typeof raw === 'object' ? raw : {};
   const rawUrl = String(d.primaryUrl || '').trim().slice(0, 260);
   const safeUrl = /^https:\/\//i.test(rawUrl) ? rawUrl : '';
+  const rawCurrent = Number(d.goalCurrent);
+  const rawTarget = Number(d.goalTarget);
+  const safeCurrent = Number.isFinite(rawCurrent) ? Math.max(0, Math.min(100000000, Math.round(rawCurrent * 100) / 100)) : 0;
+  const safeTarget = Number.isFinite(rawTarget) ? Math.max(1, Math.min(100000000, Math.round(rawTarget * 100) / 100)) : 50;
+  const safeCurrency = ['USD', 'COP'].includes(String(d.goalCurrency || '').toUpperCase())
+    ? String(d.goalCurrency).toUpperCase()
+    : 'USD';
+
   return {
     enabled: d.enabled !== false,
     title: String(d.title || 'Apoya a RutaQuilla').trim().slice(0, 90) || 'Apoya a RutaQuilla',
@@ -251,6 +271,18 @@ function normalizeDonation(raw) {
     daviplataNumber: String(d.daviplataNumber || '').trim().slice(0, 40),
     llaveBreB: String(d.llaveBreB || '').trim().slice(0, 80),
     accountHolder: String(d.accountHolder || '').trim().slice(0, 80),
+    goalEnabled: d.goalEnabled !== false,
+    goalTitle: String(d.goalTitle || 'Meta Ko-fi · Servidores y dominio').trim().slice(0, 90) || 'Meta Ko-fi · Servidores y dominio',
+    goalDescription:
+      String(
+        d.goalDescription ||
+          'Ayúdanos a cubrir el alojamiento del servidor, el dominio rutaquilla.me, las bases de datos y las nuevas funciones de la web y app Android para toda Barranquilla.'
+      )
+        .trim()
+        .slice(0, 260),
+    goalCurrent: safeCurrent,
+    goalTarget: safeTarget,
+    goalCurrency: safeCurrency,
   };
 }
 
@@ -259,8 +291,11 @@ function normalizeDailyReminder(raw) {
   const rawUrl = String(r.instagramUrl || 'https://instagram.com/ruta.quilla').trim().slice(0, 220);
   const safeUrl = /^https:\/\//i.test(rawUrl) ? rawUrl : 'https://instagram.com/ruta.quilla';
   const rawHandle = String(r.instagramHandle || '@ruta.quilla').trim().slice(0, 60) || '@ruta.quilla';
+  const rawShows = Number(r.maxShowsPerDay);
+  const safeShows = Number.isFinite(rawShows) ? Math.max(1, Math.min(6, Math.round(rawShows))) : 2;
   return {
     enabled: r.enabled !== false,
+    maxShowsPerDay: safeShows,
     instagramHandle: rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`,
     instagramUrl: safeUrl,
     title: String(r.title || '¡Gracias por moverte con RutaQuilla!').trim().slice(0, 90) || '¡Gracias por moverte con RutaQuilla!',

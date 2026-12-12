@@ -4,29 +4,29 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.4.8';
-export const LOCAL_ANDROID_VERSION_CODE = 17;
+export const LOCAL_APP_VERSION = '2.4.9';
+export const LOCAL_ANDROID_VERSION_CODE = 18;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.4.8 ya está disponible',
-  summary: 'Tutorial de bienvenida rediseñado y animado en Web, móvil y Android para aprender a viajar sin cortes ni interrupciones.',
+  title: 'RutaQuilla 2.4.9 ya está disponible',
+  summary: 'Nuevo seguimiento interactivo de la meta de apoyo en Ko-fi y aplicación Android mucho más ligera al descargar.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
   publishedAt: '2026-12-11',
   highlights: [
     {
-      category: 'Diseño',
-      text: 'Tutorial interactivo perfectamente centrado en pantallas de celular, tablet y escritorio, con transiciones fluidas.',
+      category: 'Comunidad',
+      text: 'Ahora puedes ver en tiempo real cuánto falta para cubrir los servidores mensuales y simular el impacto de tu aporte en Ko-fi.',
     },
     {
-      category: 'Claridad',
-      text: 'Cada paso resalta con nitidez los botones de rutas, mapa y GPS sin avisos superpuestos ni fondos borrosos.',
+      category: 'App más ligera',
+      text: 'Optimizamos el paquete de la app Android para que descargue y actualice mucho más rápido consumiendo menos datos.',
     },
     {
       category: 'Experiencia',
-      text: 'Navegación más limpia al abrir la app por primera vez, con opción de avanzar o saltar cuando prefieras.',
+      text: 'Diseño renovado en la ventana de apoyo voluntario y recordatorios amigables para mantener el servicio gratuito.',
     },
   ],
 };

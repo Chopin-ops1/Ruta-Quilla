@@ -10,14 +10,17 @@
  */
 
 import { useState, useEffect } from 'react';
-import { X, Heart, ExternalLink, Sparkles } from 'lucide-react';
+import { X, Heart, ExternalLink, Sparkles, Target } from 'lucide-react';
 import { mapsAPI } from '../services/api';
 import { fxTap, fxRouteFound } from '../utils/soundAndHaptics';
 
-export const DAILY_REMINDER_KEY = 'rutaquilla_daily_prompt_date_v1';
+export const DAILY_REMINDER_KEY = 'rutaquilla_daily_prompt_v2';
+const LEGACY_DAILY_KEY = 'rutaquilla_daily_prompt_date_v1';
+const COOLDOWN_MS = 3 * 60 * 60 * 1000; // Mínimo 3 horas entre la 1.ª y 2.ª aparición del día
 
 const DEFAULT_REMINDER = {
   enabled: true,
+  maxShowsPerDay: 2,
   instagramHandle: '@ruta.quilla',
   instagramUrl: 'https://instagram.com/ruta.quilla',
   title: '¡Gracias por moverte con RutaQuilla!',
@@ -33,17 +36,49 @@ export function getColombiaTodayKey(now = new Date()) {
   return col.toISOString().slice(0, 10);
 }
 
-function hasSeenToday() {
+function readDailyState(todayKey) {
   try {
-    return localStorage.getItem(DAILY_REMINDER_KEY) === getColombiaTodayKey();
+    const raw = localStorage.getItem(DAILY_REMINDER_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.date === todayKey) {
+        return {
+          date: todayKey,
+          count: Math.max(0, Number(parsed.count) || 0),
+          lastShownAt: Number(parsed.lastShownAt) || 0,
+        };
+      }
+    }
+    const legacy = localStorage.getItem(LEGACY_DAILY_KEY);
+    if (legacy === todayKey) {
+      return { date: todayKey, count: 1, lastShownAt: Date.now() - COOLDOWN_MS - 1000 };
+    }
   } catch {
-    return false;
+    // ignore storage errors
   }
+  return { date: todayKey, count: 0, lastShownAt: 0 };
 }
 
-function markSeenToday() {
+function canShowToday(maxShowsPerDay = 2) {
+  const todayKey = getColombiaTodayKey();
+  const state = readDailyState(todayKey);
+  if (state.count >= maxShowsPerDay) return false;
+  if (state.count > 0 && Date.now() - state.lastShownAt < COOLDOWN_MS) return false;
+  return true;
+}
+
+function recordShownToday() {
+  const todayKey = getColombiaTodayKey();
+  const state = readDailyState(todayKey);
   try {
-    localStorage.setItem(DAILY_REMINDER_KEY, getColombiaTodayKey());
+    localStorage.setItem(
+      DAILY_REMINDER_KEY,
+      JSON.stringify({
+        date: todayKey,
+        count: state.count + 1,
+        lastShownAt: Date.now(),
+      })
+    );
   } catch {
     // ignore storage limits
   }
@@ -51,6 +86,7 @@ function markSeenToday() {
 
 export default function DailyCommunityModal({
   reminderConfig,
+  donationConfig,
   donationEnabled = true,
   blocked = false,
   onOpenDonation,
@@ -63,8 +99,19 @@ export default function DailyCommunityModal({
     ...(reminderConfig || {}),
   };
 
+  const maxShows = Math.max(1, Math.min(6, Number(cfg.maxShowsPerDay || 2)));
   const rawUrl = String(cfg.instagramUrl || DEFAULT_REMINDER.instagramUrl).trim();
   const safeInstagramUrl = /^https:\/\//i.test(rawUrl) ? rawUrl : DEFAULT_REMINDER.instagramUrl;
+
+  const goalEnabled = donationEnabled !== false && donationConfig?.goalEnabled !== false;
+  const goalCurrent = Math.max(0, Number(donationConfig?.goalCurrent || 0));
+  const goalTarget = Math.max(1, Number(donationConfig?.goalTarget || 50));
+  const goalCurrency = donationConfig?.goalCurrency === 'COP' ? 'COP' : 'USD';
+  const goalPct = Math.min(100, Math.round((goalCurrent / goalTarget) * 100));
+  const fmtAmt = (v) =>
+    goalCurrency === 'COP'
+      ? `$${Math.round(v).toLocaleString('es-CO')} COP`
+      : `$${Number.isInteger(v) ? v : v.toFixed(1)} USD`;
 
   useEffect(() => {
     onVisibilityChange?.(isOpen);
@@ -72,16 +119,16 @@ export default function DailyCommunityModal({
 
   useEffect(() => {
     if (cfg.enabled === false || blocked || isOpen) return;
-    if (hasSeenToday()) return;
+    if (!canShowToday(maxShows)) return;
 
     const timer = setTimeout(() => {
-      if (hasSeenToday()) return;
-      markSeenToday();
+      if (!canShowToday(maxShows)) return;
+      recordShownToday();
       setIsOpen(true);
     }, 1200);
 
     return () => clearTimeout(timer);
-  }, [cfg.enabled, blocked, isOpen]);
+  }, [cfg.enabled, blocked, isOpen, maxShows]);
 
   if (!isOpen || blocked || cfg.enabled === false) return null;
 
@@ -235,6 +282,36 @@ export default function DailyCommunityModal({
                   </div>
                 </div>
               </div>
+
+              {goalEnabled && (
+                <div
+                  className="p-2.5 rounded-lg space-y-1.5"
+                  style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                    <span className="inline-flex items-center gap-1 font-bold" style={{ color: 'var(--caribe)' }}>
+                      <Target size={11} />
+                      Meta Ko-fi
+                    </span>
+                    <span className="font-mono font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                      {fmtAmt(goalCurrent)} / {fmtAmt(goalTarget)} ({goalPct}%)
+                    </span>
+                  </div>
+                  <div
+                    className="w-full rounded-full overflow-hidden"
+                    style={{ height: 7, background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+                  >
+                    <div
+                      className="rq-goal-shimmer h-full"
+                      style={{
+                        width: `${Math.max(goalPct > 0 ? 4 : 0, goalPct)}%`,
+                        background: 'linear-gradient(90deg, var(--caribe), var(--mangle))',
+                        transition: 'width 0.35s ease',
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
 
               <button
                 type="button"
