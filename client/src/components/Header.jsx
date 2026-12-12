@@ -26,6 +26,7 @@ import {
   HelpCircle,
   Heart,
   MoreHorizontal,
+  Compass,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -73,6 +74,7 @@ export default function Header({
   onOpenFaq,
   onOpenDonation,
   donationEnabled = true,
+  onStartTutorial,
 }) {
   const { user, isAuthenticated, isPremium, logout, remainingFreeSearches, maxFreeSearches, publicConfig } = useAuth();
   const { isDark, toggleTheme } = useTheme();
@@ -351,6 +353,23 @@ export default function Header({
         </a>
 
         {/* FAQ y Novedades para visitantes (solo md+) */}
+        {!isAuthenticated && onStartTutorial && (
+          <button
+            type="button"
+            onClick={() => {
+              fxTap();
+              onStartTutorial();
+            }}
+            id="tutorial-header-btn"
+            aria-label="Iniciar tutorial interactivo"
+            title="Tutorial interactivo"
+            className="rq-icon-btn hidden md:inline-flex"
+            style={{ width: 32, height: 32, color: 'var(--brand)' }}
+          >
+            <Compass size={15} />
+          </button>
+        )}
+
         {!isAuthenticated && onOpenFaq && (
           <button
             type="button"
@@ -602,6 +621,20 @@ export default function Header({
                     style={menuRowStyle}
                   >
                     <HelpCircle size={14} color="var(--caribe)" /> Preguntas frecuentes
+                  </button>
+                )}
+
+                {onStartTutorial && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowGuestMenu(false);
+                      onStartTutorial();
+                    }}
+                    style={menuRowStyle}
+                  >
+                    <Compass size={14} color="var(--brand)" /> Tutorial interactivo
                   </button>
                 )}
 
@@ -904,10 +937,27 @@ export default function Header({
                     }}
                     style={{
                       ...menuRowStyle,
-                      borderBottom: donationEnabled && onOpenDonation ? '1px solid var(--border-color)' : 'none',
+                      borderBottom: onStartTutorial || (donationEnabled && onOpenDonation) ? '1px solid var(--border-color)' : 'none',
                     }}
                   >
                     <HelpCircle size={14} color="var(--caribe)" /> Preguntas frecuentes
+                  </button>
+                )}
+
+                {onStartTutorial && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowUserMenu(false);
+                      onStartTutorial();
+                    }}
+                    style={{
+                      ...menuRowStyle,
+                      borderBottom: donationEnabled && onOpenDonation ? '1px solid var(--border-color)' : 'none',
+                    }}
+                  >
+                    <Compass size={14} color="var(--brand)" /> Tutorial interactivo
                   </button>
                 )}
 

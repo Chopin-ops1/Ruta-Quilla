@@ -727,6 +727,7 @@ export default function Sidebar({
   onOpenFaq,
   onOpenDonation,
   donationEnabled = true,
+  requestedTab = null,
 }) {
   const { isPremium, isAuthenticated } = useAuth();
   const [filterType, setFilterType] = useState('all');
@@ -781,6 +782,12 @@ export default function Sidebar({
       setActiveTab('navigate');
     }
   }, [onSetOriginFromMap, onSetDestinationFromMap]);
+
+  useEffect(() => {
+    if (requestedTab?.tab) {
+      setActiveTab(requestedTab.tab);
+    }
+  }, [requestedTab]);
 
   const layerVisibleRoutes = useMemo(
     () =>

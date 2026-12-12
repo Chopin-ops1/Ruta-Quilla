@@ -2775,6 +2775,7 @@ export default function MapComponent({
           <button
             type="button"
             id="locate-me-fab-btn"
+            data-tour="map-gps-btn"
             onClick={handleLocateClick}
             onPointerDown={handleLocatePointerDown}
             onPointerUp={clearLocateLongPress}

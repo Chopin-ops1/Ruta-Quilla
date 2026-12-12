@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.4.6', trim: true },
-      androidVersionCode: { type: Number, default: 15 },
-      title: { type: String, default: 'RutaQuilla 2.4.6 ya está disponible', trim: true },
+      versionName: { type: String, default: '2.4.7', trim: true },
+      androidVersionCode: { type: Number, default: 16 },
+      title: { type: String, default: 'RutaQuilla 2.4.7 ya está disponible', trim: true },
       summary: {
         type: String,
-        default: 'Mejor velocidad, conexión más estable y navegación más fluida en Web y Android para moverte por Barranquilla.',
+        default: 'Nuevo tutorial interactivo paso a paso para aprender a buscar buses, usar el mapa GPS y guardar favoritos en segundos.',
         trim: true,
       },
       downloadUrl: {
@@ -171,24 +171,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.4.6',
-  androidVersionCode: 15,
-  title: 'RutaQuilla 2.4.6 ya está disponible',
-  summary: 'Mejor velocidad, conexión más estable y navegación más fluida en Web y Android para moverte por Barranquilla.',
+  versionName: '2.4.7',
+  androidVersionCode: 16,
+  title: 'RutaQuilla 2.4.7 ya está disponible',
+  summary: 'Nuevo tutorial interactivo paso a paso para aprender a buscar buses, usar el mapa GPS y guardar favoritos en segundos.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-11',
   highlights: [
     {
-      category: 'Velocidad',
-      text: 'Carga más rápida de rutas, mapa y opciones al abrir o volver a la aplicación.',
+      category: 'Tutorial',
+      text: 'Guía interactiva al entrar por primera vez en Web, móvil y Android con opción para avanzar o saltar en cualquier momento.',
     },
     {
-      category: 'Estabilidad',
-      text: 'Mejor manejo de conexión en redes móviles 3G/4G para consultar recorridos sin interrupciones.',
+      category: 'Acceso rápido',
+      text: 'Puedes repetir el tutorial cuando quieras desde el menú superior o desde Preguntas frecuentes.',
     },
     {
       category: 'Experiencia',
-      text: 'Ajustes visuales y de rendimiento en Web, móvil y app Android para un viaje más cómodo.',
+      text: 'Diseño adaptado a cualquier tamaño de pantalla para empezar a viajar por Barranquilla sin complicaciones.',
     },
   ],
 };

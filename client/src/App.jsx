@@ -56,6 +56,11 @@ import RiskZoneModal from './components/RiskZoneModal';
 import FaqModal from './components/FaqModal';
 import DonationModal from './components/DonationModal';
 import DailyCommunityModal from './components/DailyCommunityModal';
+import OnboardingTour from './components/OnboardingTour';
+import {
+  hasCompletedOnboarding,
+  markOnboardingDone,
+} from './utils/onboarding';
 
 // Lazy load AdminPanel — only downloaded when admin navigates to /admin
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
@@ -118,6 +123,8 @@ export default function App() {
   const [showFaq, setShowFaq] = useState(false);
   const [showDonation, setShowDonation] = useState(false);
   const [dailyReminderOpen, setDailyReminderOpen] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [requestedSidebarTab, setRequestedSidebarTab] = useState(null);
 
   // ---- Contextual route report trigger ----
   const [reportTrigger, setReportTrigger] = useState(null);
@@ -233,6 +240,7 @@ export default function App() {
 
     if (isNativeApp() && !isAuthenticated) return;
     if (showLogin || showLegal || currentPage === 'admin') return;
+    if (!hasCompletedOnboarding()) return;
 
     let seenVer = '';
     try {
@@ -278,6 +286,49 @@ export default function App() {
       mode: androidUpdateAvailable ? 'update' : 'changelog',
     });
   };
+
+  useEffect(() => {
+    if (loading || authLoading || currentPage === 'admin') return;
+    if (isNativeApp() && !isAuthenticated) return;
+    if (hasCompletedOnboarding()) return;
+    if (
+      showLogin ||
+      showLegal ||
+      showFaq ||
+      showDonation ||
+      showCommunity ||
+      showInstallGuide ||
+      showRiskZoneModal ||
+      releaseModal.open
+    ) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setShowOnboarding(true);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [
+    loading,
+    authLoading,
+    currentPage,
+    isAuthenticated,
+    showLogin,
+    showLegal,
+    showFaq,
+    showDonation,
+    showCommunity,
+    showInstallGuide,
+    showRiskZoneModal,
+    releaseModal.open,
+  ]);
+
+  const handleStartTutorial = useCallback(() => {
+    setShowOnboarding(true);
+  }, []);
+
+  const handleSelectSidebarTab = useCallback((tab) => {
+    setRequestedSidebarTab({ tab, _t: Date.now() });
+  }, []);
   const hasQuickBar = Boolean(
     !navigationResult && (previewOrigin || previewDestination || originFromMap || destFromMap)
   );
@@ -883,6 +934,11 @@ export default function App() {
     SplashScreen.hide().catch(() => {});
 
     const backSub = CapApp.addListener('backButton', () => {
+      if (showOnboarding) {
+        markOnboardingDone('skipped');
+        setShowOnboarding(false);
+        return;
+      }
       if (showLegal) { setShowLegal(null); return; }
       if (showRiskZoneModal) { setShowRiskZoneModal(false); return; }
       if (showFaq) { setShowFaq(false); return; }
@@ -903,7 +959,7 @@ export default function App() {
       backSub.then((h) => h.remove()).catch(() => {});
     };
   }, [
-    nativeApp, showLegal, showRiskZoneModal, showFaq, showDonation, showLogin, showCommunity,
+    nativeApp, showOnboarding, showLegal, showRiskZoneModal, showFaq, showDonation, showLogin, showCommunity,
     selectedReport, showCaptureConfig, liveNavOption, pinMode, isDesktop, menuOpen,
     navigationResult, selectedRoute, handleCloseLogin, handleCancelLiveNav,
     handleClearNavigation, handleClearSelectedRoute,
@@ -1016,12 +1072,14 @@ export default function App() {
         onOpenFaq={() => setShowFaq(true)}
         onOpenDonation={() => setShowDonation(true)}
         donationEnabled={publicConfig?.donation?.enabled !== false}
+        onStartTutorial={handleStartTutorial}
       />
 
       <div className="flex-1 flex relative overflow-hidden" style={{ marginTop: 56 }}>
         <Sidebar
           routes={routes}
           isOpen={menuOpen}
+          requestedTab={requestedSidebarTab}
           onDownloadAndroid={handleRequestAndroidDownload}
           onOpenFaq={() => setShowFaq(true)}
           onOpenDonation={() => setShowDonation(true)}
@@ -1289,6 +1347,7 @@ export default function App() {
           releaseModal.open ||
           showInstallGuide ||
           showCommunity ||
+          showOnboarding ||
           liveNavOption ||
           isCapturing ||
           navigationResult ||
@@ -1325,6 +1384,7 @@ export default function App() {
         onOpenInstallGuide={() => setShowInstallGuide(true)}
         onShowLegal={setShowLegal}
         onOpenDonation={publicConfig?.donation?.enabled !== false ? () => setShowDonation(true) : undefined}
+        onStartTutorial={handleStartTutorial}
       />
 
       <DonationModal
@@ -1348,12 +1408,21 @@ export default function App() {
           releaseModal.open ||
           showInstallGuide ||
           showCommunity ||
+          showOnboarding ||
           liveNavOption ||
           isCapturing ||
           currentPage === 'admin'
         )}
         onOpenDonation={() => setShowDonation(true)}
         onVisibilityChange={setDailyReminderOpen}
+      />
+
+      <OnboardingTour
+        isOpen={showOnboarding}
+        isDesktop={isDesktop}
+        onClose={() => setShowOnboarding(false)}
+        onOpenSidebar={setMenuOpen}
+        onSelectSidebarTab={handleSelectSidebarTab}
       />
 
       <UpdateChangelogModal

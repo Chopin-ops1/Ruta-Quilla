@@ -19,6 +19,7 @@ import {
   Bus,
   AlertTriangle,
   DollarSign,
+  Compass,
 } from 'lucide-react';
 import { fxTap } from '../utils/soundAndHaptics';
 import { getTodayBarranquillaFare } from '../utils/colombiaFare';
@@ -38,6 +39,7 @@ export default function FaqModal({
   onOpenInstallGuide,
   onShowLegal,
   onOpenDonation,
+  onStartTutorial,
 }) {
   if (!isOpen) return null;
   return (
@@ -46,6 +48,7 @@ export default function FaqModal({
       onOpenInstallGuide={onOpenInstallGuide}
       onShowLegal={onShowLegal}
       onOpenDonation={onOpenDonation}
+      onStartTutorial={onStartTutorial}
     />
   );
 }
@@ -55,6 +58,7 @@ function FaqModalContent({
   onOpenInstallGuide,
   onShowLegal,
   onOpenDonation,
+  onStartTutorial,
 }) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
@@ -398,6 +402,21 @@ function FaqModalContent({
               >
                 <Heart size={12} />
                 Apoyar proyecto
+              </button>
+            )}
+            {onStartTutorial && (
+              <button
+                type="button"
+                onClick={() => {
+                  fxTap();
+                  onClose?.();
+                  onStartTutorial();
+                }}
+                className="rq-chip"
+                style={{ padding: '5px 10px', fontSize: 11, color: 'var(--brand)' }}
+              >
+                <Compass size={12} />
+                Repetir tutorial
               </button>
             )}
           </div>
