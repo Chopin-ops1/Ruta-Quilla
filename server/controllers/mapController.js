@@ -336,7 +336,7 @@ async function geocodePlaces(req, res) {
     let results = [];
     const headers = { 'User-Agent': 'RutaQuilla/2.0 (https://rutaquilla.me)' };
 
-    // Para direcciones colombianas exactas ("Calle 63B #38-15", "Cra 60 #74-237"): ArcGIS + intersecciones
+    // Para direcciones colombianas exactas ("Calle 84 #46-20", "Cra 53 #76-50"): ArcGIS + intersecciones
     if (isStreetQuery) {
       const parsed = parseColombianAddress(trimmed);
       const crossType = parsed ? CROSS_TYPE_MAP[parsed.viaType] : null;

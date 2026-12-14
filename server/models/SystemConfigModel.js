@@ -200,7 +200,7 @@ const DEFAULT_APP_RELEASE = {
     },
     {
       category: 'Direcciones exactas',
-      text: 'Ahora puedes buscar direcciones específicas (como "Calle 63B #38-15" o "Cra 60 #74-237") y ubicarlas directo en el mapa.',
+      text: 'Ahora puedes buscar direcciones específicas (como "Calle 84 #46-20" o "Cra 53 #76-50") y ubicarlas directo en el mapa.',
     },
   ],
 };
