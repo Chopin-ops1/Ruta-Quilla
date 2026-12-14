@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.4.9', trim: true },
-      androidVersionCode: { type: Number, default: 18 },
-      title: { type: String, default: 'RutaQuilla 2.4.9 ya está disponible', trim: true },
+      versionName: { type: String, default: '2.5.0', trim: true },
+      androidVersionCode: { type: Number, default: 19 },
+      title: { type: String, default: 'RutaQuilla 2.5.0 ya está disponible', trim: true },
       summary: {
         type: String,
-        default: 'Nuevo seguimiento interactivo de la meta de apoyo en Ko-fi y aplicación Android mucho más ligera al descargar.',
+        default: 'Recomendaciones de buses más inteligentes para caminar menos, transbordos automáticos y búsqueda exacta de direcciones en el mapa.',
         trim: true,
       },
       downloadUrl: {
@@ -100,7 +100,7 @@ const SystemConfigSchema = new mongoose.Schema(
         default: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-11', trim: true },
+      publishedAt: { type: String, default: '2026-12-14', trim: true },
       highlights: {
         type: [
           {
@@ -183,24 +183,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.4.9',
-  androidVersionCode: 18,
-  title: 'RutaQuilla 2.4.9 ya está disponible',
-  summary: 'Nuevo seguimiento interactivo de la meta de apoyo en Ko-fi y aplicación Android mucho más ligera al descargar.',
+  versionName: '2.5.0',
+  androidVersionCode: 19,
+  title: 'RutaQuilla 2.5.0 ya está disponible',
+  summary: 'Recomendaciones de buses más inteligentes para caminar menos, transbordos automáticos y búsqueda exacta de direcciones en el mapa.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
-  publishedAt: '2026-12-11',
+  publishedAt: '2026-12-14',
   highlights: [
     {
-      category: 'Comunidad',
-      text: 'Ahora puedes ver en tiempo real cuánto falta para cubrir los servidores mensuales y simular el impacto de tu aporte en Ko-fi.',
+      category: 'Mejores rutas',
+      text: 'Recomendaciones más inteligentes que priorizan caminar menos y llegar antes, mostrando solo las opciones realmente útiles.',
     },
     {
-      category: 'App más ligera',
-      text: 'Optimizamos el paquete de la app Android para que descargue y actualice mucho más rápido consumiendo menos datos.',
+      category: 'Transbordos',
+      text: 'Transbordos sugeridos cuando ningún bus directo te deja cerca, indicando dónde bajarte y qué segundo bus tomar.',
     },
     {
-      category: 'Experiencia',
-      text: 'Diseño renovado en la ventana de apoyo voluntario y recordatorios amigables para mantener el servicio gratuito.',
+      category: 'Direcciones exactas',
+      text: 'Ahora puedes buscar direcciones específicas (como "Calle 63B #38-15" o "Cra 60 #74-237") y ubicarlas directo en el mapa.',
     },
   ],
 };

@@ -319,16 +319,28 @@ export default function RouteNavigator({
   }, []);
 
   const timerRef = useRef(null);
+  const originReqIdRef = useRef(0);
+  const destReqIdRef = useRef(0);
+  const originSuggQueryRef = useRef('');
+  const destSuggQueryRef = useRef('');
 
-  const debouncedSearch = useCallback((query, setter, showSetter) => {
+  const debouncedSearch = useCallback((field, query, setter, showSetter) => {
     if (timerRef.current) clearTimeout(timerRef.current);
-    if (!query || query.length < 2) {
+    const reqIdRef = field === 'origin' ? originReqIdRef : destReqIdRef;
+    const suggQueryRef = field === 'origin' ? originSuggQueryRef : destSuggQueryRef;
+    const reqId = ++reqIdRef.current;
+
+    const trimmed = String(query || '').trim();
+    if (trimmed.length < 2) {
+      suggQueryRef.current = '';
       setter([]);
       showSetter(false);
       return;
     }
     timerRef.current = setTimeout(async () => {
-      const results = await searchPlaces(query);
+      const results = await searchPlaces(trimmed);
+      if (reqId !== reqIdRef.current) return;
+      suggQueryRef.current = trimmed;
       setter(results);
       showSetter(results.length > 0);
     }, 350);
@@ -338,10 +350,12 @@ export default function RouteNavigator({
     setOriginText(v);
     setOrigin(null);
     if (v.length < 2 && searchHistory.length > 0) {
+      originReqIdRef.current += 1;
+      originSuggQueryRef.current = '';
       setOriginSuggestions(searchHistory);
       setShowOriginSugg(true);
     } else {
-      debouncedSearch(v, setOriginSuggestions, setShowOriginSugg);
+      debouncedSearch('origin', v, setOriginSuggestions, setShowOriginSugg);
     }
   };
 
@@ -349,10 +363,12 @@ export default function RouteNavigator({
     setDestText(v);
     setDestination(null);
     if (v.length < 2 && searchHistory.length > 0) {
+      destReqIdRef.current += 1;
+      destSuggQueryRef.current = '';
       setDestSuggestions(searchHistory);
       setShowDestSugg(true);
     } else {
-      debouncedSearch(v, setDestSuggestions, setShowDestSugg);
+      debouncedSearch('dest', v, setDestSuggestions, setShowDestSugg);
     }
   };
 
@@ -446,16 +462,22 @@ export default function RouteNavigator({
 
   const handleSearch = async () => {
     if (isNavigating || resolvingSearch) return;
+    if (timerRef.current) clearTimeout(timerRef.current);
     fxSearchStart();
 
     let finalOrigin = origin;
     let finalDest = destination;
 
-    if ((!finalOrigin && originText.trim().length >= 2) || (!finalDest && destText.trim().length >= 2)) {
+    const originTrim = originText.trim();
+    const destTrim = destText.trim();
+
+    if ((!finalOrigin && originTrim.length >= 2) || (!finalDest && destTrim.length >= 2)) {
       setResolvingSearch(true);
       try {
-        if (!finalOrigin && originText.trim().length >= 2) {
-          const suggs = originSuggestions.length > 0 ? originSuggestions : await searchPlaces(originText.trim());
+        if (!finalOrigin && originTrim.length >= 2) {
+          const canReuseOrigin =
+            originSuggestions.length > 0 && originSuggQueryRef.current === originTrim;
+          const suggs = canReuseOrigin ? originSuggestions : await searchPlaces(originTrim);
           if (suggs?.length > 0) {
             const best = suggs[0];
             finalOrigin = { lat: best.lat, lng: best.lng };
@@ -466,8 +488,10 @@ export default function RouteNavigator({
             setShowOriginSugg(false);
           }
         }
-        if (!finalDest && destText.trim().length >= 2) {
-          const suggs = destSuggestions.length > 0 ? destSuggestions : await searchPlaces(destText.trim());
+        if (!finalDest && destTrim.length >= 2) {
+          const canReuseDest =
+            destSuggestions.length > 0 && destSuggQueryRef.current === destTrim;
+          const suggs = canReuseDest ? destSuggestions : await searchPlaces(destTrim);
           if (suggs?.length > 0) {
             const best = suggs[0];
             finalDest = { lat: best.lat, lng: best.lng };

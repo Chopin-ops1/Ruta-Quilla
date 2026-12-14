@@ -4,29 +4,29 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.4.9';
-export const LOCAL_ANDROID_VERSION_CODE = 18;
+export const LOCAL_APP_VERSION = '2.5.0';
+export const LOCAL_ANDROID_VERSION_CODE = 19;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.4.9 ya está disponible',
-  summary: 'Nuevo seguimiento interactivo de la meta de apoyo en Ko-fi y aplicación Android mucho más ligera al descargar.',
+  title: 'RutaQuilla 2.5.0 ya está disponible',
+  summary: 'Recomendaciones de buses más inteligentes para caminar menos, transbordos automáticos y búsqueda exacta de direcciones en el mapa.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-12-11',
+  publishedAt: '2026-12-14',
   highlights: [
     {
-      category: 'Comunidad',
-      text: 'Ahora puedes ver en tiempo real cuánto falta para cubrir los servidores mensuales y simular el impacto de tu aporte en Ko-fi.',
+      category: 'Mejores rutas',
+      text: 'Recomendaciones más inteligentes que priorizan caminar menos y llegar antes, mostrando solo las opciones realmente útiles.',
     },
     {
-      category: 'App más ligera',
-      text: 'Optimizamos el paquete de la app Android para que descargue y actualice mucho más rápido consumiendo menos datos.',
+      category: 'Transbordos',
+      text: 'Transbordos sugeridos cuando ningún bus directo te deja cerca, indicando dónde bajarte y qué segundo bus tomar.',
     },
     {
-      category: 'Experiencia',
-      text: 'Diseño renovado en la ventana de apoyo voluntario y recordatorios amigables para mantener el servicio gratuito.',
+      category: 'Direcciones exactas',
+      text: 'Ahora puedes buscar direcciones específicas (como "Calle 63B #38-15" o "Cra 60 #74-237") y ubicarlas directo en el mapa.',
     },
   ],
 };

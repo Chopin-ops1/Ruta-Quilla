@@ -18,6 +18,7 @@ const { isValidCoord } = require('../middleware/security');
 const { getAllPhysicalStops } = require('../services/transmetroStopsService');
 const { recordFunnelEvent } = require('../middleware/trafficTracker');
 const { synthesizeColombianVoice, VOICE_NAME } = require('../services/ttsService');
+const { haversineM } = require('../services/tripPlannerService');
 
 const BQ_CENTER = { lat: 10.9685, lng: -74.7813 };
 const BQ_BBOX = { west: -75.15, south: 10.78, east: -74.68, north: 11.12 };
@@ -89,14 +90,65 @@ function normalizeBarranquillaQuery(raw) {
   if (typeof raw !== 'string') return '';
   return raw
     .trim()
-    .replace(/\b(?:cra|kr|k)\.?(?=\s|$|\d)/gi, 'Carrera')
-    .replace(/\b(?:cll|cl)\.?(?=\s|$|\d)/gi, 'Calle')
+    .replace(/\b(?:cra|kra|cr|kr|k)\.?(?=\s|$|\d)/gi, 'Carrera')
+    .replace(/\b(?:clle|cll|cl)\.?(?=\s|$|\d)/gi, 'Calle')
     .replace(/\bav\.?(?=\s|$)/gi, 'Avenida')
     .replace(/\b(?:diag|dg)\.?(?=\s|$|\d)/gi, 'Diagonal')
-    .replace(/\b(?:transv|tv)\.?(?=\s|$|\d)/gi, 'Transversal')
+    .replace(/\b(?:transv|tv|tr)\.?(?=\s|$|\d)/gi, 'Transversal')
+    .replace(/\b(?:no|nro)\.?(?=\s|\d)|n[°º]/gi, ' ')
     .replace(/[#-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+const VIA_TYPE_MAP = {
+  calle: 'Calle',
+  cl: 'Calle',
+  cll: 'Calle',
+  clle: 'Calle',
+  carrera: 'Carrera',
+  cra: 'Carrera',
+  cr: 'Carrera',
+  kr: 'Carrera',
+  kra: 'Carrera',
+  k: 'Carrera',
+  diagonal: 'Diagonal',
+  dg: 'Diagonal',
+  diag: 'Diagonal',
+  transversal: 'Transversal',
+  tv: 'Transversal',
+  tr: 'Transversal',
+  transv: 'Transversal',
+  avenida: 'Avenida',
+  av: 'Avenida',
+};
+
+const CROSS_TYPE_MAP = {
+  Calle: 'Carrera',
+  Diagonal: 'Carrera',
+  Carrera: 'Calle',
+  Transversal: 'Calle',
+  Avenida: null,
+};
+
+function parseColombianAddress(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const match = s.match(
+    /^\s*(calle|clle|cll|cl|carrera|cra|kra|cr|kr|k|diagonal|diag|dg|transversal|transv|tv|tr|avenida|av)\.?\s+(\d+[a-z]?)(?:\s+(?:bis|sur|este|norte|oeste))?\s*(?:#|no\.?|n[°º]|nro\.?|\s)\s*(\d+[a-z]?)(?:\s*[-\s]\s*(\d+))?\b/i
+  );
+  if (!match) return null;
+  const viaType = VIA_TYPE_MAP[match[1].toLowerCase()];
+  if (!viaType) return null;
+  const viaNum = match[2].toUpperCase();
+  const crossNum = match[3].toUpperCase();
+  const houseNum = match[4] !== undefined ? parseInt(match[4], 10) : null;
+  return {
+    viaType,
+    viaNum,
+    crossNum,
+    houseNum: Number.isFinite(houseNum) ? houseNum : null,
+  };
 }
 
 function looksLikeStreetAddress(raw) {
@@ -239,6 +291,8 @@ async function searchArcGisPlaces(normalizedQuery, headers) {
           lat,
           lng,
           type: attrs.Addr_type || 'address',
+          matchType: attrs.Addr_type || 'address',
+          score: Number(c?.score) || 0,
           category: 'address',
           source: 'arcgis',
         };
@@ -273,7 +327,7 @@ async function geocodePlaces(req, res) {
 
     const normalized = normalizeBarranquillaQuery(trimmed);
     const isStreetQuery = looksLikeStreetAddress(trimmed);
-    const cacheKey = `${isStreetQuery ? 'st:' : 'pl:'}${normalized.toLowerCase()}`;
+    const cacheKey = `v2:${isStreetQuery ? 'st:' : 'pl:'}${normalized.toLowerCase()}`;
     const cached = getCachedValue(geocodeCache, cacheKey);
     if (cached) {
       return res.json({ success: true, cached: true, data: cached });
@@ -282,9 +336,68 @@ async function geocodePlaces(req, res) {
     let results = [];
     const headers = { 'User-Agent': 'RutaQuilla/2.0 (https://rutaquilla.me)' };
 
-    // Para direcciones colombianas exactas ("Calle 84 #46-20", "Cra 53 #76-50", "Calle 72 con Cra 43"): ArcGIS primero
+    // Para direcciones colombianas exactas ("Calle 63B #38-15", "Cra 60 #74-237"): ArcGIS + intersecciones
     if (isStreetQuery) {
-      results = await searchArcGisPlaces(normalized, headers);
+      const parsed = parseColombianAddress(trimmed);
+      const crossType = parsed ? CROSS_TYPE_MAP[parsed.viaType] : null;
+
+      if (parsed && parsed.crossNum && crossType) {
+        const crossInt = parseInt(parsed.crossNum, 10);
+        const int1Query = `${parsed.viaType} ${parsed.viaNum} & ${crossType} ${parsed.crossNum}`;
+        const int2Query = Number.isFinite(crossInt)
+          ? `${parsed.viaType} ${parsed.viaNum} & ${crossType} ${crossInt + 1}`
+          : null;
+
+        const [fullArc, int1Arc, int2Arc] = await Promise.all([
+          searchArcGisPlaces(normalized, headers),
+          searchArcGisPlaces(int1Query, headers),
+          int2Query ? searchArcGisPlaces(int2Query, headers) : Promise.resolve([]),
+        ]);
+
+        const exactPoints = fullArc.filter(
+          (r) => (r.matchType === 'PointAddress' || r.matchType === 'Subaddress') && r.score >= 90
+        );
+
+        const prioritized = [];
+        if (exactPoints.length > 0) {
+          prioritized.push(...exactPoints);
+        } else {
+          const int1 = int1Arc.find((r) => r.matchType === 'StreetInt' && r.score >= 90);
+          if (int1) {
+            const int2 = int2Arc.find((r) => r.matchType === 'StreetInt' && r.score >= 90);
+            let lat = int1.lat;
+            let lng = int1.lng;
+            if (
+              int2 &&
+              parsed.houseNum !== null &&
+              haversineM(int1.lat, int1.lng, int2.lat, int2.lng) < 300
+            ) {
+              const frac = Math.max(0, Math.min(0.85, parsed.houseNum / 100));
+              lat = int1.lat + frac * (int2.lat - int1.lat);
+              lng = int1.lng + frac * (int2.lng - int1.lng);
+            }
+
+            const canonicalName = `${parsed.viaType} ${parsed.viaNum} #${parsed.crossNum}${
+              parsed.houseNum !== null ? `-${parsed.houseNum}` : ''
+            }`;
+            prioritized.push({
+              displayName: canonicalName,
+              subtitle: `Aprox. ${parsed.viaType} ${parsed.viaNum} con ${crossType} ${parsed.crossNum}${
+                int1.subtitle ? ` · ${int1.subtitle}` : ''
+              }`,
+              lat,
+              lng,
+              type: 'address_interpolated',
+              category: 'address',
+              source: 'arcgis',
+            });
+          }
+        }
+
+        results = dedupeResults([...prioritized, ...fullArc, ...int1Arc], { tightRadius: true });
+      } else {
+        results = await searchArcGisPlaces(normalized, headers);
+      }
     }
 
     // 1. Geoapify (opcional si hay API key configurada)

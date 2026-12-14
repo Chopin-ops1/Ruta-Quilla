@@ -380,21 +380,65 @@ function RouteResultBarContent({
                   : `camina ${selectedOpt.boardPoint.walkDistance} m (~${selectedOpt.boardPoint.walkMinutes} min) al punto de subida`}
               </span>
             </div>
-            <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
-              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: routeCol }} />
-              <span>
-                <strong>2. En bus:</strong> ~{selectedOpt.busMinutes} min en {mainRouteName}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
-              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--carnaval)' }} />
-              <span>
-                <strong>3. Al bajar:</strong>{' '}
-                {selectedOpt.alightPoint.walkDistance < 45
-                  ? 'el bus te deja frente a tu destino'
-                  : `camina ${selectedOpt.alightPoint.walkDistance} m (~${selectedOpt.alightPoint.walkMinutes} min) hasta tu destino`}
-              </span>
-            </div>
+            {selectedOpt.isTransfer && selectedOpt.transfer ? (
+              <>
+                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                  <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: routeCol }} />
+                  <span>
+                    <strong>2. En bus:</strong> ~
+                    {Math.max(1, selectedOpt.busMinutes - (selectedOpt.transfer.secondBusMinutes || 0))} min en{' '}
+                    {selectedOpt.route.name || selectedOpt.route.nombre} y bájate en el punto de transbordo marcado en el mapa
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                  <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--brand)' }} />
+                  <span>
+                    <strong>3. Transbordo:</strong> camina {selectedOpt.transfer.walkDistance} m (~
+                    {selectedOpt.transfer.walkMinutes} min) y toma{' '}
+                    {selectedOpt.transfer.secondRoute?.codigo
+                      ? `[${selectedOpt.transfer.secondRoute.codigo}] `
+                      : ''}
+                    {selectedOpt.transfer.secondRoute?.name || 'siguiente bus'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                  <span
+                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    style={{ background: selectedOpt.transfer.secondRoute?.color || '#8B5CF6' }}
+                  />
+                  <span>
+                    <strong>4. En bus:</strong> ~{selectedOpt.transfer.secondBusMinutes} min
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                  <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--carnaval)' }} />
+                  <span>
+                    <strong>5. Al bajar:</strong>{' '}
+                    {selectedOpt.alightPoint.walkDistance < 45
+                      ? 'el bus te deja frente a tu destino'
+                      : `camina ${selectedOpt.alightPoint.walkDistance} m (~${selectedOpt.alightPoint.walkMinutes} min) hasta tu destino`}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                  <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: routeCol }} />
+                  <span>
+                    <strong>2. En bus:</strong> ~{selectedOpt.busMinutes} min en {mainRouteName}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                  <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--carnaval)' }} />
+                  <span>
+                    <strong>3. Al bajar:</strong>{' '}
+                    {selectedOpt.alightPoint.walkDistance < 45
+                      ? 'el bus te deja frente a tu destino'
+                      : `camina ${selectedOpt.alightPoint.walkDistance} m (~${selectedOpt.alightPoint.walkMinutes} min) hasta tu destino`}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
 
           {options.length > 1 && (
@@ -457,7 +501,7 @@ function RouteResultBarContent({
                               ~{opt.totalMinutes}m
                             </p>
                             <p style={{ fontSize: 10, color: 'var(--text-muted)', margin: '1px 0 0' }}>
-                              {opt.totalWalkMinutes}m a pie
+                              {opt.totalWalkMinutes} min a pie
                             </p>
                           </div>
                         </div>

@@ -360,46 +360,132 @@ function formatColombianAddress(rawAddr) {
 function looksLikeStreetQuery(raw) {
   const s = String(raw || '').trim();
   if (/\d+\s*#\s*\d+/.test(s)) return true;
-  return /\b(?:calle|cll|cl|carrera|cra|kr|k|diagonal|diag|dg|transversal|transv|tv|circular|via|vía)\s*\.?\s*\d+/i.test(s);
+  return /\b(?:calle|clle|cll|cl|carrera|cra|kra|cr|kr|k|diagonal|diag|dg|transversal|transv|tv|tr|circular|via|vía)\s*\.?\s*\d+/i.test(s);
+}
+
+const CLIENT_VIA_MAP = {
+  calle: 'Calle', cl: 'Calle', cll: 'Calle', clle: 'Calle',
+  carrera: 'Carrera', cra: 'Carrera', cr: 'Carrera', kr: 'Carrera', kra: 'Carrera', k: 'Carrera',
+  diagonal: 'Diagonal', dg: 'Diagonal', diag: 'Diagonal',
+  transversal: 'Transversal', tv: 'Transversal', tr: 'Transversal', transv: 'Transversal',
+  avenida: 'Avenida', av: 'Avenida',
+};
+
+const CLIENT_CROSS_MAP = {
+  Calle: 'Carrera', Diagonal: 'Carrera', Carrera: 'Calle', Transversal: 'Calle', Avenida: null,
+};
+
+function parseClientColombianAddress(raw) {
+  const s = String(raw || '').trim();
+  const match = s.match(
+    /^\s*(calle|clle|cll|cl|carrera|cra|kra|cr|kr|k|diagonal|diag|dg|transversal|transv|tv|tr|avenida|av)\.?\s+(\d+[a-z]?)(?:\s+(?:bis|sur|este|norte|oeste))?\s*(?:#|no\.?|n[°º]|nro\.?|\s)\s*(\d+[a-z]?)(?:\s*[-\s]\s*(\d+))?\b/i
+  );
+  if (!match) return null;
+  const viaType = CLIENT_VIA_MAP[match[1].toLowerCase()];
+  if (!viaType) return null;
+  const houseNum = match[4] !== undefined ? parseInt(match[4], 10) : null;
+  return {
+    viaType,
+    viaNum: match[2].toUpperCase(),
+    crossNum: match[3].toUpperCase(),
+    houseNum: Number.isFinite(houseNum) ? houseNum : null,
+  };
+}
+
+async function fetchArcGisCandidates(singleLine) {
+  const params = new URLSearchParams({
+    f: 'json',
+    SingleLine: `${singleLine}, Barranquilla, Atlantico, COL`,
+    location: `${BARRANQUILLA_CENTER.lng},${BARRANQUILLA_CENTER.lat}`,
+    searchExtent: BARRANQUILLA_VIEWBOX,
+    outFields: 'Match_addr,Addr_type,Nbrhd,City',
+    maxLocations: '6',
+    langCode: 'ES',
+  });
+  const res = await fetch(
+    `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?${params}`
+  );
+  const data = await res.json();
+  return (data.candidates || [])
+    .filter((c) => Number(c?.score) >= 75)
+    .map((c) => {
+      const lat = Number(c?.location?.y);
+      const lng = Number(c?.location?.x);
+      const attrs = c?.attributes || {};
+      const firstPart = String(attrs.Match_addr || c.address || '').split(',')[0].trim();
+      const displayName = formatColombianAddress(firstPart) || firstPart || singleLine;
+      const subtitle = [attrs.Nbrhd, attrs.City || 'Barranquilla'].filter(Boolean).join(', ') || 'Barranquilla, Atlántico';
+      return {
+        displayName,
+        subtitle,
+        lat,
+        lng,
+        type: attrs.Addr_type || 'address',
+        matchType: attrs.Addr_type || 'address',
+        score: Number(c?.score) || 0,
+        category: 'address',
+        source: 'arcgis',
+      };
+    })
+    .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng));
 }
 
 async function searchPlacesArcGis(query) {
   try {
     const normalized = query
-      .replace(/\b(?:cra|kr|k)\.?(?=\s|$|\d)/gi, 'Carrera')
-      .replace(/\b(?:cll|cl)\.?(?=\s|$|\d)/gi, 'Calle')
+      .replace(/\b(?:cra|kra|cr|kr|k)\.?(?=\s|$|\d)/gi, 'Carrera')
+      .replace(/\b(?:clle|cll|cl)\.?(?=\s|$|\d)/gi, 'Calle')
       .replace(/\bav\.?(?=\s|$)/gi, 'Avenida')
       .replace(/\b(?:diag|dg)\.?(?=\s|$|\d)/gi, 'Diagonal')
-      .replace(/\b(?:transv|tv)\.?(?=\s|$|\d)/gi, 'Transversal')
+      .replace(/\b(?:transv|tv|tr)\.?(?=\s|$|\d)/gi, 'Transversal')
+      .replace(/\b(?:no|nro)\.?(?=\s|\d)|n[°º]/gi, ' ')
       .replace(/[#-]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
-    const params = new URLSearchParams({
-      f: 'json',
-      SingleLine: `${normalized}, Barranquilla, Atlantico, COL`,
-      location: `${BARRANQUILLA_CENTER.lng},${BARRANQUILLA_CENTER.lat}`,
-      searchExtent: BARRANQUILLA_VIEWBOX,
-      outFields: 'Match_addr,Addr_type,Nbrhd,City',
-      maxLocations: '6',
-      langCode: 'ES',
-    });
-    const res = await fetch(
-      `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?${params}`
+    const parsed = parseClientColombianAddress(query);
+    const crossType = parsed ? CLIENT_CROSS_MAP[parsed.viaType] : null;
+    if (!parsed || !parsed.crossNum || !crossType) {
+      return await fetchArcGisCandidates(normalized);
+    }
+
+    const crossInt = parseInt(parsed.crossNum, 10);
+    const [fullArc, int1Arc, int2Arc] = await Promise.all([
+      fetchArcGisCandidates(normalized),
+      fetchArcGisCandidates(`${parsed.viaType} ${parsed.viaNum} & ${crossType} ${parsed.crossNum}`),
+      Number.isFinite(crossInt)
+        ? fetchArcGisCandidates(`${parsed.viaType} ${parsed.viaNum} & ${crossType} ${crossInt + 1}`)
+        : Promise.resolve([]),
+    ]);
+
+    const exactPoints = fullArc.filter(
+      (r) => (r.matchType === 'PointAddress' || r.matchType === 'Subaddress') && r.score >= 90
     );
-    const data = await res.json();
-    return (data.candidates || [])
-      .filter((c) => Number(c?.score) >= 75)
-      .map((c) => {
-        const lat = Number(c?.location?.y);
-        const lng = Number(c?.location?.x);
-        const attrs = c?.attributes || {};
-        const firstPart = String(attrs.Match_addr || c.address || '').split(',')[0].trim();
-        const displayName = formatColombianAddress(firstPart) || firstPart || normalized;
-        const subtitle = [attrs.Nbrhd, attrs.City || 'Barranquilla'].filter(Boolean).join(', ') || 'Barranquilla, Atlántico';
-        return { displayName, subtitle, lat, lng, type: attrs.Addr_type || 'address', category: 'address', source: 'arcgis' };
-      })
-      .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng));
+    const prioritized = [];
+    if (exactPoints.length > 0) {
+      prioritized.push(...exactPoints);
+    } else {
+      const int1 = int1Arc.find((r) => r.matchType === 'StreetInt' && r.score >= 90);
+      if (int1) {
+        const int2 = int2Arc.find((r) => r.matchType === 'StreetInt' && r.score >= 90);
+        let { lat, lng } = int1;
+        if (int2 && parsed.houseNum !== null && haversineM(int1.lat, int1.lng, int2.lat, int2.lng) < 300) {
+          const frac = Math.max(0, Math.min(0.85, parsed.houseNum / 100));
+          lat = int1.lat + frac * (int2.lat - int1.lat);
+          lng = int1.lng + frac * (int2.lng - int1.lng);
+        }
+        prioritized.push({
+          displayName: `${parsed.viaType} ${parsed.viaNum} #${parsed.crossNum}${parsed.houseNum !== null ? `-${parsed.houseNum}` : ''}`,
+          subtitle: `Aprox. ${parsed.viaType} ${parsed.viaNum} con ${crossType} ${parsed.crossNum}${int1.subtitle ? ` · ${int1.subtitle}` : ''}`,
+          lat,
+          lng,
+          type: 'address_interpolated',
+          category: 'address',
+          source: 'arcgis',
+        });
+      }
+    }
+    return [...prioritized, ...fullArc, ...int1Arc];
   } catch (err) {
     console.warn('Direct ArcGIS geocode failed:', err);
     return [];
@@ -447,9 +533,10 @@ export async function searchPlaces(query) {
     }
   }
 
-  // Merge local first + deduplicated remote (threshold más estricto en direcciones específicas)
-  const merged = [...localResults];
-  for (const rem of remoteResults) {
+  // Si es dirección específica, priorizar resultados geocodificados remotos sobre el catálogo local
+  const ordered = isStreet ? [...remoteResults, ...localResults] : [...localResults, ...remoteResults];
+  const merged = [];
+  for (const rem of ordered) {
     if (!rem || !Number.isFinite(rem.lat) || !Number.isFinite(rem.lng)) continue;
     const remNorm = normalizePlaceName(rem.displayName);
     const dupDist = rem.source === 'arcgis' || isStreet ? 30 : 90;
