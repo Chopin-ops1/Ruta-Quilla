@@ -28,6 +28,7 @@
   --caribe-soft: rgba(59, 139, 240, 0.14);
   --plate-bg: #14171C;
   --plate-fg: #FFC21A;
+  --fare-fg: #FFC21A;
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -66,12 +67,15 @@
   --subtle-border-strong: rgba(242, 239, 232, 0.14);
   --btn-text-color: #A3A9B4;
   --shadow-color: rgba(0, 0, 0, 0.35);
+  --window-inner: #DCE3EC;
+  --window-shade: #98A4B3;
 }
 
 /* Tema claro "Arena" */
 [data-theme="light"] {
   --plate-bg: #14171C;
   --plate-fg: #FFC21A;
+  --fare-fg: #9A6700;
   --brand-soft: rgba(255, 194, 26, 0.22);
   --mangle: #158A5B;
   --carnaval: #D63B40;
@@ -103,6 +107,8 @@
   --subtle-border-strong: rgba(20, 23, 28, 0.14);
   --btn-text-color: #4A5260;
   --shadow-color: rgba(20, 23, 28, 0.12);
+  --window-inner: #F8FAFC;
+  --window-shade: #CBD5E1;
 }
 
 @layer base {
@@ -884,7 +890,7 @@ textarea::placeholder,
 }
 
 .map-dock.live-nav-offset {
-  top: 108px;
+  top: calc(122px + env(safe-area-inset-top, 0px));
 }
 
 .map-dock-btn {
@@ -960,7 +966,7 @@ textarea::placeholder,
 }
 
 .map-layers-popover.live-nav-offset {
-  top: 196px;
+  top: calc(122px + env(safe-area-inset-top, 0px));
 }
 
 .map-layers-header {
@@ -1964,6 +1970,234 @@ textarea::placeholder,
   width: 45%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
   animation: rqGoalShimmer 2.4s ease-in-out infinite;
+}
+
+/* ---- Fase 1: Animaciones GPU-aceleradas de tránsito y navegación ---- */
+@keyframes rqRouteTrace {
+  0% {
+    stroke-dashoffset: 320;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rqRadarRing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes rqBellAlert {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  15% {
+    transform: rotate(14deg);
+  }
+  30% {
+    transform: rotate(-12deg);
+  }
+  45% {
+    transform: rotate(9deg);
+  }
+  60% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes rqWalkBob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes rqBusCruise {
+  0%, 100% {
+    transform: translateX(0) translateY(0);
+  }
+  25% {
+    transform: translateX(1.5px) translateY(-1px);
+  }
+  75% {
+    transform: translateX(-1px) translateY(0.5px);
+  }
+}
+
+.rq-route-trace {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 320;
+  animation: rqRouteTrace 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.rq-radar-ring {
+  animation: rqRadarRing 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.rq-bell-alert {
+  transform-origin: 50% 18%;
+  animation: rqBellAlert 1.15s ease-in-out infinite;
+  will-change: transform;
+}
+
+.rq-walk-bob {
+  animation: rqWalkBob 1.3s ease-in-out infinite;
+  will-change: transform;
+}
+
+.rq-bus-cruise {
+  animation: rqBusCruise 1.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes rqWindowPanelPulse {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.97);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes rqWindowGlow {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.06);
+  }
+}
+
+.rq-vp-1,
+.rq-vp-2,
+.rq-vp-3,
+.rq-vp-4,
+.rq-vp-5 {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+.rq-vp-1 { animation: rqWindowPanelPulse 2.4s ease-in-out 0s infinite; }
+.rq-vp-2 { animation: rqWindowPanelPulse 2.4s ease-in-out 0.3s infinite; }
+.rq-vp-3 { animation: rqWindowPanelPulse 2.4s ease-in-out 0.6s infinite; }
+.rq-vp-4 { animation: rqWindowPanelPulse 2.4s ease-in-out 0.9s infinite; }
+.rq-vp-5 { animation: rqWindowPanelPulse 2.4s ease-in-out 1.2s infinite; }
+
+.rq-window-glow {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: rqWindowGlow 2.8s ease-in-out infinite;
+}
+
+@keyframes rqLedSweep {
+  0% {
+    transform: translate(-120px, 120px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate(120px, -120px);
+    opacity: 0;
+  }
+}
+
+.rq-led-sweep {
+  animation: rqLedSweep 2.9s cubic-bezier(0.35, 0.1, 0.35, 0.9) infinite;
+  will-change: transform, opacity;
+}
+
+/* ---- Modo Navegación Interactivo 3D (Google Maps + Señalética v4) ---- */
+.rq-nav-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.rq-nav-pill-btn:hover {
+  background: var(--bg-card);
+  border-color: var(--brand);
+  transform: translateY(-1px);
+}
+
+.rq-nav-pill-btn.active {
+  background: var(--plate-bg);
+  color: var(--plate-fg);
+  border-color: rgba(255, 194, 26, 0.45);
+}
+
+.rq-nav-chevron-puck {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.rq-nav-chevron-halo {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(59, 139, 240, 0.34) 0%, rgba(59, 139, 240, 0) 72%);
+  animation: rqRadarRing 2.2s ease-out infinite;
+  pointer-events: none;
+}
+
+.rq-nav-chevron-cone {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 32px;
+  height: 28px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(59, 139, 240, 0.0) 0%, rgba(59, 139, 240, 0.36) 100%);
+  clip-path: polygon(50% 100%, 6% 0%, 94% 0%);
+  pointer-events: none;
+}
+
+.rq-nav-steps-list {
+  max-height: 36vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 @media (prefers-reduced-motion: reduce) {

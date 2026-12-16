@@ -1,28 +1,40 @@
 /**
  * ============================================
- * RutaQuilla - Live Navigation v2 (Waze-style)
+ * RutaQuilla - Live Navigation v3 (G1 + Google Maps Interactive HUD)
  * ============================================
  *
- * Navegación en tiempo real para transporte público
- * en Barranquilla (buses sin paradas fijas).
- *
- * Fases:
- * 1. WALKING_TO_BOARD — Caminando al punto de subida (paso a paso por calles)
- * 2. WAITING_FOR_BUS  — Esperando el bus en el punto
- * 3. RIDING_BUS       — Viajando en el bus (detección automática + alertas progresivas)
- * 4. ALERT_ALIGHT     — ¡Hora de bajarse! (notificación + voz + vibración)
- * 5. WALKING_TO_DEST  — Caminando al destino final (paso a paso por calles)
- * 6. ARRIVED          — ¡Llegaste!
+ * Navegación en tiempo real para transporte público en Barranquilla:
+ * - Banner superior de maniobra con ícono de giro real, vía y distancia
+ * - Cajón desplegable interactivo de pasos (tocar un paso enfoca el mapa)
+ * - Cockpit inferior G1 con pista viva de 3 etapas y acciones en 1 fila
  */
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { motion as Motion, AnimatePresence } from 'motion/react';
 import {
-  Footprints, Bus, MapPin,
-  Clock, CheckCircle2,
-  Volume2, VolumeX, BellRing,
-  CornerDownRight, X,
+  Footprints,
+  Bus,
+  MapPin,
+  Clock,
+  CheckCircle2,
+  Volume2,
+  VolumeX,
+  BellRing,
+  X,
+  ArrowUp,
+  ArrowUpLeft,
+  ArrowUpRight,
+  CornerUpLeft,
+  CornerUpRight,
+  RotateCcw,
+  Flag,
+  ListOrdered,
+  ChevronUp,
+  ChevronDown,
+  Check,
+  Navigation,
 } from 'lucide-react';
-import { fxBoardBus, fxAlightAlert, fxArrived } from '../utils/soundAndHaptics';
+import { fxBoardBus, fxAlightAlert, fxArrived, fxTap } from '../utils/soundAndHaptics';
 import { getEffectiveRouteFare, formatCop } from '../utils/colombiaFare';
 import { getWalkingRoute, reverseGeocode } from '../services/routingService';
 import {
@@ -130,6 +142,36 @@ function lowerFirst(str) {
   return s.charAt(0).toLowerCase() + s.slice(1);
 }
 
+function formatMetricMeters(meters) {
+  if (!Number.isFinite(meters)) return null;
+  if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
+  return `${Math.max(0, Math.round(meters))} m`;
+}
+
+function getManeuverIcon(maneuver, size = 20) {
+  switch (maneuver) {
+    case 'left':
+    case 'sharp-left':
+      return <CornerUpLeft size={size} />;
+    case 'slight-left':
+      return <ArrowUpLeft size={size} />;
+    case 'right':
+    case 'sharp-right':
+      return <CornerUpRight size={size} />;
+    case 'slight-right':
+      return <ArrowUpRight size={size} />;
+    case 'uturn':
+    case 'roundabout':
+      return <RotateCcw size={size} />;
+    case 'arrive':
+      return <Flag size={size} />;
+    case 'depart':
+    case 'straight':
+    default:
+      return <ArrowUp size={size} />;
+  }
+}
+
 // Request wake lock to keep screen on
 async function requestWakeLock() {
   try {
@@ -144,13 +186,16 @@ export default function LiveNavigation({
   navigationOption,   // The selected route option from navigateRoute
   origin,             // {lat, lng}
   destination,        // {lat, lng}
-  userPosition,       // {lat, lng, accuracy, speed?, timestamp?}
+  userPosition,       // {lat, lng, accuracy, speed?, heading?, timestamp?}
   onCancel,           // Callback to exit live nav
   onPhaseChange,      // Callback when phase changes (for MapComponent)
+  onNavStateChange,   // Callback con { phase, walkCoords, activeStep, targetPoint } para cámara 3D
+  onFocusStep,        // Callback cuando el usuario toca un paso para inspeccionarlo en el mapa
 }) {
   const [phase, setPhase] = useState(PHASE.WALKING_TO_BOARD);
   const [soundEnabled, setSoundEnabled] = useState(() => isVoiceEnabled());
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [stepsOpen, setStepsOpen] = useState(false);
 
   // Active walking guide (used in WALKING_TO_BOARD or WALKING_TO_DEST)
   const [walkGuide, setWalkGuide] = useState({ coords: [], steps: [], distance: null, phaseKey: null });
@@ -158,6 +203,9 @@ export default function LiveNavigation({
   const [boardWalkRealDist, setBoardWalkRealDist] = useState(null);
   const [destWalkRealDist, setDestWalkRealDist] = useState(null);
   const [alightFirstWalkStep, setAlightFirstWalkStep] = useState(null);
+  const [alightWalkSteps, setAlightWalkSteps] = useState([]);
+  const [boardLabel, setBoardLabel] = useState(() => navigationOption?.boardPoint?.nearestStop?.nombre || '');
+  const [alightLabel, setAlightLabel] = useState(() => navigationOption?.alightPoint?.nearestStop?.nombre || 'tu parada');
 
   const wakeLockRef = useRef(null);
   const timerRef = useRef(null);
@@ -232,6 +280,73 @@ export default function LiveNavigation({
   useEffect(() => {
     onPhaseChange?.(phase);
   }, [phase, onPhaseChange]);
+
+  // Resolver nombres de calles reales para abordaje y descenso
+  useEffect(() => {
+    let cancelled = false;
+    if (Number.isFinite(boardLat) && Number.isFinite(boardLng)) {
+      reverseGeocode(boardLat, boardLng)
+        .then((resolved) => {
+          if (!cancelled && resolved && resolved !== 'Ubicación en el mapa') {
+            setBoardLabel((prev) => prev || resolved);
+          }
+        })
+        .catch(() => {});
+    }
+    if (Number.isFinite(alightLat) && Number.isFinite(alightLng)) {
+      reverseGeocode(alightLat, alightLng)
+        .then((resolved) => {
+          if (!cancelled && resolved && resolved !== 'Ubicación en el mapa') {
+            alightLabelRef.current = resolved;
+            setAlightLabel((prev) => (prev && prev !== 'tu parada' ? prev : resolved));
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [boardLat, boardLng, alightLat, alightLng]);
+
+  // Sincronizar contexto activo con MapComponent para cámara 3D estilo Google Maps
+  useEffect(() => {
+    if (!onNavStateChange) return;
+    const hasActiveWalk = walkGuide.phaseKey === phase;
+    const activeStep =
+      hasActiveWalk && walkGuide.steps.length > 0
+        ? walkGuide.steps[nextStepIdx] || walkGuide.steps[walkGuide.steps.length - 1]
+        : null;
+    const targetPoint =
+      phase === PHASE.WALKING_TO_BOARD || phase === PHASE.WAITING_FOR_BUS
+        ? Number.isFinite(boardLat) && Number.isFinite(boardLng)
+          ? { lat: boardLat, lng: boardLng }
+          : null
+        : phase === PHASE.RIDING_BUS || phase === PHASE.ALERT_ALIGHT
+        ? Number.isFinite(alightLat) && Number.isFinite(alightLng)
+          ? { lat: alightLat, lng: alightLng }
+          : null
+        : phase === PHASE.WALKING_TO_DEST && Number.isFinite(destination?.lat) && Number.isFinite(destination?.lng)
+        ? { lat: destination.lat, lng: destination.lng }
+        : null;
+
+    onNavStateChange({
+      phase,
+      walkCoords: hasActiveWalk ? walkGuide.coords : [],
+      activeStep,
+      targetPoint,
+    });
+  }, [
+    onNavStateChange,
+    phase,
+    walkGuide,
+    nextStepIdx,
+    boardLat,
+    boardLng,
+    alightLat,
+    alightLng,
+    destination?.lat,
+    destination?.lng,
+  ]);
 
   const toggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
@@ -324,7 +439,9 @@ export default function LiveNavigation({
         getWalkingRoute(alightLat, alightLng, destination.lat, destination.lng)
           .then((res) => {
             alightWalkPrefetchRef.current = res;
-            const firstStep = res?.steps?.[0]?.verbal || null;
+            const prefSteps = res?.steps || [];
+            setAlightWalkSteps(prefSteps);
+            const firstStep = prefSteps?.[0]?.verbal || null;
             setAlightFirstWalkStep(firstStep);
             if (Number.isFinite(res?.distance)) {
               setDestWalkRealDist(Math.round(res.distance));
@@ -649,7 +766,17 @@ export default function LiveNavigation({
     enterWalkingToDest,
   ]);
 
+  const handleConfirmArrivedAtStop = () => {
+    fxTap();
+    setPhase(PHASE.WAITING_FOR_BUS);
+    if (soundEnabled) {
+      fxBoardBus();
+      speak(`Llegaste al punto de abordaje. Espera el bus ${routeName}.`, { interrupt: true, clipKey: 'waiting_bus' });
+    }
+  };
+
   const handleConfirmBoarded = () => {
+    fxTap();
     setPhase(PHASE.RIDING_BUS);
     enterRidingBus();
     if (soundEnabled) {
@@ -659,6 +786,7 @@ export default function LiveNavigation({
   };
 
   const handleConfirmAlighted = () => {
+    fxTap();
     clearNativeNavTarget();
     setPhase(PHASE.WALKING_TO_DEST);
     const distNum = Number.isFinite(distToDest)
@@ -671,7 +799,18 @@ export default function LiveNavigation({
     }
   };
 
+  const handleConfirmArrivedDest = () => {
+    fxTap();
+    clearNativeNavTarget();
+    setPhase(PHASE.ARRIVED);
+    if (soundEnabled) {
+      fxArrived();
+      speak('Has llegado a tu destino. Que tengas un excelente día.', { interrupt: true, clipKey: 'arrived' });
+    }
+  };
+
   const handleCancelClick = () => {
+    fxTap();
     clearNativeNavTarget();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
@@ -687,94 +826,389 @@ export default function LiveNavigation({
     return `${m}:${sec.toString().padStart(2, '0')}`;
   };
 
-  const activeWalkInstruction =
-    walkGuide.phaseKey === phase && walkGuide.steps.length > 0
-      ? (walkGuide.steps[nextStepIdx] || walkGuide.steps[walkGuide.steps.length - 1])?.instruction
+  const hasActiveWalkSteps = walkGuide.phaseKey === phase && walkGuide.steps.length > 0;
+  const activeWalkStep = hasActiveWalkSteps
+    ? walkGuide.steps[nextStepIdx] || walkGuide.steps[walkGuide.steps.length - 1]
+    : null;
+  const upcomingWalkStep =
+    hasActiveWalkSteps && nextStepIdx + 1 < walkGuide.steps.length
+      ? walkGuide.steps[nextStepIdx + 1]
       : null;
+
+  const distToTurnMeters = (() => {
+    if (!activeWalkStep) {
+      return phase === PHASE.WALKING_TO_BOARD ? distToBoard : distToDest;
+    }
+    if (userPosition && Number.isFinite(activeWalkStep.lat) && Number.isFinite(activeWalkStep.lng)) {
+      const straightToStep = haversineM(
+        userPosition.lat,
+        userPosition.lng,
+        activeWalkStep.lat,
+        activeWalkStep.lng
+      );
+      if (straightToStep <= 12 && Number(activeWalkStep.distance) > 10) {
+        return Math.round(activeWalkStep.distance);
+      }
+      return Math.round(straightToStep);
+    }
+    if (Number.isFinite(activeWalkStep.distance) && activeWalkStep.distance > 0) {
+      return Math.round(activeWalkStep.distance);
+    }
+    return phase === PHASE.WALKING_TO_BOARD ? distToBoard : distToDest;
+  })();
 
   const getPhaseConfig = () => {
     switch (phase) {
       case PHASE.WALKING_TO_BOARD:
         return {
-          icon: <Footprints size={18} />,
+          badge: 'A PIE AL PARADERO',
+          icon: getManeuverIcon(activeWalkStep?.maneuver || 'depart', 21),
           color: 'var(--caribe)',
           bgColor: 'var(--caribe-soft)',
-          borderColor: 'color-mix(in srgb, var(--caribe) 40%, var(--border-color))',
-          title: 'Camina al punto de subida',
-          subtitle: distToBoard !== null ? `${distToBoard} m restantes · ~${Math.max(1, Math.ceil(distToBoard / 80))} min` : 'Calculando...',
-          instruction: activeWalkInstruction || `Dirígete hacia la ruta ${routeName}`,
+          borderColor: 'color-mix(in srgb, var(--caribe) 45%, var(--border-color))',
+          title: activeWalkStep?.instruction || `Dirígete al punto de abordaje`,
+          subtitle: boardLabel
+            ? `Hacia ${boardLabel}${distToBoard !== null ? ` · ${formatMetricMeters(distToBoard)} totales` : ''}`
+            : distToBoard !== null
+            ? `${formatMetricMeters(distToBoard)} totales · ~${Math.max(1, Math.ceil(distToBoard / 80))} min`
+            : `Rumbo a ruta ${routeName}`,
+          nextLine: upcomingWalkStep
+            ? `Luego: ${upcomingWalkStep.instruction}`
+            : `Aborda ${routeName} al llegar al punto marcado`,
+          heroMetric: formatMetricMeters(distToTurnMeters),
+          actionLabel: 'Ya estoy en el paradero',
+          actionType: 'arrivedStop',
+          actionTone: 'caribe',
         };
       case PHASE.WAITING_FOR_BUS:
         return {
-          icon: <Bus size={18} />,
+          badge: 'ESPERA EL BUS',
+          icon: <Bus size={20} />,
           color: routeColor,
           bgColor: 'var(--brand-soft)',
           borderColor: routeColor,
-          title: `Espera el bus ${routeName}`,
-          subtitle: 'Ya estás en el punto de abordaje',
-          instruction: 'Confirma abajo cuando subas al vehículo (o se detectará al avanzar)',
+          title: `Espera ${routeName}`,
+          subtitle: boardLabel ? `Paradero: ${boardLabel}` : 'Ya estás en el punto de abordaje',
+          nextLine: 'Confirma cuando subas o se detectará al avanzar',
+          heroMetric: 'Aquí',
           actionLabel: 'Ya subí al bus',
           actionType: 'board',
+          actionTone: 'brand',
         };
       case PHASE.RIDING_BUS:
         return {
-          icon: <Bus size={18} />,
+          badge: 'EN RUTA',
+          icon: <Bus size={20} />,
           color: routeColor,
           bgColor: 'var(--mangle-soft)',
           borderColor: 'color-mix(in srgb, var(--mangle) 45%, var(--border-color))',
-          title: `En ruta ${routeName}`,
-          subtitle: distToAlight !== null
-            ? distToAlight > 500
-              ? `Baja en ~${Math.max(1, Math.ceil(distToAlight / 250))} min (${distToAlight} m)`
-              : `Casi llegas · ${distToAlight} m al descenso`
-            : 'Viajando...',
-          instruction: distToAlight !== null && distToAlight < 500
-            ? 'Prepárate para solicitar la parada'
-            : 'Te avisaremos por voz y notificación antes de tu parada',
+          title: distToAlight !== null && distToAlight < 500
+            ? 'Prepárate para solicitar parada'
+            : `Viajando en ${routeName}`,
+          subtitle: alightLabel && alightLabel !== 'tu parada'
+            ? `Descenso en ${alightLabel}`
+            : 'Te avisaremos por voz antes de bajar',
+          nextLine: distToAlight !== null
+            ? `Faltan ${formatMetricMeters(distToAlight)} (~${Math.max(1, Math.ceil(distToAlight / 250))} min)`
+            : 'Siguiendo recorrido del bus...',
+          heroMetric: distToAlight !== null ? formatMetricMeters(distToAlight) : '~' + (navigationOption?.busMinutes || '?') + 'm',
+          actionLabel: 'Ya me bajé del bus',
+          actionType: 'alight',
+          actionTone: 'ghost',
         };
       case PHASE.ALERT_ALIGHT:
         return {
-          icon: <BellRing size={18} />,
+          badge: 'SOLICITA PARADA',
+          icon: <BellRing size={20} />,
           color: 'var(--carnaval)',
           bgColor: 'var(--carnaval-soft)',
           borderColor: 'var(--carnaval)',
           title: '¡Solicita la parada ahora!',
-          subtitle: `Estás a ${distToAlight ?? '?'} m del punto de descenso`,
-          instruction: 'Toca el timbre o avisa al conductor para bajar',
+          subtitle: alightLabel && alightLabel !== 'tu parada'
+            ? `Baja en ${alightLabel}`
+            : 'Toca el timbre o avisa al conductor',
+          nextLine: alightFirstWalkStep
+            ? `Al bajar: ${lowerFirst(alightFirstWalkStep)}`
+            : 'Confirma cuando estés en el andén',
+          heroMetric: distToAlight !== null ? formatMetricMeters(distToAlight) : 'Ahora',
           actionLabel: 'Ya me bajé',
           actionType: 'alight',
+          actionTone: 'carnaval',
           pulse: true,
         };
       case PHASE.WALKING_TO_DEST:
         return {
-          icon: <MapPin size={18} />,
+          badge: 'CAMINO AL DESTINO',
+          icon: getManeuverIcon(activeWalkStep?.maneuver || 'straight', 21),
           color: 'var(--carnaval)',
           bgColor: 'var(--carnaval-soft)',
-          borderColor: 'color-mix(in srgb, var(--carnaval) 40%, var(--border-color))',
-          title: 'Camina hacia tu destino',
-          subtitle: distToDest !== null ? `${distToDest} m restantes · ~${Math.max(1, Math.ceil(distToDest / 80))} min` : 'Calculando...',
-          instruction: activeWalkInstruction || 'Sigue el trazado peatonal hasta tu llegada',
+          borderColor: 'color-mix(in srgb, var(--carnaval) 45%, var(--border-color))',
+          title: activeWalkStep?.instruction || 'Camina hacia tu destino',
+          subtitle: distToDest !== null
+            ? `${formatMetricMeters(distToDest)} restantes · ~${Math.max(1, Math.ceil(distToDest / 80))} min`
+            : 'Calculando ruta peatonal...',
+          nextLine: upcomingWalkStep
+            ? `Luego: ${upcomingWalkStep.instruction}`
+            : 'Sigue el trazado punteado rojo hasta la meta',
+          heroMetric: formatMetricMeters(distToTurnMeters),
+          actionLabel: 'Ya llegué',
+          actionType: 'arrivedDest',
+          actionTone: 'mangle-outline',
         };
       case PHASE.ARRIVED:
         return {
-          icon: <CheckCircle2 size={18} />,
+          badge: 'VIAJE COMPLETADO',
+          icon: <CheckCircle2 size={20} />,
           color: 'var(--mangle)',
           bgColor: 'var(--mangle-soft)',
           borderColor: 'var(--mangle)',
-          title: 'Llegaste a tu destino',
-          subtitle: `Tiempo total: ${formatTime(elapsedSeconds)}`,
-          instruction: 'Recorrido finalizado',
-          actionLabel: 'Finalizar navegación',
+          title: '¡Llegaste a tu destino!',
+          subtitle: `Duración total: ${formatTime(elapsedSeconds)}`,
+          nextLine: 'Gracias por viajar con RutaQuilla',
+          heroMetric: 'Meta',
+          actionLabel: 'Finalizar viaje',
           actionType: 'finish',
+          actionTone: 'mangle',
         };
       default:
-        return { icon: null, color: 'var(--text-muted)', bgColor: 'transparent', borderColor: 'var(--border-color)', title: '', subtitle: '', instruction: '' };
+        return {
+          badge: 'NAVEGACIÓN',
+          icon: null,
+          color: 'var(--text-muted)',
+          bgColor: 'transparent',
+          borderColor: 'var(--border-color)',
+          title: '',
+          subtitle: '',
+          nextLine: '',
+          heroMetric: null,
+        };
     }
   };
 
   const config = getPhaseConfig();
   const boardChipDist = boardWalkRealDist ?? navigationOption?.boardPoint?.walkDistance;
   const destChipDist = destWalkRealDist ?? navigationOption?.alightPoint?.walkDistance;
+
+  const iconMotionClass =
+    phase === PHASE.WALKING_TO_BOARD || phase === PHASE.WALKING_TO_DEST
+      ? 'rq-walk-bob'
+      : phase === PHASE.RIDING_BUS
+      ? 'rq-bus-cruise'
+      : phase === PHASE.ALERT_ALIGHT
+      ? 'rq-bell-alert'
+      : '';
+
+  const stageIdx =
+    phase === PHASE.WALKING_TO_BOARD
+      ? 0
+      : phase === PHASE.WAITING_FOR_BUS || phase === PHASE.RIDING_BUS || phase === PHASE.ALERT_ALIGHT
+      ? 1
+      : phase === PHASE.WALKING_TO_DEST
+      ? 2
+      : 3;
+
+  const boardStepPct = (() => {
+    if (stageIdx > 0) return 100;
+    const total = Number(boardChipDist) || 0;
+    if (total <= 0 || distToBoard === null) return 22;
+    return Math.max(15, Math.min(100, Math.round(((total - distToBoard) / total) * 100)));
+  })();
+
+  const busStepPct = (() => {
+    if (stageIdx > 1) return 100;
+    if (stageIdx < 1) return 0;
+    if (phase === PHASE.WAITING_FOR_BUS) return 18;
+    if (phase === PHASE.ALERT_ALIGHT) return 92;
+    return 56;
+  })();
+
+  const destStepPct = (() => {
+    if (stageIdx > 2) return 100;
+    if (stageIdx < 2) return 0;
+    const total = Number(destChipDist) || 0;
+    if (total <= 0 || distToDest === null) return 25;
+    return Math.max(15, Math.min(100, Math.round(((total - distToDest) / total) * 100)));
+  })();
+
+  const timelineSteps = useMemo(() => {
+    const items = [];
+    if (phase === PHASE.WALKING_TO_BOARD && walkGuide.phaseKey === PHASE.WALKING_TO_BOARD && walkGuide.steps.length > 0) {
+      walkGuide.steps.forEach((st, idx) => {
+        items.push({
+          key: `walk-board-${idx}`,
+          kind: 'walk',
+          maneuver: st.maneuver,
+          title: st.instruction,
+          sub: st.streetName || (idx === 0 ? 'Tramo inicial a pie' : ''),
+          dist: formatMetricMeters(st.distance),
+          done: idx < nextStepIdx,
+          active: idx === nextStepIdx,
+          lat: st.lat,
+          lng: st.lng,
+          color: 'var(--caribe)',
+        });
+      });
+    } else {
+      items.push({
+        key: 'stage-walk-board',
+        kind: 'walk',
+        maneuver: 'depart',
+        title:
+          (boardChipDist ?? 999) < 35
+            ? 'Camina unos pasos al punto de abordaje'
+            : `Camina ${formatMetricMeters(boardChipDist)} al punto de abordaje`,
+        sub: boardLabel || '',
+        dist: boardChipDist != null ? formatMetricMeters(boardChipDist) : null,
+        done: stageIdx > 0,
+        active: false,
+        lat: boardLat,
+        lng: boardLng,
+        color: 'var(--caribe)',
+      });
+    }
+
+    items.push({
+      key: 'stage-board',
+      kind: 'bus',
+      title: `Aborda ${navigationOption?.route?.codigo ? `[${navigationOption.route.codigo}] ` : ''}${routeName}`,
+      sub: boardLabel ? `Paradero: ${boardLabel}` : 'Punto de subida marcado',
+      dist: `~${navigationOption?.busMinutes || '?'} min`,
+      done: stageIdx > 1,
+      active: phase === PHASE.WAITING_FOR_BUS || phase === PHASE.RIDING_BUS || phase === PHASE.ALERT_ALIGHT,
+      lat: boardLat,
+      lng: boardLng,
+      color: routeColor,
+    });
+
+    items.push({
+      key: 'stage-alight',
+      kind: 'alight',
+      title: 'Baja del bus',
+      sub: alightLabel && alightLabel !== 'tu parada' ? alightLabel : 'Punto de descenso marcado',
+      dist: 'Parada',
+      done: stageIdx > 1 && phase !== PHASE.ALERT_ALIGHT,
+      active: phase === PHASE.ALERT_ALIGHT,
+      lat: alightLat,
+      lng: alightLng,
+      color: 'var(--carnaval)',
+    });
+
+    const destSteps =
+      phase === PHASE.WALKING_TO_DEST && walkGuide.phaseKey === PHASE.WALKING_TO_DEST && walkGuide.steps.length > 0
+        ? walkGuide.steps
+        : alightWalkSteps;
+
+    if (destSteps.length > 0) {
+      destSteps.forEach((st, idx) => {
+        const inDestWalk = phase === PHASE.WALKING_TO_DEST;
+        items.push({
+          key: `walk-dest-${idx}`,
+          kind: 'walk',
+          maneuver: st.maneuver,
+          title: st.instruction,
+          sub: st.streetName || '',
+          dist: formatMetricMeters(st.distance),
+          done: stageIdx > 2 || (inDestWalk && idx < nextStepIdx),
+          active: inDestWalk && idx === nextStepIdx,
+          lat: st.lat,
+          lng: st.lng,
+          color: 'var(--carnaval)',
+        });
+      });
+    } else {
+      items.push({
+        key: 'stage-walk-dest',
+        kind: 'arrive',
+        maneuver: 'arrive',
+        title:
+          destChipDist != null && destChipDist < 45
+            ? 'El bus te deja frente a tu destino'
+            : `Camina ${formatMetricMeters(destChipDist ?? 0)} hasta tu destino`,
+        sub: '',
+        dist: destChipDist != null ? formatMetricMeters(destChipDist) : null,
+        done: phase === PHASE.ARRIVED,
+        active: phase === PHASE.WALKING_TO_DEST,
+        lat: destination?.lat,
+        lng: destination?.lng,
+        color: 'var(--mangle)',
+      });
+    }
+
+    return items;
+  }, [
+    phase,
+    walkGuide,
+    nextStepIdx,
+    boardChipDist,
+    boardLabel,
+    boardLat,
+    boardLng,
+    stageIdx,
+    navigationOption,
+    routeName,
+    routeColor,
+    alightLabel,
+    alightLat,
+    alightLng,
+    alightWalkSteps,
+    destChipDist,
+    destination,
+  ]);
+
+  const fareFormatted = formatCop(
+    navigationOption?.isTransfer
+      ? navigationOption?.route?.fare || getEffectiveRouteFare(navigationOption?.route)
+      : getEffectiveRouteFare(navigationOption?.route)
+  );
+
+  const triggerPrimaryAction = () => {
+    if (config.actionType === 'arrivedStop') handleConfirmArrivedAtStop();
+    else if (config.actionType === 'board') handleConfirmBoarded();
+    else if (config.actionType === 'alight') handleConfirmAlighted();
+    else if (config.actionType === 'arrivedDest') handleConfirmArrivedDest();
+    else if (config.actionType === 'finish') handleCancelClick();
+  };
+
+  const primaryActionStyle = (() => {
+    switch (config.actionTone) {
+      case 'brand':
+        return {
+          background: 'var(--brand)',
+          color: 'var(--brand-ink)',
+          border: '1px solid rgba(255,255,255,0.12)',
+        };
+      case 'carnaval':
+        return {
+          background: 'var(--carnaval)',
+          color: '#FFFFFF',
+          border: '1px solid rgba(255,255,255,0.14)',
+        };
+      case 'mangle':
+        return {
+          background: 'var(--mangle)',
+          color: '#FFFFFF',
+          border: '1px solid rgba(255,255,255,0.14)',
+        };
+      case 'caribe':
+        return {
+          background: 'var(--caribe-soft)',
+          color: 'var(--caribe)',
+          border: '1px solid color-mix(in srgb, var(--caribe) 40%, var(--border-color))',
+        };
+      case 'mangle-outline':
+        return {
+          background: 'var(--mangle-soft)',
+          color: 'var(--mangle)',
+          border: '1px solid color-mix(in srgb, var(--mangle) 42%, var(--border-color))',
+        };
+      default:
+        return {
+          background: 'var(--bg-card)',
+          color: 'var(--text-primary)',
+          border: '1px solid var(--border-color)',
+        };
+    }
+  })();
 
   return (
     <div
@@ -787,20 +1221,23 @@ export default function LiveNavigation({
         pointerEvents: 'none',
       }}
     >
-      {/* Banner superior Modo GO */}
+      {/* Banner superior interactivo estilo Google Maps + Señalética v4 */}
       <div
         style={{
           position: 'fixed',
-          top: 62,
+          top: 'calc(10px + env(safe-area-inset-top, 0px))',
           left: '50%',
           transform: 'translateX(-50%)',
           zIndex: 1300,
           width: 'calc(100% - 16px)',
-          maxWidth: 440,
+          maxWidth: 448,
           pointerEvents: 'auto',
         }}
       >
-        <div
+        <Motion.div
+          initial={{ opacity: 0, y: -16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 28 }}
           className={`rq-sheet ${config.pulse ? 'animate-pulse-border' : ''}`}
           style={{
             borderRadius: 14,
@@ -811,62 +1248,355 @@ export default function LiveNavigation({
         >
           <div style={{ padding: '10px 12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {/* Caja de ícono de maniobra real / fase */}
               <div
                 style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 9,
+                  position: 'relative',
+                  width: 42,
+                  height: 42,
+                  borderRadius: 11,
                   flexShrink: 0,
                   background: config.bgColor,
-                  border: '1px solid var(--border-color)',
+                  border: `1px solid color-mix(in srgb, ${config.color} 32%, var(--border-color))`,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: config.color,
                 }}
               >
-                {config.icon}
+                {phase === PHASE.WAITING_FOR_BUS && (
+                  <span
+                    className="rq-radar-ring"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: 11,
+                      border: `2px solid ${config.color}`,
+                      pointerEvents: 'none',
+                    }}
+                  />
+                )}
+                {phase === PHASE.ARRIVED ? (
+                  <Motion.span
+                    key="arrived-icon"
+                    initial={{ scale: 0.7 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    {config.icon}
+                  </Motion.span>
+                ) : (
+                  <span
+                    className={iconMotionClass}
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', position: 'relative', zIndex: 1 }}
+                  >
+                    {config.icon}
+                  </span>
+                )}
               </div>
+
+              {/* Bloque central de maniobra */}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <p
-                  className="font-display"
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                  <span
+                    className="font-mono"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      fontSize: 9,
+                      fontWeight: 700,
+                      letterSpacing: '0.06em',
+                      color: config.color,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 5,
+                        height: 5,
+                        borderRadius: '50%',
+                        background: 'var(--mangle)',
+                      }}
+                    />
+                    {config.badge}
+                  </span>
+                </div>
+
+                <AnimatePresence mode="wait">
+                  <Motion.div
+                    key={`${phase}-${config.title}`}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.16 }}
+                  >
+                    <p
+                      className="font-display"
+                      style={{
+                        fontSize: 14.5,
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                        margin: 0,
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      {config.title}
+                    </p>
+                    <p
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        color: 'var(--text-secondary)',
+                        margin: '2px 0 0',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {config.subtitle}
+                    </p>
+                  </Motion.div>
+                </AnimatePresence>
+              </div>
+
+              {/* Lectura numérica heroica + botones Voz y Pasos */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                {config.heroMetric && (
+                  <div
+                    className="tabular-nums"
+                    style={{
+                      padding: '4px 8px',
+                      borderRadius: 8,
+                      background: 'var(--bg-card)',
+                      border: '1px solid var(--border-color)',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      color: config.color,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {config.heroMetric}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    fxTap();
+                    setStepsOpen((v) => !v);
+                  }}
+                  aria-label="Ver pasos del recorrido"
+                  aria-expanded={stepsOpen}
+                  title="Ver pasos e indicaciones"
+                  className="rq-icon-btn rq-pressable"
                   style={{
-                    fontSize: 14.5,
-                    fontWeight: 700,
-                    color: 'var(--text-primary)',
-                    margin: 0,
-                    lineHeight: 1.2,
+                    width: 32,
+                    height: 32,
+                    color: stepsOpen ? 'var(--fare-fg)' : 'var(--text-primary)',
+                    borderColor: stepsOpen ? 'var(--brand)' : 'var(--border-color)',
                   }}
                 >
-                  {config.title}
-                </p>
-                <p className="tabular-nums" style={{ fontSize: 11.5, fontWeight: 600, color: config.color, margin: '2px 0 0' }}>
-                  {config.subtitle}
-                </p>
-              </div>
+                  {stepsOpen ? <ChevronUp size={15} /> : <ListOrdered size={15} />}
+                </button>
 
-              <button
-                onClick={toggleSound}
-                aria-label={soundEnabled ? 'Silenciar voz y alertas' : 'Activar voz y alertas'}
-                className="rq-icon-btn"
-                style={{
-                  width: 30,
-                  height: 30,
-                  color: soundEnabled ? 'var(--brand)' : 'var(--text-muted)',
-                }}
-              >
-                {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-              </button>
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  aria-label={soundEnabled ? 'Silenciar voz y alertas' : 'Activar voz y alertas'}
+                  className="rq-icon-btn rq-pressable"
+                  style={{
+                    width: 32,
+                    height: 32,
+                    color: soundEnabled ? 'var(--fare-fg)' : 'var(--text-muted)',
+                  }}
+                >
+                  {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                </button>
+              </div>
             </div>
 
-            <p style={{ fontSize: 11.5, color: 'var(--text-secondary)', margin: '6px 0 0', paddingLeft: 0 }}>
-              {config.instruction}
-            </p>
+            {config.nextLine && (
+              <div
+                style={{
+                  marginTop: 7,
+                  paddingTop: 6,
+                  borderTop: '1px solid var(--border-color)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 11,
+                    color: 'var(--text-secondary)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {config.nextLine}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    fxTap();
+                    setStepsOpen((v) => !v);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    color: 'var(--caribe)',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 2,
+                    flexShrink: 0,
+                  }}
+                >
+                  <span>{stepsOpen ? 'Ocultar' : 'Pasos'}</span>
+                  {stepsOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+                </button>
+              </div>
+            )}
           </div>
-        </div>
+
+          {/* Cajón interactivo de pasos paso a paso */}
+          <AnimatePresence initial={false}>
+            {stepsOpen && (
+              <Motion.div
+                key="nav-steps-drawer"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                style={{
+                  overflow: 'hidden',
+                  borderTop: '1px solid var(--border-color)',
+                  background: 'var(--bg-surface)',
+                }}
+              >
+                <div className="rq-nav-steps-list" style={{ padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <div className="rq-section-label" style={{ padding: '0 2px 2px' }}>
+                    Toca un paso para verlo en el mapa
+                  </div>
+                  {timelineSteps.map((st) => {
+                    const hasCoords = Number.isFinite(st.lat) && Number.isFinite(st.lng);
+                    return (
+                      <button
+                        key={st.key}
+                        type="button"
+                        disabled={!hasCoords}
+                        onClick={() => {
+                          if (!hasCoords) return;
+                          fxTap();
+                          onFocusStep?.({
+                            lat: st.lat,
+                            lng: st.lng,
+                            label: st.title,
+                            subtitle: st.sub || st.dist || '',
+                            _t: Date.now(),
+                          });
+                          setStepsOpen(false);
+                        }}
+                        style={{
+                          width: '100%',
+                          textAlign: 'left',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 9,
+                          padding: '7px 9px',
+                          borderRadius: 9,
+                          background: st.active ? 'var(--bg-card)' : 'transparent',
+                          border: st.active
+                            ? `1px solid ${st.color}`
+                            : '1px solid var(--border-color)',
+                          opacity: st.done ? 0.56 : 1,
+                          cursor: hasCoords ? 'pointer' : 'default',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: 7,
+                            flexShrink: 0,
+                            background: st.done ? 'var(--mangle-soft)' : 'var(--bg-card)',
+                            border: '1px solid var(--border-color)',
+                            color: st.done ? 'var(--mangle)' : st.color,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {st.done ? (
+                            <Check size={13} />
+                          ) : st.kind === 'bus' ? (
+                            <Bus size={13} />
+                          ) : st.kind === 'alight' ? (
+                            <BellRing size={13} />
+                          ) : (
+                            getManeuverIcon(st.maneuver, 14)
+                          )}
+                        </div>
+
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              fontWeight: st.active ? 700 : 600,
+                              color: 'var(--text-primary)',
+                              lineHeight: 1.25,
+                            }}
+                          >
+                            {st.title}
+                          </div>
+                          {st.sub && (
+                            <div
+                              style={{
+                                fontSize: 10.5,
+                                color: 'var(--text-muted)',
+                                marginTop: 1,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {st.sub}
+                            </div>
+                          )}
+                        </div>
+
+                        {st.dist && (
+                          <span
+                            className="tabular-nums"
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 700,
+                              color: st.active ? st.color : 'var(--text-secondary)',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {st.dist}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Motion.div>
+            )}
+          </AnimatePresence>
+        </Motion.div>
       </div>
 
-      {/* Hoja inferior Modo GO */}
+      {/* Cockpit Inferior G1 (Pista Viva + Acciones en 1 Fila) */}
       <div
         style={{
           width: '100%',
@@ -876,18 +1606,22 @@ export default function LiveNavigation({
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
-        <div
+        <Motion.div
+          initial={{ opacity: 0, y: 34 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 340, damping: 30 }}
           className="rq-sheet"
           style={{
             borderRadius: '16px 16px 0 0',
             borderBottom: 'none',
-            padding: '6px 14px 12px',
+            padding: '7px 14px 12px',
           }}
         >
-          <div className="sheet-handle" style={{ marginBottom: 8 }} />
+          <div className="sheet-handle" style={{ marginBottom: 7 }} />
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <span className="transit-code" style={{ '--route-color': routeColor }}>
+          {/* Fila 1: Placa + Nombre de ruta + Cronómetro + Tarifa legible */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 8 }}>
+            <span className="transit-code flex-shrink-0" style={{ '--route-color': routeColor }}>
               {navigationOption?.route?.codigo || routeName}
             </span>
             {navigationOption?.route?.codigo && (
@@ -896,157 +1630,154 @@ export default function LiveNavigation({
               </span>
             )}
 
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                padding: '3px 8px',
-                borderRadius: 6,
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                marginLeft: 'auto',
-              }}
-            >
-              <Clock size={10} style={{ color: 'var(--text-muted)' }} />
-              <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>
-                {formatTime(elapsedSeconds)}
+            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
+              <span className="tabular-nums" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--fare-fg)' }}>
+                {fareFormatted}
               </span>
-            </div>
-
-            {/* Segmentos de progreso */}
-            <div style={{ display: 'flex', gap: 3 }}>
-              {[
-                PHASE.WALKING_TO_BOARD,
-                PHASE.WAITING_FOR_BUS,
-                PHASE.RIDING_BUS,
-                PHASE.ALERT_ALIGHT,
-                PHASE.WALKING_TO_DEST,
-                PHASE.ARRIVED,
-              ].map((p, i) => (
-                <div
-                  key={i}
-                  style={{
-                    width: 10,
-                    height: 4,
-                    borderRadius: 2,
-                    background:
-                      phase === p
-                        ? config.color
-                        : Object.values(PHASE).indexOf(phase) > i
-                        ? 'var(--mangle)'
-                        : 'var(--border-color)',
-                    transition: 'background 0.25s',
-                  }}
-                />
-              ))}
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '3px 7px',
+                  borderRadius: 6,
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border-color)',
+                }}
+              >
+                <Clock size={10} style={{ color: 'var(--text-muted)' }} />
+                <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>
+                  {formatTime(elapsedSeconds)}
+                </span>
+              </div>
             </div>
           </div>
 
+          {/* Fila 2: Pista Viva de 3 etapas */}
           <div
             style={{
-              display: 'flex',
-              alignItems: 'center',
+              display: 'grid',
+              gridTemplateColumns: '1fr 1.25fr 1fr',
               gap: 6,
-              padding: '7px 10px',
-              borderRadius: 8,
+              padding: '6px 8px',
+              borderRadius: 9,
               background: 'var(--bg-card)',
               border: '1px solid var(--border-color)',
-              marginBottom: config.actionLabel ? 10 : 0,
+              marginBottom: 8,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 3, opacity: phase === PHASE.WALKING_TO_BOARD ? 1 : 0.45 }}>
-              <Footprints size={11} color="var(--caribe)" />
-              <span className="tabular-nums" style={{ fontSize: 10.5, color: 'var(--caribe)', fontWeight: 600 }}>
-                {boardChipDist ?? '?'} m
-              </span>
-            </div>
-            <CornerDownRight size={9} style={{ color: 'var(--text-muted)' }} />
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 3,
-                opacity: [PHASE.WAITING_FOR_BUS, PHASE.RIDING_BUS, PHASE.ALERT_ALIGHT].includes(phase) ? 1 : 0.45,
-              }}
-            >
-              <Bus size={11} color={routeColor} />
-              <span className="tabular-nums" style={{ fontSize: 10.5, color: 'var(--text-primary)', fontWeight: 600 }}>
-                ~{navigationOption?.busMinutes || '?'} min
-              </span>
-            </div>
-            <CornerDownRight size={9} style={{ color: 'var(--text-muted)' }} />
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 3, opacity: phase === PHASE.WALKING_TO_DEST ? 1 : 0.45 }}>
-              <MapPin size={11} color="var(--carnaval)" />
-              <span className="tabular-nums" style={{ fontSize: 10.5, color: 'var(--carnaval)', fontWeight: 600 }}>
-                {destChipDist !== undefined && destChipDist !== null && destChipDist < 50
-                  ? 'Directo'
-                  : `${destChipDist ?? '?'} m`}
-              </span>
+            {/* Etapa 1: Subir */}
+            <div style={{ opacity: stageIdx === 0 ? 1 : 0.72 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginBottom: 4 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: 'var(--caribe)' }}>
+                  <Footprints size={10} /> Subir
+                </span>
+                <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {boardChipDist != null ? formatMetricMeters(boardChipDist) : '?'}
+                </span>
+              </div>
+              <div style={{ height: 4, borderRadius: 999, background: 'var(--bg-surface)', overflow: 'hidden' }}>
+                <Motion.div
+                  animate={{ width: `${boardStepPct}%` }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ height: '100%', background: stageIdx > 0 ? 'var(--mangle)' : 'var(--caribe)', borderRadius: 999 }}
+                />
+              </div>
             </div>
 
-            <div style={{ flex: 1 }} />
-            <span className="tabular-nums" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--brand)' }}>
-              {formatCop(
-                navigationOption?.isTransfer
-                  ? (navigationOption?.route?.fare || getEffectiveRouteFare(navigationOption?.route))
-                  : getEffectiveRouteFare(navigationOption?.route)
-              )}
-            </span>
+            {/* Etapa 2: Bus */}
+            <div style={{ opacity: stageIdx === 1 ? 1 : 0.72 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginBottom: 4 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: routeColor }}>
+                  <Bus size={10} /> En bus
+                </span>
+                <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  ~{navigationOption?.busMinutes || '?'}m
+                </span>
+              </div>
+              <div style={{ height: 4, borderRadius: 999, background: 'var(--bg-surface)', overflow: 'hidden' }}>
+                <Motion.div
+                  animate={{ width: `${busStepPct}%` }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  style={{
+                    height: '100%',
+                    background: stageIdx > 1 ? 'var(--mangle)' : phase === PHASE.ALERT_ALIGHT ? 'var(--carnaval)' : routeColor,
+                    borderRadius: 999,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Etapa 3: Destino */}
+            <div style={{ opacity: stageIdx >= 2 ? 1 : 0.68 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginBottom: 4 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: stageIdx >= 3 ? 'var(--mangle)' : 'var(--carnaval)' }}>
+                  <MapPin size={10} /> Llegada
+                </span>
+                <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {destChipDist != null && destChipDist < 50 ? 'Directo' : formatMetricMeters(destChipDist) || '?'}
+                </span>
+              </div>
+              <div style={{ height: 4, borderRadius: 999, background: 'var(--bg-surface)', overflow: 'hidden' }}>
+                <Motion.div
+                  animate={{ width: `${destStepPct}%` }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ height: '100%', background: stageIdx >= 3 ? 'var(--mangle)' : 'var(--carnaval)', borderRadius: 999 }}
+                />
+              </div>
+            </div>
           </div>
 
-          {config.actionLabel && (
-            <button
-              onClick={() => {
-                if (config.actionType === 'board') handleConfirmBoarded();
-                else if (config.actionType === 'alight') handleConfirmAlighted();
-                else if (config.actionType === 'finish') handleCancelClick();
-              }}
-              style={{
-                width: '100%',
-                padding: '11px 14px',
-                borderRadius: 9,
-                border: '1px solid rgba(255,255,255,0.1)',
-                background:
-                  phase === PHASE.ALERT_ALIGHT
-                    ? 'var(--carnaval)'
-                    : phase === PHASE.ARRIVED
-                    ? 'var(--mangle)'
-                    : 'var(--brand)',
-                color: phase === PHASE.WAITING_FOR_BUS ? 'var(--brand-ink)' : '#FFFFFF',
-                fontSize: 13.5,
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                boxShadow: 'var(--shadow-sm)',
-              }}
-            >
-              {config.actionLabel}
-            </button>
-          )}
+          {/* Fila 3: Acción contextual + Salir en 1 fila */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {config.actionLabel && (
+              <button
+                type="button"
+                onClick={triggerPrimaryAction}
+                className="rq-pressable"
+                style={{
+                  flex: 1,
+                  height: 36,
+                  padding: '0 12px',
+                  borderRadius: 9,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  boxShadow: 'var(--shadow-sm)',
+                  ...primaryActionStyle,
+                }}
+              >
+                <Navigation size={13} />
+                <span>{config.actionLabel}</span>
+              </button>
+            )}
 
-          {phase !== PHASE.ARRIVED && (
-            <button
-              onClick={handleCancelClick}
-              className="rq-btn-ghost"
-              style={{
-                width: '100%',
-                marginTop: 7,
-                padding: '8px 12px',
-                fontSize: 11.5,
-                color: 'var(--carnaval)',
-                borderColor: 'color-mix(in srgb, var(--carnaval) 30%, var(--border-color))',
-              }}
-            >
-              <X size={12} /> Cancelar navegación
-            </button>
-          )}
-        </div>
+            {phase !== PHASE.ARRIVED && (
+              <button
+                type="button"
+                onClick={handleCancelClick}
+                className="rq-btn-ghost rq-pressable"
+                style={{
+                  height: 36,
+                  padding: '0 12px',
+                  borderRadius: 9,
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  color: 'var(--carnaval)',
+                  borderColor: 'color-mix(in srgb, var(--carnaval) 32%, var(--border-color))',
+                  flexShrink: 0,
+                }}
+              >
+                <X size={13} />
+                <span>Salir</span>
+              </button>
+            )}
+          </div>
+        </Motion.div>
       </div>
     </div>
   );

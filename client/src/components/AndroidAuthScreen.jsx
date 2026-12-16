@@ -33,6 +33,7 @@ import { useToast } from '../context/ToastContext';
 import { usersAPI } from '../services/api';
 import { fxTap, fxLoginSuccess } from '../utils/soundAndHaptics';
 import { getGoogleClientId, signInWithGoogleNative } from '../utils/googleAuth';
+import HeroVideoBanner from './HeroVideoBanner';
 
 const COMMON_EMAIL_TYPOS = {
   'gmai.com': 'gmail.com',
@@ -501,44 +502,18 @@ export default function AndroidAuthScreen({ onShowLegal }) {
         paddingBottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
       }}
     >
-      {/* Hero editorial superior con línea de ruta animada */}
-      <div
-        className="relative overflow-hidden px-5 pt-7 pb-6"
-        style={{
-          background: 'linear-gradient(180deg, rgba(255,194,26,0.08) 0%, rgba(13,16,20,0) 100%)',
-        }}
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 400 120"
-          preserveAspectRatio="none"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            pointerEvents: 'none',
-            opacity: 0.48,
-          }}
-        >
-          <path
-            d="M -20 96 C 75 96, 110 34, 210 52 C 295 66, 330 20, 420 28"
-            fill="none"
-            stroke="#FFC21A"
-            strokeWidth="2.2"
-            strokeDasharray="8 6"
-            className="android-hero-dash"
-          />
-          <path
-            d="M -10 114 C 95 62, 195 104, 285 44 C 335 12, 370 40, 420 62"
-            fill="none"
-            stroke="#3B8BF0"
-            strokeWidth="1.5"
-            strokeOpacity="0.45"
-          />
-        </svg>
+      {/* Hero editorial superior con video diurno de Barranquilla */}
+      <div className="relative">
+        <HeroVideoBanner
+          height={156}
+          fadeTo="var(--bg-dark)"
+          badgeText="Barranquilla en vivo"
+        />
 
-        <div className="relative z-10 flex flex-col items-center text-center animate-spring-up">
+        <div
+          className="relative z-10 flex flex-col items-center text-center px-5 pb-5 animate-spring-up"
+          style={{ marginTop: -38 }}
+        >
           <div
             style={{
               width: 54,
@@ -546,9 +521,9 @@ export default function AndroidAuthScreen({ onShowLegal }) {
               borderRadius: 15,
               overflow: 'hidden',
               background: 'var(--plate-bg)',
-              border: '1.5px solid rgba(255, 194, 26, 0.35)',
+              border: '1.5px solid rgba(255, 194, 26, 0.45)',
               boxShadow: '0 10px 28px rgba(0, 0, 0, 0.42)',
-              marginBottom: 12,
+              marginBottom: 10,
             }}
           >
             <img src="/logo.png" alt="RutaQuilla" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />

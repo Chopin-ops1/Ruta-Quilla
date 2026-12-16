@@ -13,7 +13,8 @@
  * desde el menú principal o Preguntas Frecuentes.
  */
 
-import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect, useRef, useId } from 'react';
+import { motion as Motion } from 'motion/react';
 import {
   Compass,
   Menu,
@@ -30,6 +31,305 @@ import {
 } from 'lucide-react';
 import { fxTap, fxRouteFound } from '../utils/soundAndHaptics';
 import { markOnboardingDone } from '../utils/onboarding';
+
+const TOUR_WELCOME_PATH = 'M 22 114 C 74 88, 226 88, 278 114';
+
+const FRONT_MOSAIC_PALETTE = [
+  ['#E5484D', '#EF4444', '#F97316', '#E5484D', '#DC2626'],
+  ['#F97316', '#EF4444', '#FB923C', '#F97316', '#E5484D'],
+  ['#FB923C', '#F59E0B', '#FBBF24', '#F97316', '#EF4444'],
+  ['#FBBF24', '#FFC21A', '#FACC15', '#FB923C', '#F97316'],
+  ['#FFC21A', '#FACC15', '#FDE047', '#FBBF24', '#F59E0B'],
+  ['#FDE047', '#FFC21A', '#EAB308', '#FACC15', '#FBBF24'],
+  ['#A3E635', '#FDE047', '#FFC21A', '#84CC16', '#FACC15'],
+  ['#4ADE80', '#A3E635', '#84CC16', '#22C55E', '#A3E635'],
+  ['#1F9D6B', '#4ADE80', '#22C55E', '#10B981', '#4ADE80'],
+  ['#10B981', '#1F9D6B', '#14B8A6', '#1F9D6B', '#22C55E'],
+  ['#0EA5E9', '#14B8A6', '#1F9D6B', '#38BDF8', '#14B8A6'],
+  ['#3B8BF0', '#0EA5E9', '#2563EB', '#1D4ED8', '#0EA5E9'],
+  ['#2563EB', '#3B8BF0', '#1D4ED8', '#3B8BF0', '#2563EB'],
+  ['#1D4ED8', '#1E40AF', '#2563EB', '#1D4ED8', '#1E3A8A'],
+];
+
+const BACK_MOSAIC_PALETTE = [
+  ['#1E3A8A', '#1D4ED8', '#2563EB'],
+  ['#1D4ED8', '#2563EB', '#1E40AF'],
+  ['#2563EB', '#3B8BF0', '#1D4ED8'],
+  ['#3B8BF0', '#0EA5E9', '#2563EB'],
+  ['#0EA5E9', '#14B8A6', '#3B8BF0'],
+  ['#14B8A6', '#1F9D6B', '#0EA5E9'],
+  ['#1F9D6B', '#22C55E', '#14B8A6'],
+  ['#22C55E', '#84CC16', '#1F9D6B'],
+  ['#84CC16', '#FACC15', '#22C55E'],
+  ['#FACC15', '#FFC21A', '#84CC16'],
+  ['#FFC21A', '#F97316', '#FBBF24'],
+  ['#F97316', '#EF4444', '#F59E0B'],
+  ['#EF4444', '#E5484D', '#F97316'],
+  ['#E5484D', '#DC2626', '#EF4444'],
+];
+
+function MosaicGrid({ cols, rows, x0, y0, w, h, palette, clipId }) {
+  const cw = w / cols;
+  const ch = h / rows;
+  const cells = [];
+  for (let r = 0; r < rows; r += 1) {
+    const palRow = palette[Math.min(palette.length - 1, Math.floor((r / rows) * palette.length))];
+    for (let c = 0; c < cols; c += 1) {
+      cells.push(
+        <rect
+          key={`${r}-${c}`}
+          x={Number((x0 + c * cw).toFixed(1))}
+          y={Number((y0 + r * ch).toFixed(1))}
+          width={Number((cw + 0.35).toFixed(1))}
+          height={Number((ch + 0.35).toFixed(1))}
+          fill={palRow[c % palRow.length]}
+        />
+      );
+    }
+  }
+  return <g clipPath={`url(#${clipId})`}>{cells}</g>;
+}
+
+function VentanaAlMundoSvg({ compact = false }) {
+  const rawId = useId();
+  const uid = `rq-ventana-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  const monumentBody = (
+    <>
+      <defs>
+        <clipPath id={`${uid}-back-clip`}>
+          <polygon points="148,25 177,8 171,100 148,100" />
+        </clipPath>
+        <clipPath id={`${uid}-front-clip`}>
+          <path
+            fillRule="evenodd"
+            d="M 111 22 L 151 26 L 143 100 L 121 100 Z M 123 32 L 140 33 L 138 55 L 124 54 Z"
+          />
+        </clipPath>
+        <clipPath id={`${uid}-all-clip`}>
+          <polygon points="148,25 177,8 171,100 148,100" />
+          <path
+            fillRule="evenodd"
+            d="M 111 22 L 151 26 L 143 100 L 121 100 Z M 123 32 L 140 33 L 138 55 L 124 54 Z"
+          />
+        </clipPath>
+        <linearGradient id={`${uid}-sweep-grad`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="48%" stopColor="#FFFFFF" stopOpacity="0.72" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      <circle cx="147" cy="56" r="42" fill="var(--brand-soft)" className="rq-window-glow" />
+
+      {/* Volumen lateral 3D de torre trasera */}
+      <polygon points="177,8 182,11 175,100 171,100" fill="#0F172A" fillOpacity="0.75" />
+
+      <MosaicGrid
+        cols={3}
+        rows={14}
+        x0={146}
+        y0={8}
+        w={33}
+        h={92}
+        palette={BACK_MOSAIC_PALETTE}
+        clipId={`${uid}-back-clip`}
+      />
+
+      {/* Volumen lateral 3D de torre frontal */}
+      <polygon points="151,26 155,28 147,100 143,100" fill="#7F1D1D" fillOpacity="0.65" />
+
+      {/* Paredes interiores 3D visibles dentro del hueco de la ventana */}
+      <polygon points="123,32 140,33 137,37 125,36" fill="var(--window-shade)" />
+      <polygon points="123,32 125,36 126,52 124,54" fill="var(--window-inner)" />
+      <polygon points="140,33 138,55 136,52 137,37" fill="var(--window-shade)" fillOpacity="0.7" />
+
+      <MosaicGrid
+        cols={5}
+        rows={14}
+        x0={111}
+        y0={21}
+        w={41}
+        h={79}
+        palette={FRONT_MOSAIC_PALETTE}
+        clipId={`${uid}-front-clip`}
+      />
+
+      {/* Contornos finos nítidos */}
+      <polygon
+        points="148,25 177,8 171,100 148,100"
+        fill="none"
+        stroke="var(--border-color)"
+        strokeOpacity="0.6"
+        strokeWidth="0.9"
+      />
+      <path
+        fillRule="evenodd"
+        d="M 111 22 L 151 26 L 143 100 L 121 100 Z M 123 32 L 140 33 L 138 55 L 124 54 Z"
+        fill="none"
+        stroke="var(--border-color)"
+        strokeOpacity="0.75"
+        strokeWidth="1"
+      />
+
+      {/* Barrido diagonal de luces LED Tecnoglass */}
+      <g clipPath={`url(#${uid}-all-clip)`}>
+        <polygon
+          points="80,20 128,20 210,115 162,115"
+          fill={`url(#${uid}-sweep-grad)`}
+          className="rq-led-sweep"
+        />
+      </g>
+    </>
+  );
+
+  if (compact) {
+    return (
+      <svg viewBox="96 4 100 104" width="58" height="60" aria-hidden="true" style={{ flexShrink: 0 }}>
+        {monumentBody}
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 300 126"
+      width="100%"
+      height="112"
+      role="img"
+      aria-label="Monumento Ventana al Mundo y corredor de bus en Barranquilla"
+      style={{ display: 'block' }}
+    >
+      {/* Terrazas verdes de la glorieta Vía 40 / Circunvalar */}
+      <ellipse
+        cx="148"
+        cy="102"
+        rx="74"
+        ry="12"
+        fill="var(--mangle)"
+        fillOpacity="0.16"
+        stroke="var(--mangle)"
+        strokeOpacity="0.32"
+        strokeWidth="1"
+      />
+      <path
+        d="M 86 101 Q 112 96 132 103 M 162 103 Q 186 96 212 101"
+        fill="none"
+        stroke="var(--mangle)"
+        strokeOpacity="0.45"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+
+      {monumentBody}
+
+      {/* Rotonda y corredor RutaQuilla */}
+      <path
+        d={TOUR_WELCOME_PATH}
+        fill="none"
+        stroke="var(--border-color)"
+        strokeWidth="5.5"
+        strokeLinecap="round"
+      />
+      <path
+        d={TOUR_WELCOME_PATH}
+        fill="none"
+        stroke="var(--brand)"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        className="rq-route-trace"
+      />
+      <circle cx="22" cy="114" r="4.5" fill="var(--mangle)" stroke="var(--bg-card)" strokeWidth="1.5" />
+      <circle cx="278" cy="114" r="4.5" fill="var(--carnaval)" stroke="var(--bg-card)" strokeWidth="1.5" />
+      <g>
+        <rect
+          x="-9"
+          y="-5"
+          width="18"
+          height="10"
+          rx="3.5"
+          fill="var(--plate-bg)"
+          stroke="var(--brand)"
+          strokeWidth="1.6"
+        />
+        <rect x="-4" y="-2" width="8" height="4" rx="1" fill="var(--brand)" />
+        <animateMotion
+          dur="2.9s"
+          repeatCount="indefinite"
+          rotate="auto"
+          path={TOUR_WELCOME_PATH}
+        />
+      </g>
+    </svg>
+  );
+}
+
+function TourHeroBanner({ stepId }) {
+  if (stepId === 'welcome') {
+    return (
+      <div
+        className="rounded-xl overflow-hidden mb-1"
+        style={{
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-color)',
+          padding: '8px 10px',
+        }}
+      >
+        <div className="flex items-center justify-between mb-1.5 px-0.5">
+          <span className="transit-code" style={{ '--route-color': '#FFC21A', fontSize: 9.5, padding: '1px 6px' }}>
+            VÍA 40
+          </span>
+          <span
+            className="font-mono text-[9.5px] font-semibold uppercase tracking-wider"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            Ventana al Mundo
+          </span>
+          <span className="transit-code" style={{ '--route-color': '#1F9D6B', fontSize: 9.5, padding: '1px 6px' }}>
+            A1
+          </span>
+        </div>
+        <VentanaAlMundoSvg />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="rounded-xl overflow-hidden mb-1 flex items-center justify-between gap-3"
+      style={{
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border-color)',
+        padding: '10px 12px',
+      }}
+    >
+      <div className="flex items-center gap-2.5 min-w-0">
+        <Motion.div
+          initial={{ scale: 0.55, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 20, delay: 0.08 }}
+          className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+          style={{
+            background: 'var(--mangle-soft)',
+            border: '1px solid color-mix(in srgb, var(--mangle) 42%, transparent)',
+            color: 'var(--mangle)',
+          }}
+        >
+          <Check size={18} strokeWidth={2.7} />
+        </Motion.div>
+        <div className="min-w-0">
+          <span className="transit-code mb-1" style={{ '--route-color': '#1F9D6B', fontSize: 9.5, padding: '1px 6px' }}>
+            QUILLA · LISTO
+          </span>
+          <div className="text-[11px] truncate" style={{ color: 'var(--text-secondary)' }}>
+            Corredores listos para viajar
+          </div>
+        </div>
+      </div>
+      <VentanaAlMundoSvg compact />
+    </div>
+  );
+}
 
 const TOUR_STEPS = [
   {
@@ -409,6 +709,7 @@ function OnboardingTourContent({
 
         {/* Contenido animado por paso */}
         <div key={step.id} className="rq-tour-step-content space-y-2.5">
+          {step.heroVisual && <TourHeroBanner stepId={step.id} />}
           {step.heroVisual && (
             <div className="flex items-center gap-3 pt-0.5">
               <div

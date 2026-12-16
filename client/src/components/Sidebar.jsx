@@ -11,6 +11,7 @@
  */
 
 import { useState, useEffect, useMemo } from 'react';
+import { motion as Motion } from 'motion/react';
 import {
   Route,
   Navigation,
@@ -1008,15 +1009,29 @@ export default function Sidebar({
                     gap: 3,
                     padding: '8px 4px 7px',
                     borderRadius: 7,
-                    border: `1px solid ${active ? 'var(--border-color)' : 'transparent'}`,
+                    border: '1px solid transparent',
                     cursor: 'pointer',
                     position: 'relative',
-                    background: active ? 'var(--bg-card)' : 'transparent',
+                    background: 'transparent',
                     color: active ? 'var(--text-primary)' : 'var(--text-muted)',
-                    transition: 'background 0.15s ease, color 0.15s ease',
+                    transition: 'color 0.15s ease',
                   }}
                 >
-                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {active && (
+                    <Motion.span
+                      layoutId="rq-sidebar-tab-bg"
+                      transition={{ type: 'spring', stiffness: 410, damping: 23, mass: 0.85 }}
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        borderRadius: 7,
+                        background: 'var(--bg-card)',
+                        border: '1px solid var(--border-color)',
+                        zIndex: 0,
+                      }}
+                    />
+                  )}
+                  <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <tab.icon
                       size={15}
                       color={active ? 'var(--brand)' : 'var(--text-muted)'}
@@ -1043,6 +1058,8 @@ export default function Sidebar({
                   </div>
                   <span
                     style={{
+                      position: 'relative',
+                      zIndex: 1,
                       fontSize: 10,
                       fontWeight: active ? 700 : 500,
                       color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
@@ -1052,14 +1069,17 @@ export default function Sidebar({
                     {tab.label}
                   </span>
                   {active && (
-                    <div
+                    <Motion.span
+                      layoutId="rq-sidebar-tab-bar"
+                      transition={{ type: 'spring', stiffness: 410, damping: 23, mass: 0.85 }}
                       style={{
                         position: 'absolute',
                         bottom: 1,
-                        width: 18,
-                        height: 2,
+                        width: 20,
+                        height: 2.5,
                         borderRadius: 999,
                         background: 'var(--brand)',
+                        zIndex: 2,
                       }}
                     />
                   )}
@@ -1071,6 +1091,12 @@ export default function Sidebar({
 
         {/* Tab content */}
         <div className="flex-1 overflow-y-auto">
+          <Motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          >
           {/* ---- Tab: Navegar ---- */}
           {activeTab === 'navigate' && (
             <RouteNavigator
@@ -1091,7 +1117,7 @@ export default function Sidebar({
 
           {/* ---- Tab: Rutas ---- */}
           {activeTab === 'routes' && (
-            <div className="animate-fade-in">
+            <div>
               <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border-color)' }}>
                 {/* Live summary */}
                 <div className="flex items-center justify-between gap-2 mb-2.5">
@@ -1662,7 +1688,7 @@ export default function Sidebar({
 
           {/* ---- Tab: Favoritos ---- */}
           {activeTab === 'favorites' && (
-            <div className="animate-fade-in p-3">
+            <div className="p-3">
               {(() => {
                 const favRoutes = routes.filter((r) => isFavorite(r._id));
                 if (favRoutes.length === 0) {
@@ -1718,7 +1744,7 @@ export default function Sidebar({
 
           {/* ---- Tab: Captura GPS ---- */}
           {activeTab === 'capture' && (
-            <div className="animate-fade-in p-3.5 space-y-3">
+            <div className="p-3.5 space-y-3">
               {/* Tarjeta principal modo colaborador */}
               <div className="rq-card p-4">
                 <div className="flex items-start gap-3">
@@ -1817,6 +1843,7 @@ export default function Sidebar({
               )}
             </div>
           )}
+          </Motion.div>
         </div>
 
         {/* Descarga app Android en web */}

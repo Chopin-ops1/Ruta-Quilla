@@ -13,6 +13,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
+import { motion as Motion, AnimatePresence } from 'motion/react';
 import { Trophy, Megaphone, X, WifiOff } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -58,6 +59,7 @@ import DonationModal from './components/DonationModal';
 import DailyCommunityModal from './components/DailyCommunityModal';
 import AccountDeleteModal from './components/AccountDeleteModal';
 import OnboardingTour from './components/OnboardingTour';
+import TransitSplashLoader from './components/TransitSplashLoader';
 import {
   hasCompletedOnboarding,
   markOnboardingDone,
@@ -164,6 +166,8 @@ export default function App() {
   // ---- Live Navigation state ----
   const [liveNavOption, setLiveNavOption] = useState(null);
   const [liveNavPhase, setLiveNavPhase] = useState(null);
+  const [liveNavState, setLiveNavState] = useState(null);
+  const [navFocusPoint, setNavFocusPoint] = useState(null);
   const [appVisible, setAppVisible] = useState(() =>
     typeof document === 'undefined' ? true : document.visibilityState === 'visible'
   );
@@ -780,6 +784,8 @@ export default function App() {
     requestNavAlertPermission();
     setLiveNavOption(option);
     setLiveNavPhase(null);
+    setLiveNavState(null);
+    setNavFocusPoint(null);
     setMenuOpen(false);
     // GPS tracking will be handled by the unified tracking manager
   }, []);
@@ -787,6 +793,8 @@ export default function App() {
   const handleCancelLiveNav = useCallback(() => {
     setLiveNavOption(null);
     setLiveNavPhase(null);
+    setLiveNavState(null);
+    setNavFocusPoint(null);
   }, []);
 
   /**
@@ -976,28 +984,12 @@ export default function App() {
 
   if (nativeApp && authLoading) {
     return (
-      <div className="w-full h-full flex items-center justify-center p-6" style={{ background: 'var(--bg-dark)' }}>
-        <div className="rq-card animate-spring-up" style={{ width: '100%', maxWidth: 300, padding: '24px 20px', textAlign: 'center' }}>
-          <div
-            className="mx-auto mb-3 overflow-hidden"
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: 14,
-              border: '1px solid rgba(255, 194, 26, 0.35)',
-              background: 'var(--plate-bg)',
-            }}
-          >
-            <img src="/logo.png" alt="RutaQuilla" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          </div>
-          <p className="font-display text-base font-bold m-0" style={{ color: 'var(--text-primary)' }}>
-            RutaQuilla
-          </p>
-          <p className="text-xs mt-1 mb-0" style={{ color: 'var(--text-muted)' }}>
-            Preparando tu sesión...
-          </p>
-        </div>
-      </div>
+      <TransitSplashLoader
+        variant="session"
+        showLogo
+        title="RutaQuilla"
+        subtitle="Preparando tu sesión..."
+      />
     );
   }
 
@@ -1027,43 +1019,26 @@ export default function App() {
     <div className="w-full h-full flex flex-col" style={{ background: 'var(--bg-dark)' }}>
       {/* Admin Panel — guard against flash while verifying JWT role */}
       {currentPage === 'admin' && authLoading ? (
-        <div className="w-full h-full flex items-center justify-center p-6" style={{ background: 'var(--bg-dark)' }}>
-          <div className="rq-card animate-fade-in" style={{ width: '100%', maxWidth: 320, padding: '24px 22px', textAlign: 'center' }}>
-            <div
-              className="font-mono mx-auto mb-3 inline-flex items-center justify-center px-3 py-1.5 rounded-md font-bold"
-              style={{
-                background: 'var(--plate-bg)',
-                color: 'var(--plate-fg)',
-                border: '1px solid rgba(255, 194, 26, 0.35)',
-                borderLeft: '4px solid var(--brand)',
-                fontSize: 12,
-                letterSpacing: '0.08em',
-              }}
-            >
-              ADMIN
-            </div>
-            <p className="font-display text-base font-bold m-0" style={{ color: 'var(--text-primary)' }}>
-              Verificando permisos de administrador
-            </p>
-            <p className="text-xs mt-1 mb-0" style={{ color: 'var(--text-muted)' }}>
-              Validando sesión y credenciales
-            </p>
-          </div>
-        </div>
+        <TransitSplashLoader
+          variant="admin"
+          title="Verificando acceso"
+          subtitle="Comprobando permisos de administrador..."
+        />
       ) : currentPage === 'admin' && isAdmin ? (
-        <Suspense fallback={
-          <div className="w-full h-full flex items-center justify-center p-6" style={{ background: 'var(--bg-dark)' }}>
-            <div className="rq-card animate-fade-in" style={{ width: '100%', maxWidth: 320, padding: '24px 22px', textAlign: 'center' }}>
-              <p className="font-display text-base font-bold m-0" style={{ color: 'var(--text-primary)' }}>
-                Cargando centro de control...
-              </p>
-            </div>
-          </div>
-        }>
+        <Suspense
+          fallback={
+            <TransitSplashLoader
+              variant="admin"
+              title="Cargando centro de control"
+              subtitle="Preparando panel de administración..."
+            />
+          }
+        >
           <AdminPanel onBack={goToMain} />
         </Suspense>
       ) : (
       <>
+      {!liveNavOption && (
       <Header
         onLoginClick={() => handleOpenLogin()}
         onMenuToggle={() => setMenuOpen(!menuOpen)}
@@ -1084,8 +1059,9 @@ export default function App() {
         onStartTutorial={handleStartTutorial}
         onDeleteAccount={() => setShowDeleteAccount(true)}
       />
+      )}
 
-      <div className="flex-1 flex relative overflow-hidden" style={{ marginTop: 56 }}>
+      <div className="flex-1 flex relative overflow-hidden" style={{ marginTop: liveNavOption ? 0 : 56 }}>
         <Sidebar
           routes={routes}
           isOpen={menuOpen}
@@ -1153,7 +1129,7 @@ export default function App() {
         )}
 
         <main className="flex-1 min-w-0 overflow-hidden relative" style={{ marginLeft: menuOpen && isDesktop ? '22.5rem' : 0, transition: 'margin-left 0.3s ease-out' }}>
-          {activeBanner && (
+          {activeBanner && !liveNavOption && (
             <div
               className="animate-fade-in"
               style={{
@@ -1229,94 +1205,83 @@ export default function App() {
             </div>
           )}
 
-          {loading ? (
-            <div className="w-full h-full flex items-center justify-center p-6">
-              <div className="rq-card animate-fade-in" style={{ width: '100%', maxWidth: 320, padding: '24px 22px', textAlign: 'center' }}>
-                <div
-                  className="font-display mx-auto mb-3 flex items-center justify-center"
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: 10,
-                    background: 'var(--plate-bg)',
-                    color: 'var(--plate-fg)',
-                    border: '1px solid rgba(255, 194, 26, 0.3)',
-                    borderLeft: '4px solid var(--brand)',
-                    fontSize: 18,
-                    fontWeight: 800,
+          <AnimatePresence mode="wait">
+            {loading ? (
+              <Motion.div
+                key="routes-loader"
+                initial={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="w-full h-full"
+              >
+                <TransitSplashLoader
+                  variant="routes"
+                  title="Cargando red de rutas"
+                  subtitle="Sincronizando Barranquilla y área metropolitana"
+                />
+              </Motion.div>
+            ) : (
+              <Motion.div
+                key="map-stage"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                className="w-full h-full"
+              >
+                <MapComponent
+                  navigationResult={navigationResult}
+                  selectedRoute={selectedRoute}
+                  loadingRouteId={loadingRouteId}
+                  focusedStop={focusedStop}
+                  activeOfficialVariant={activeOfficialVariant}
+                  onClearSelectedRoute={handleClearSelectedRoute}
+                  onOpenSidebarRoutes={() => setMenuOpen(true)}
+                  selectedOptionIdx={selectedOptionIdx}
+                  gpsTrack={gpsTrack}
+                  userPosition={userPosition}
+                  isCapturing={isCapturing}
+                  pinMode={pinMode}
+                  previewOrigin={previewOrigin}
+                  previewDestination={previewDestination}
+                  onMapClick={handleMapClick}
+                  onSetOrigin={(coords) => {
+                    setOriginFromMap({ ...coords, _t: Date.now() });
+                    setPreviewOrigin({ ...coords });
                   }}
-                >
-                  RQ
-                </div>
-                <p className="font-display text-base font-bold m-0" style={{ color: 'var(--text-primary)' }}>
-                  Cargando red de rutas
-                </p>
-                <p className="text-xs mt-1 mb-4" style={{ color: 'var(--text-muted)' }}>
-                  Sincronizando Barranquilla y área metropolitana
-                </p>
-                <div style={{ height: 3, borderRadius: 999, background: 'var(--bg-surface)', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      width: '55%',
-                      height: '100%',
-                      borderRadius: 999,
-                      background: 'var(--brand)',
-                      animation: 'rqProgress 1.2s ease-in-out infinite',
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          ) : (
-            <MapComponent
-              navigationResult={navigationResult}
-              selectedRoute={selectedRoute}
-              loadingRouteId={loadingRouteId}
-              focusedStop={focusedStop}
-              activeOfficialVariant={activeOfficialVariant}
-              onClearSelectedRoute={handleClearSelectedRoute}
-              onOpenSidebarRoutes={() => setMenuOpen(true)}
-              selectedOptionIdx={selectedOptionIdx}
-              gpsTrack={gpsTrack}
-              userPosition={userPosition}
-              isCapturing={isCapturing}
-              pinMode={pinMode}
-              previewOrigin={previewOrigin}
-              previewDestination={previewDestination}
-              onMapClick={handleMapClick}
-              onSetOrigin={(coords) => {
-                setOriginFromMap({ ...coords, _t: Date.now() });
-                setPreviewOrigin({ ...coords });
-              }}
-              onSetDestination={(coords) => {
-                setDestFromMap({ ...coords, _t: Date.now() });
-                setPreviewDestination({ ...coords });
-              }}
-              activeReports={activeReports}
-              onReportClick={setSelectedReport}
-              isLiveNav={Boolean(liveNavOption)}
-              showTransmetroStops={showTransmetroStops}
-              onToggleTransmetroStops={handleToggleTransmetroStops}
-              transmetroStops={transmetroStops}
-              loadingTransmetroStops={loadingTransmetroStops}
-              focusedTransmetroStop={focusedTransmetroStop}
-              onSelectRouteByCode={handleSelectRouteByCode}
-              showRoadSafety={showRoadSafety}
-              onToggleRoadSafety={handleToggleRoadSafety}
-              roadSafetyPoints={roadSafetyPoints}
-              loadingRoadSafety={loadingRoadSafety}
-              showRiskZones={showRiskZones}
-              onToggleRiskZones={handleToggleRiskZones}
-              riskZones={riskZones}
-              loadingRiskZones={loadingRiskZones}
-              onStartAddRiskZone={handleStartAddRiskZone}
-              locateBottomOffset={liveNavOption ? 214 : fabBottom}
-              compactLocateFab={!isDesktop}
-              hideLocateFab={hideMobileMapChrome}
-              onRequestGPS={handleRequestGPS}
-              onUseLocationAsOrigin={handleUseLocationAsOrigin}
-            />
-          )}
+                  onSetDestination={(coords) => {
+                    setDestFromMap({ ...coords, _t: Date.now() });
+                    setPreviewDestination({ ...coords });
+                  }}
+                  activeReports={activeReports}
+                  onReportClick={setSelectedReport}
+                  isLiveNav={Boolean(liveNavOption)}
+                  liveNavPhase={liveNavPhase}
+                  liveNavState={liveNavState}
+                  navFocusPoint={navFocusPoint}
+                  showTransmetroStops={showTransmetroStops}
+                  onToggleTransmetroStops={handleToggleTransmetroStops}
+                  transmetroStops={transmetroStops}
+                  loadingTransmetroStops={loadingTransmetroStops}
+                  focusedTransmetroStop={focusedTransmetroStop}
+                  onSelectRouteByCode={handleSelectRouteByCode}
+                  showRoadSafety={showRoadSafety}
+                  onToggleRoadSafety={handleToggleRoadSafety}
+                  roadSafetyPoints={roadSafetyPoints}
+                  loadingRoadSafety={loadingRoadSafety}
+                  showRiskZones={showRiskZones}
+                  onToggleRiskZones={handleToggleRiskZones}
+                  riskZones={riskZones}
+                  loadingRiskZones={loadingRiskZones}
+                  onStartAddRiskZone={handleStartAddRiskZone}
+                  locateBottomOffset={liveNavOption ? 174 : fabBottom}
+                  compactLocateFab={!isDesktop}
+                  hideLocateFab={hideMobileMapChrome}
+                  onRequestGPS={handleRequestGPS}
+                  onUseLocationAsOrigin={handleUseLocationAsOrigin}
+                />
+              </Motion.div>
+            )}
+          </AnimatePresence>
         </main>
       </div>
 
@@ -1498,6 +1463,8 @@ export default function App() {
           userPosition={userPosition}
           onCancel={handleCancelLiveNav}
           onPhaseChange={setLiveNavPhase}
+          onNavStateChange={setLiveNavState}
+          onFocusStep={setNavFocusPoint}
         />
       )}
 

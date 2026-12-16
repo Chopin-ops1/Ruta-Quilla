@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { motion as Motion } from 'motion/react';
 import { App as CapacitorApp } from '@capacitor/app';
 import {
   X,
@@ -35,7 +36,7 @@ const CATEGORY_STYLE = {
   Rutas: {
     icon: Bus,
     bg: 'var(--brand-soft)',
-    color: 'var(--brand)',
+    color: 'var(--fare-fg)',
   },
   Diseño: {
     icon: Layout,
@@ -47,6 +48,16 @@ const CATEGORY_STYLE = {
     bg: 'var(--carnaval-soft)',
     color: 'var(--carnaval)',
   },
+  Android: {
+    icon: Smartphone,
+    bg: 'var(--mangle-soft)',
+    color: 'var(--mangle)',
+  },
+  'Tu cuenta': {
+    icon: ShieldCheck,
+    bg: 'var(--caribe-soft)',
+    color: 'var(--caribe)',
+  },
 };
 
 function getCategoryMeta(category) {
@@ -56,7 +67,7 @@ function getCategoryMeta(category) {
   return CATEGORY_STYLE[key] || {
     icon: Sparkles,
     bg: 'var(--brand-soft)',
-    color: 'var(--brand)',
+    color: 'var(--fare-fg)',
   };
 }
 
@@ -259,17 +270,32 @@ export default function UpdateChangelogModal({
       aria-modal="true"
       aria-labelledby="rq-release-modal-title"
     >
-      <div
-        className="w-full max-w-[440px] rounded-2xl shadow-2xl overflow-hidden animate-slide-up"
+      <Motion.div
+        initial={{ opacity: 0, y: 18, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+        className="w-full max-w-[440px] rounded-2xl shadow-2xl overflow-hidden"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
           boxShadow: '0 24px 60px rgba(0, 0, 0, 0.28)',
         }}
       >
+        {/* Barra superior de señalética */}
+        <Motion.div
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+          style={{ display: 'flex', height: 3, transformOrigin: 'left center' }}
+        >
+          <div style={{ width: '46%', background: 'var(--brand)' }} />
+          <div style={{ width: '28%', background: 'var(--mangle)' }} />
+          <div style={{ width: '26%', background: 'var(--caribe)' }} />
+        </Motion.div>
+
         {/* Cabecera */}
         <div
-          className="px-5 pt-5 pb-4 flex items-start justify-between gap-3"
+          className="px-5 pt-4 pb-4 flex items-start justify-between gap-3"
           style={{
             background: isUpdateMode
               ? 'linear-gradient(135deg, rgba(235, 169, 42, 0.14), rgba(20, 184, 166, 0.08))'
@@ -282,7 +308,7 @@ export default function UpdateChangelogModal({
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold mb-2"
               style={{
                 background: isUpdateMode ? 'var(--brand-soft)' : 'var(--mangle-soft)',
-                color: isUpdateMode ? 'var(--brand)' : 'var(--mangle)',
+                color: isUpdateMode ? 'var(--fare-fg)' : 'var(--mangle)',
               }}
             >
               {isUpdateMode ? <Download size={12} /> : <Sparkles size={12} />}
@@ -349,7 +375,7 @@ export default function UpdateChangelogModal({
                 border: '1px solid color-mix(in srgb, var(--brand) 45%, transparent)',
               }}
             >
-              <div className="flex items-center gap-2 text-xs font-extrabold" style={{ color: 'var(--brand)' }}>
+              <div className="flex items-center gap-2 text-xs font-extrabold" style={{ color: 'var(--fare-fg)' }}>
                 <Settings size={14} />
                 <span>Paso único para actualizar desde la app</span>
               </div>
@@ -386,17 +412,20 @@ export default function UpdateChangelogModal({
             >
               <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
                 <span className="inline-flex items-center gap-1.5">
-                  <Loader2 size={13} className="animate-spin" color="var(--brand)" />
+                  <Loader2 size={13} className="animate-spin" color="var(--fare-fg)" />
                   Descargando actualización...
                 </span>
-                <span className="font-mono tabular-nums" style={{ color: 'var(--brand)' }}>
+                <span className="font-mono tabular-nums" style={{ color: 'var(--fare-fg)' }}>
                   {progress}%
                 </span>
               </div>
               <div className="w-full h-2 rounded-full overflow-hidden" style={{ background: 'var(--border-color)' }}>
-                <div
-                  className="h-full rounded-full transition-all duration-200"
-                  style={{ width: `${Math.max(4, progress)}%`, background: 'var(--brand)' }}
+                <Motion.div
+                  className="h-full rounded-full"
+                  initial={{ width: '4%' }}
+                  animate={{ width: `${Math.max(4, progress)}%` }}
+                  transition={{ duration: 0.22, ease: 'easeOut' }}
+                  style={{ background: 'var(--brand)' }}
                 />
               </div>
               {totalBytes > 0 && (
@@ -412,7 +441,7 @@ export default function UpdateChangelogModal({
               className="p-3 rounded-xl space-y-2"
               style={{ background: 'var(--brand-soft)', border: '1px solid var(--brand)' }}
             >
-              <div className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--brand)' }}>
+              <div className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--fare-fg)' }}>
                 <Settings size={14} />
                 Permiso necesario para instalar
               </div>
@@ -423,7 +452,7 @@ export default function UpdateChangelogModal({
                 type="button"
                 onClick={handleOpenPermissionSettings}
                 className="rq-chip"
-                style={{ padding: '5px 10px', fontSize: 11, color: 'var(--brand)' }}
+                style={{ padding: '5px 10px', fontSize: 11, color: 'var(--fare-fg)' }}
               >
                 <Settings size={12} /> Abrir Ajustes otra vez
               </button>
@@ -447,8 +476,15 @@ export default function UpdateChangelogModal({
               const meta = getCategoryMeta(item.category);
               const Icon = meta.icon;
               return (
-                <div
+                <Motion.div
                   key={`${item.category}-${idx}`}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{
+                    duration: 0.22,
+                    delay: idx * 0.06,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
                   className="flex items-start gap-2.5 p-2.5 rounded-xl"
                   style={{
                     background: 'var(--bg-surface)',
@@ -469,7 +505,7 @@ export default function UpdateChangelogModal({
                       {item.text}
                     </p>
                   </div>
-                </div>
+                </Motion.div>
               );
             })}
           </div>
@@ -579,7 +615,7 @@ export default function UpdateChangelogModal({
             </>
           )}
         </div>
-      </div>
+      </Motion.div>
     </div>
   );
 }

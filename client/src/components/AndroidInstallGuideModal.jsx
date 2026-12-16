@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion as Motion, AnimatePresence } from 'motion/react';
 import {
   X,
   ShieldCheck,
@@ -171,8 +172,11 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
       aria-modal="true"
       aria-labelledby="rq-install-guide-title"
     >
-      <div
-        className="w-full max-w-[460px] rounded-2xl shadow-2xl overflow-hidden animate-slide-up"
+      <Motion.div
+        initial={{ opacity: 0, y: 18, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+        className="w-full max-w-[460px] rounded-2xl shadow-2xl overflow-hidden"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -180,11 +184,16 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
         }}
       >
         {/* Barra superior de señalética */}
-        <div style={{ display: 'flex', height: 3 }}>
+        <Motion.div
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+          style={{ display: 'flex', height: 3, transformOrigin: 'left center' }}
+        >
           <div style={{ width: '46%', background: 'var(--brand)' }} />
           <div style={{ width: '28%', background: 'var(--mangle)' }} />
           <div style={{ width: '26%', background: 'var(--caribe)' }} />
-        </div>
+        </Motion.div>
 
         {/* Cabecera de confianza */}
         <div
@@ -235,108 +244,139 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
           className="px-4 sm:px-5 pt-3 pb-2.5 flex items-center gap-2"
           style={{ borderBottom: '1px solid var(--border-color)', background: 'var(--bg-card)' }}
         >
-          <button
-            type="button"
-            onClick={() => {
-              fxTap();
-              setActiveTab('chrome');
-            }}
-            className="flex-1 py-1.5 px-2.5 rounded-lg text-[11.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-            style={{
-              background: activeTab === 'chrome' ? 'var(--plate-bg)' : 'var(--bg-surface)',
-              color: activeTab === 'chrome' ? 'var(--plate-fg)' : 'var(--text-secondary)',
-              border: `1px solid ${activeTab === 'chrome' ? 'rgba(255, 194, 26, 0.45)' : 'var(--border-color)'}`,
-            }}
-          >
-            <Globe size={13} />
-            Google Chrome
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              fxTap();
-              setActiveTab('google');
-            }}
-            className="flex-1 py-1.5 px-2.5 rounded-lg text-[11.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-            style={{
-              background: activeTab === 'google' ? 'var(--plate-bg)' : 'var(--bg-surface)',
-              color: activeTab === 'google' ? 'var(--plate-fg)' : 'var(--text-secondary)',
-              border: `1px solid ${activeTab === 'google' ? 'rgba(255, 194, 26, 0.45)' : 'var(--border-color)'}`,
-            }}
-          >
-            <ExternalLink size={13} />
-            App de Google / Otros
-          </button>
+          {[
+            { id: 'chrome', label: 'Google Chrome', icon: Globe },
+            { id: 'google', label: 'App de Google / Otros', icon: ExternalLink },
+          ].map((tab) => {
+            const TabIcon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  fxTap();
+                  setActiveTab(tab.id);
+                }}
+                className="relative flex-1 py-1.5 px-2.5 rounded-lg text-[11.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                style={{
+                  background: 'var(--bg-surface)',
+                  color: active ? 'var(--plate-fg)' : 'var(--text-secondary)',
+                  border: `1px solid ${active ? 'rgba(255, 194, 26, 0.45)' : 'var(--border-color)'}`,
+                  overflow: 'hidden',
+                }}
+              >
+                {active && (
+                  <Motion.span
+                    layoutId="rq-install-tab-bg"
+                    transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: 7,
+                      background: 'var(--plate-bg)',
+                      zIndex: 0,
+                    }}
+                  />
+                )}
+                <TabIcon size={13} style={{ position: 'relative', zIndex: 1 }} />
+                <span style={{ position: 'relative', zIndex: 1 }}>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Pasos */}
         <div className="p-4 sm:p-5 space-y-2.5 max-h-[54vh] overflow-y-auto">
-          {steps.map((step) => {
-            const Icon = step.icon;
-            return (
-              <div
-                key={`${activeTab}-${step.num}`}
-                className="flex items-start gap-3 p-2.5 rounded-xl"
-                style={{
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-color)',
-                }}
-              >
-                <div
-                  className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 text-[11px] font-extrabold mt-0.5 font-mono"
-                  style={{ background: 'var(--brand)', color: 'var(--brand-ink)' }}
-                >
-                  {step.num}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <Icon size={13} color="var(--mangle)" className="flex-shrink-0" />
-                    <span className="text-[12.5px] font-bold" style={{ color: 'var(--text-primary)' }}>
-                      {step.title}
-                    </span>
-                  </div>
-                  <p className="text-[11.5px] leading-snug m-0 mt-1" style={{ color: 'var(--text-secondary)' }}>
-                    {step.desc}
-                  </p>
-                  {step.showTogglePreview && (
+          <AnimatePresence mode="wait">
+            <Motion.div
+              key={activeTab}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.14 }}
+              className="space-y-2.5"
+            >
+              {steps.map((step, idx) => {
+                const Icon = step.icon;
+                return (
+                  <Motion.div
+                    key={`${activeTab}-${step.num}`}
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{
+                      duration: 0.22,
+                      delay: idx * 0.055,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    className="flex items-start gap-3 p-2.5 rounded-xl"
+                    style={{
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-color)',
+                    }}
+                  >
                     <div
-                      className="mt-2 px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2"
-                      style={{
-                        background: 'var(--bg-card)',
-                        border: '1px solid color-mix(in srgb, var(--mangle) 35%, var(--border-color))',
-                      }}
+                      className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 text-[11px] font-extrabold mt-0.5 font-mono"
+                      style={{ background: 'var(--brand)', color: 'var(--brand-ink)' }}
                     >
-                      <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>
-                        Permitir desde esta fuente
-                      </span>
-                      <span
-                        className="inline-flex items-center rounded-full p-0.5"
-                        style={{ width: 32, height: 18, background: 'var(--mangle)', justifyContent: 'flex-end' }}
-                        aria-hidden="true"
-                      >
-                        <span style={{ width: 14, height: 14, borderRadius: '50%', background: '#FFFFFF' }} />
-                      </span>
+                      {step.num}
                     </div>
-                  )}
-                  {step.showPlayProtectTip && (
-                    <div
-                      className="mt-2 px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-[11px]"
-                      style={{
-                        background: 'var(--brand-soft)',
-                        border: '1px solid color-mix(in srgb, var(--brand) 32%, transparent)',
-                        color: 'var(--text-primary)',
-                      }}
-                    >
-                      <AlertTriangle size={13} color="var(--brand)" className="flex-shrink-0" />
-                      <span>
-                        <strong>Play Protect:</strong> toca <em>Más detalles</em> → <em>Instalar de todas formas</em>.
-                      </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <Icon size={13} color="var(--mangle)" className="flex-shrink-0" />
+                        <span className="text-[12.5px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                          {step.title}
+                        </span>
+                      </div>
+                      <p className="text-[11.5px] leading-snug m-0 mt-1" style={{ color: 'var(--text-secondary)' }}>
+                        {step.desc}
+                      </p>
+                      {step.showTogglePreview && (
+                        <div
+                          className="mt-2 px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2"
+                          style={{
+                            background: 'var(--bg-card)',
+                            border: '1px solid color-mix(in srgb, var(--mangle) 35%, var(--border-color))',
+                          }}
+                        >
+                          <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+                            Permitir desde esta fuente
+                          </span>
+                          <span
+                            className="inline-flex items-center rounded-full p-0.5"
+                            style={{ width: 32, height: 18, background: 'var(--mangle)', justifyContent: 'flex-end' }}
+                            aria-hidden="true"
+                          >
+                            <Motion.span
+                              initial={{ x: -12 }}
+                              animate={{ x: 0 }}
+                              transition={{ type: 'spring', stiffness: 360, damping: 24, delay: 0.35 }}
+                              style={{ width: 14, height: 14, borderRadius: '50%', background: '#FFFFFF' }}
+                            />
+                          </span>
+                        </div>
+                      )}
+                      {step.showPlayProtectTip && (
+                        <div
+                          className="mt-2 px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-[11px]"
+                          style={{
+                            background: 'var(--brand-soft)',
+                            border: '1px solid color-mix(in srgb, var(--brand) 32%, transparent)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          <AlertTriangle size={13} color="var(--fare-fg)" className="flex-shrink-0" />
+                          <span>
+                            <strong>Play Protect:</strong> toca <em>Más detalles</em> → <em>Instalar de todas formas</em>.
+                          </span>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+                  </Motion.div>
+                );
+              })}
+            </Motion.div>
+          </AnimatePresence>
 
           {downloadStarted && (
             <div
@@ -400,7 +440,7 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
             {downloadStarted ? 'Volver a descargar APK' : 'Descargar RutaQuilla APK'}
           </button>
         </div>
-      </div>
+      </Motion.div>
     </div>
   );
 }

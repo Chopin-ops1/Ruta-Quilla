@@ -36,6 +36,7 @@ import {
   signInWithGoogleNative,
 } from '../utils/googleAuth';
 import { isNativeApp } from '../utils/platform';
+import HeroVideoBanner from './HeroVideoBanner';
 
 const COMMON_EMAIL_TYPOS = {
   'gmai.com': 'gmail.com',
@@ -646,13 +647,29 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
             id="close-modal-btn"
             className="rq-icon-btn"
             style={{
-              position: 'absolute', top: 14, right: 14, zIndex: 10,
-              width: 32, height: 32,
+              position: 'absolute',
+              top: 12,
+              right: 12,
+              zIndex: 20,
+              width: 32,
+              height: 32,
+              background: 'color-mix(in srgb, var(--bg-card) 86%, transparent)',
+              backdropFilter: 'blur(6px)',
+              WebkitBackdropFilter: 'blur(6px)',
             }}
             aria-label="Cerrar"
           >
             <X size={15} />
           </button>
+        )}
+
+        {/* Hero video banner for standard web login/register */}
+        {!reasonData.title && !forgotStep && !resetStep && !verifyStep && (
+          <HeroVideoBanner
+            height={116}
+            borderRadius="18px 18px 0 0"
+            fadeTo="var(--bg-card)"
+          />
         )}
 
         {/* Reason banner (when limit reached) */}
@@ -690,9 +707,14 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
 
         {/* Hero section */}
         <div
-          className={`text-center px-5 sm:px-7 ${
-            reasonData.title && !forgotStep && !resetStep && !verifyStep ? 'pt-4 pb-3' : 'pt-6 pb-4 sm:pt-7'
+          className={`relative z-10 text-center px-5 sm:px-7 ${
+            !reasonData.title && !forgotStep && !resetStep && !verifyStep
+              ? 'pt-1 pb-3'
+              : reasonData.title && !forgotStep && !resetStep && !verifyStep
+                ? 'pt-4 pb-3'
+                : 'pt-6 pb-4 sm:pt-7'
           }`}
+          style={!reasonData.title && !forgotStep && !resetStep && !verifyStep ? { marginTop: -12 } : undefined}
         >
           {/* Brand or reset mark */}
           {(!reasonData.title || forgotStep || resetStep || verifyStep) && (

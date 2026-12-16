@@ -10,6 +10,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { motion as Motion, AnimatePresence } from 'motion/react';
 import {
   Navigation,
   Search,
@@ -34,6 +35,7 @@ import { useToast } from '../context/ToastContext';
 import { shareRouteSummary } from '../utils/platform';
 import { getEffectiveRouteFare, getTodayBarranquillaFare, formatCop } from '../utils/colombiaFare';
 import { fxTap, fxSearchStart, fxRouteFound, fxPinDrop } from '../utils/soundAndHaptics';
+import RouteSearchScanner from './RouteSearchScanner';
 
 const QUICK_DESTINATIONS = [
   { label: 'Portal del Prado', displayName: 'C.C. Portal del Prado', lat: 10.98954, lng: -74.78858 },
@@ -296,6 +298,7 @@ export default function RouteNavigator({
   };
 
   const [expandedOption, setExpandedOption] = useState(0);
+  const [swapRotations, setSwapRotations] = useState(0);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [resolvingSearch, setResolvingSearch] = useState(false);
   const toast = useToast();
@@ -406,6 +409,7 @@ export default function RouteNavigator({
 
   const handleSwap = () => {
     if (!originText && !destText && !origin && !destination) return;
+    setSwapRotations((r) => r + 180);
     const prevOrig = origin;
     const prevDest = destination;
     const prevOrigText = originText;
@@ -570,7 +574,13 @@ export default function RouteNavigator({
             className="rq-icon-btn"
             style={{ width: 26, height: 26, borderRadius: 6 }}
           >
-            <ArrowUpDown size={12} />
+            <Motion.span
+              animate={{ rotate: swapRotations }}
+              transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <ArrowUpDown size={12} />
+            </Motion.span>
           </button>
         </div>
 
@@ -810,6 +820,13 @@ export default function RouteNavigator({
         )}
       </div>
 
+      {/* ---- Escáner animado de búsqueda de rutas ---- */}
+      <AnimatePresence>
+        {(isNavigating || resolvingSearch) && (
+          <RouteSearchScanner resolving={resolvingSearch} />
+        )}
+      </AnimatePresence>
+
       {/* ---- Resultados ---- */}
       {navigationResult && (
         <div className="animate-fade-in">
@@ -846,22 +863,33 @@ export default function RouteNavigator({
                   const isExpanded = expandedOption === idx;
                   const routeCol = opt.route.color || '#FFC21A';
                   return (
-                    <button
-                      key={idx}
-                      id={`route-option-${idx}`}
-                      onClick={() => {
-                        onSelectOptionIdx?.(idx);
-                        setExpandedOption(isExpanded ? null : idx);
+                    <Motion.div
+                      key={`${idx}-${opt.route?._id || opt.route?.codigo || ''}`}
+                      initial={{ opacity: 0, x: -14, scale: 0.96 }}
+                      animate={{ opacity: 1, x: 0, scale: 1 }}
+                      transition={{
+                        type: 'spring',
+                        stiffness: 360,
+                        damping: 24,
+                        delay: Math.min(idx * 0.07, 0.28),
                       }}
-                      style={{
-                        width: '100%',
-                        background: 'none',
-                        border: 'none',
-                        padding: 0,
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                      }}
+                      whileTap={{ scale: 0.985 }}
                     >
+                      <button
+                        id={`route-option-${idx}`}
+                        onClick={() => {
+                          onSelectOptionIdx?.(idx);
+                          setExpandedOption(isExpanded ? null : idx);
+                        }}
+                        style={{
+                          width: '100%',
+                          background: 'none',
+                          border: 'none',
+                          padding: 0,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
                       <div
                         className="rq-card"
                         style={{
@@ -924,7 +952,7 @@ export default function RouteNavigator({
                                         padding: '2px 7px',
                                         borderRadius: 5,
                                         background: 'var(--brand-soft)',
-                                        color: 'var(--brand)',
+                                        color: 'var(--fare-fg)',
                                         fontSize: 9.5,
                                         fontWeight: 700,
                                       }}
@@ -991,7 +1019,7 @@ export default function RouteNavigator({
                               </div>
                               <div
                                 className="tabular-nums"
-                                style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--brand)', marginTop: 4 }}
+                                style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--fare-fg)', marginTop: 4 }}
                                 title={getTodayBarranquillaFare().label}
                               >
                                 {formatCop(
@@ -1126,6 +1154,7 @@ export default function RouteNavigator({
                         </div>
                       </div>
                     </button>
+                    </Motion.div>
                   );
                 })}
               </div>

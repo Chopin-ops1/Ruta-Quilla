@@ -1,15 +1,16 @@
 /**
  * ============================================
- * RutaQuilla - RouteResultBar v5 (Hoja Compacta y Sutil)
+ * RutaQuilla - RouteResultBar v6 (R1: Itinerario 2 Niveles + Barra Proporcional)
  * ============================================
  *
- * Tarjeta flotante minimalista:
- * - Vista compacta por defecto para mantener despejado el trazado del mapa
- * - Acciones directas en una fila: compartir recorrido, iniciar guía GPS o expandir detalles
- * - Sin jerga técnica ni referencias internas visibles para el usuario
+ * Tarjeta flotante de resultado sin truncamiento en móvil:
+ * - Nivel 1: Placa, nombre, operador, sentido, tiempo y tarifa (alto contraste claro/oscuro)
+ * - Nivel 2: Barra proporcional animada + desglose completo de tramos
+ * - Nivel 3: CTA principal ("Iniciar guía GPS"), compartir y expandir opciones
  */
 
 import { useState } from 'react';
+import { motion as Motion, AnimatePresence } from 'motion/react';
 import {
   Bus,
   Footprints,
@@ -80,40 +81,98 @@ function RouteResultBarContent({
 
   const hasExtraDetails = true;
 
+  const walk1Dist = Math.round(selectedOpt.boardPoint?.walkDistance ?? 0);
+  const walk2Dist = Math.round(selectedOpt.alightPoint?.walkDistance ?? 0);
+  const walk1Min = selectedOpt.boardPoint?.walkMinutes ?? Math.max(1, Math.ceil(walk1Dist / 80));
+  const walk2Min = selectedOpt.alightPoint?.walkMinutes ?? Math.max(1, Math.ceil(walk2Dist / 80));
+  const busMin = Math.max(1, selectedOpt.busMinutes || 10);
+
+  const rawSegments = [];
+  rawSegments.push({
+    key: 'walk1',
+    color: 'var(--caribe)',
+    flex: walk1Dist < 35 ? 10 : Math.max(14, Math.min(26, walk1Min * 3)),
+  });
+  if (selectedOpt.isTransfer && selectedOpt.transfer) {
+    const leg1Min = Math.max(1, busMin - (selectedOpt.transfer.secondBusMinutes || 0));
+    const xferWalkMin = Math.max(1, selectedOpt.transfer.walkMinutes || 2);
+    const leg2Min = Math.max(1, selectedOpt.transfer.secondBusMinutes || 5);
+    rawSegments.push({
+      key: 'bus1',
+      color: routeCol,
+      flex: Math.max(24, leg1Min * 3),
+    });
+    rawSegments.push({
+      key: 'walk-xfer',
+      color: 'var(--brand)',
+      flex: Math.max(10, Math.min(18, xferWalkMin * 2.5)),
+    });
+    rawSegments.push({
+      key: 'bus2',
+      color: selectedOpt.transfer.secondRoute?.color || '#8B7CF6',
+      flex: Math.max(22, leg2Min * 3),
+    });
+  } else {
+    rawSegments.push({
+      key: 'bus1',
+      color: routeCol,
+      flex: Math.max(48, busMin * 3),
+    });
+  }
+  rawSegments.push({
+    key: 'walk2',
+    color: walk2Dist < 45 ? 'var(--mangle)' : 'var(--carnaval)',
+    flex: walk2Dist < 45 ? 10 : Math.max(14, Math.min(28, walk2Min * 3)),
+  });
+
   return (
     <div
-      className="animate-spring-up rq-sheet"
       style={{
-        '--route-color': routeCol,
         position: 'fixed',
         bottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
         left: '50%',
-        translate: '-50% 0',
+        transform: 'translateX(-50%)',
         zIndex: 1200,
-        width: 'calc(100% - 18px)',
-        maxWidth: 440,
-        overflow: 'hidden',
-        maxHeight: showDetails ? '54vh' : 'auto',
-        display: 'flex',
-        flexDirection: 'column',
+        width: 'calc(100% - 16px)',
+        maxWidth: 448,
+        pointerEvents: 'none',
       }}
     >
-      <div style={{ height: 3, flexShrink: 0, background: routeCol }} />
+      <Motion.div
+        className="rq-sheet"
+        initial={{ opacity: 0, y: 26, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+        style={{
+          pointerEvents: 'auto',
+          '--route-color': routeCol,
+          overflow: 'hidden',
+          maxHeight: showDetails ? '58vh' : 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+      <Motion.div
+        initial={{ scaleX: 0 }}
+        animate={{ scaleX: 1 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        style={{ height: 3, flexShrink: 0, background: routeCol, transformOrigin: 'left center' }}
+      />
 
-      <div style={{ padding: '8px 11px 9px', flexShrink: 0 }}>
-        {/* Fila superior compacta: Placa + Nombre + Tiempo/Tarifa + Cerrar */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 7 }}>
+      <div style={{ padding: '10px 12px 11px', flexShrink: 0 }}>
+        {/* Nivel 1: Cabecera compacta con Placa + Nombre + Tiempo/Tarifa + Cerrar */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
               {selectedOpt.route.codigo && (
-                <span className="transit-code flex-shrink-0" style={{ fontSize: 10, padding: '1px 6px' }}>
+                <span className="transit-code flex-shrink-0" style={{ fontSize: 10.5, padding: '2px 6px' }}>
                   {selectedOpt.route.codigo}
                 </span>
               )}
               <p
                 className="font-display"
                 style={{
-                  fontSize: 13.5,
+                  fontSize: 14,
                   fontWeight: 700,
                   color: 'var(--text-primary)',
                   margin: 0,
@@ -127,7 +186,7 @@ function RouteResultBarContent({
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 3 }}>
-              <span style={{ fontSize: 10.5, fontWeight: 600, color: routeCol }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: routeCol }}>
                 {selectedOpt.isTransfer && selectedOpt.transfer?.secondRoute
                   ? `${selectedOpt.route.company || selectedOpt.route.operador} + ${selectedOpt.transfer.secondRoute.company}`
                   : selectedOpt.route.company || selectedOpt.route.operador}
@@ -136,7 +195,7 @@ function RouteResultBarContent({
               <span
                 className="font-mono"
                 style={{
-                  fontSize: 9,
+                  fontSize: 9.5,
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   color: selectedOpt.direction === 'ida' ? 'var(--mangle)' : 'var(--carnaval)',
@@ -185,7 +244,7 @@ function RouteResultBarContent({
                     padding: '1px 5px',
                     borderRadius: 4,
                     background: 'var(--brand-soft)',
-                    color: 'var(--brand)',
+                    color: 'var(--fare-fg)',
                     fontSize: 8.5,
                     fontWeight: 700,
                   }}
@@ -196,15 +255,15 @@ function RouteResultBarContent({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
             <div style={{ textAlign: 'right' }}>
-              <div className="tabular-nums" style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}>
+              <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}>
                 ~{selectedOpt.totalMinutes}
-                <span style={{ fontSize: 10, fontWeight: 500, color: 'var(--text-muted)', marginLeft: 1 }}>m</span>
+                <span style={{ fontSize: 10.5, fontWeight: 500, color: 'var(--text-muted)', marginLeft: 1 }}>m</span>
               </div>
               <div
                 className="tabular-nums"
-                style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--brand)', marginTop: 2 }}
+                style={{ fontSize: 11, fontWeight: 700, color: 'var(--fare-fg)', marginTop: 2 }}
                 title={getTodayBarranquillaFare().label}
               >
                 {formatCop(
@@ -218,64 +277,134 @@ function RouteResultBarContent({
               onClick={handleClose}
               aria-label="Cerrar resultados"
               className="rq-icon-btn rq-pressable"
-              style={{ width: 26, height: 26 }}
+              style={{ width: 28, height: 28 }}
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           </div>
         </div>
 
-        {/* Fila única compacta: resumen tramos + Compartir + Iniciar guía + Detalles/Opciones */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div
+        {/* Nivel 2 (R1): Barra proporcional animada + itinerario completo sin cortes */}
+        <div
+          style={{
+            padding: '7px 9px',
+            borderRadius: 10,
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-color)',
+            marginBottom: 8,
+          }}
+        >
+          <Motion.div
+            key={`bar-${selectedOptionIdx}-${selectedOpt.route?._id || mainRouteName}`}
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
             style={{
-              flex: 1,
-              minWidth: 0,
               display: 'flex',
               alignItems: 'center',
-              gap: 5,
-              padding: '5px 8px',
-              borderRadius: 8,
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border-color)',
+              gap: 3,
+              height: 6,
+              borderRadius: 999,
               overflow: 'hidden',
+              marginBottom: 7,
+              transformOrigin: 'left center',
             }}
           >
-            <Footprints size={11} color="var(--caribe)" className="flex-shrink-0" />
-            <span className="tabular-nums text-[10.5px] font-semibold truncate" style={{ color: 'var(--caribe)' }}>
-              {selectedOpt.boardPoint.walkDistance}m
+            {rawSegments.map((seg) => (
+              <div
+                key={seg.key}
+                style={{
+                  flex: seg.flex,
+                  height: '100%',
+                  background: seg.color,
+                  borderRadius: 999,
+                }}
+              />
+            ))}
+          </Motion.div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 6,
+            }}
+          >
+            <span
+              className="tabular-nums"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                fontSize: 11,
+                fontWeight: 700,
+                color: 'var(--caribe)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Footprints size={12} />
+              <span>{walk1Dist} m</span>
             </span>
-            <CornerDownRight size={9} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-            <Bus size={11} color={routeCol} className="flex-shrink-0" />
-            <span className="tabular-nums text-[10.5px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-              ~{selectedOpt.busMinutes}m
+
+            <CornerDownRight size={10} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+
+            <span
+              className="tabular-nums"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                fontSize: 11,
+                fontWeight: 700,
+                color: 'var(--text-primary)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Bus size={12} color={routeCol} />
+              <span>~{selectedOpt.busMinutes} min{selectedOpt.isTransfer ? ' · 2 buses' : ''}</span>
             </span>
-            <CornerDownRight size={9} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-            {selectedOpt.alightPoint.walkDistance < 45 ? (
-              <span className="text-[10.5px] font-semibold truncate" style={{ color: 'var(--mangle)' }}>
-                Te deja ahí
+
+            <CornerDownRight size={10} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+
+            {walk2Dist < 45 ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: 'var(--mangle)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <MapPin size={12} />
+                <span>Te deja ahí</span>
               </span>
             ) : (
-              <>
-                <Footprints size={11} color="var(--carnaval)" className="flex-shrink-0" />
-                <span className="tabular-nums text-[10.5px] font-semibold truncate" style={{ color: 'var(--carnaval)' }}>
-                  {selectedOpt.alightPoint.walkDistance}m a pie
-                </span>
-              </>
+              <span
+                className="tabular-nums"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: 'var(--carnaval)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Footprints size={12} />
+                <span>{walk2Dist} m a pie</span>
+              </span>
             )}
           </div>
+        </div>
 
-          <button
-            type="button"
-            onClick={handleShare}
-            title="Compartir ruta"
-            aria-label="Compartir ruta"
-            className="rq-icon-btn rq-pressable"
-            style={{ width: 30, height: 30, flexShrink: 0 }}
-          >
-            <Share2 size={13} />
-          </button>
-
+        {/* Nivel 3: Acciones principales (Iniciar guía GPS + Compartir + +N Opciones) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
           {onStartLiveNav && (
             <button
               type="button"
@@ -285,25 +414,38 @@ function RouteResultBarContent({
               }}
               className="rq-pressable"
               style={{
-                height: 30,
-                padding: '0 11px',
-                borderRadius: 8,
+                flex: 1,
+                height: 36,
+                padding: '0 14px',
+                borderRadius: 9,
                 border: '1px solid rgba(255,255,255,0.12)',
                 background: 'var(--mangle)',
                 color: '#FFFFFF',
-                fontSize: 12,
+                fontSize: 12.5,
                 fontWeight: 700,
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 5,
-                flexShrink: 0,
+                justifyContent: 'center',
+                gap: 6,
+                boxShadow: 'var(--shadow-sm)',
               }}
             >
-              <Navigation size={12} />
-              <span>Ir</span>
+              <Navigation size={13} />
+              <span>Iniciar guía GPS</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={handleShare}
+            title="Compartir ruta"
+            aria-label="Compartir ruta"
+            className="rq-icon-btn rq-pressable"
+            style={{ width: 36, height: 36, flexShrink: 0 }}
+          >
+            <Share2 size={14} />
+          </button>
 
           {hasExtraDetails && (
             <button
@@ -314,32 +456,46 @@ function RouteResultBarContent({
               }}
               className="rq-chip rq-pressable"
               style={{
-                height: 30,
-                padding: '0 8px',
-                fontSize: 10.5,
+                height: 36,
+                padding: '0 10px',
+                fontSize: 11,
+                fontWeight: 700,
                 flexShrink: 0,
               }}
               aria-label="Ver detalles y otras rutas"
             >
-              {options.length > 1 && <span>+{options.length - 1}</span>}
-              {showDetails ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              <span>{options.length > 1 ? `+${options.length - 1}` : 'Pasos'}</span>
+              {showDetails ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
             </button>
           )}
         </div>
       </div>
 
       {/* Detalles y opciones alternativas (expandible) */}
-      {showDetails && (
-        <div
-          className="animate-fade-in"
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '8px 11px 10px',
-            borderTop: '1px solid var(--border-color)',
-            WebkitOverflowScrolling: 'touch',
-          }}
-        >
+      <AnimatePresence initial={false}>
+        {showDetails && (
+          <Motion.div
+            key="details"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              minHeight: 0,
+            }}
+          >
+            <div
+              style={{
+                flex: 1,
+                overflowY: 'auto',
+                padding: '8px 11px 10px',
+                borderTop: '1px solid var(--border-color)',
+                WebkitOverflowScrolling: 'touch',
+              }}
+            >
           {nearestStopText && (
             <div
               style={{
@@ -371,7 +527,13 @@ function RouteResultBarContent({
               gap: 6,
             }}
           >
-            <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+            <Motion.div
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.22, delay: 0, ease: [0.22, 1, 0.36, 1] }}
+              className="flex items-center gap-2 text-[11.5px]"
+              style={{ color: 'var(--text-primary)' }}
+            >
               <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--caribe)' }} />
               <span>
                 <strong>1. Subir:</strong>{' '}
@@ -379,18 +541,30 @@ function RouteResultBarContent({
                   ? 'Aborda prácticamente frente a tu origen'
                   : `camina ${selectedOpt.boardPoint.walkDistance} m (~${selectedOpt.boardPoint.walkMinutes} min) al punto de subida`}
               </span>
-            </div>
+            </Motion.div>
             {selectedOpt.isTransfer && selectedOpt.transfer ? (
               <>
-                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                <Motion.div
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.22, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex items-center gap-2 text-[11.5px]"
+                  style={{ color: 'var(--text-primary)' }}
+                >
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: routeCol }} />
                   <span>
                     <strong>2. En bus:</strong> ~
                     {Math.max(1, selectedOpt.busMinutes - (selectedOpt.transfer.secondBusMinutes || 0))} min en{' '}
                     {selectedOpt.route.name || selectedOpt.route.nombre} y bájate en el punto de transbordo marcado en el mapa
                   </span>
-                </div>
-                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                </Motion.div>
+                <Motion.div
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.22, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex items-center gap-2 text-[11.5px]"
+                  style={{ color: 'var(--text-primary)' }}
+                >
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--brand)' }} />
                   <span>
                     <strong>3. Transbordo:</strong> camina {selectedOpt.transfer.walkDistance} m (~
@@ -400,8 +574,14 @@ function RouteResultBarContent({
                       : ''}
                     {selectedOpt.transfer.secondRoute?.name || 'siguiente bus'}
                   </span>
-                </div>
-                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                </Motion.div>
+                <Motion.div
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.22, delay: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex items-center gap-2 text-[11.5px]"
+                  style={{ color: 'var(--text-primary)' }}
+                >
                   <span
                     className="w-2 h-2 rounded-full flex-shrink-0"
                     style={{ background: selectedOpt.transfer.secondRoute?.color || '#8B5CF6' }}
@@ -409,8 +589,14 @@ function RouteResultBarContent({
                   <span>
                     <strong>4. En bus:</strong> ~{selectedOpt.transfer.secondBusMinutes} min
                   </span>
-                </div>
-                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                </Motion.div>
+                <Motion.div
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.22, delay: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex items-center gap-2 text-[11.5px]"
+                  style={{ color: 'var(--text-primary)' }}
+                >
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--carnaval)' }} />
                   <span>
                     <strong>5. Al bajar:</strong>{' '}
@@ -418,17 +604,29 @@ function RouteResultBarContent({
                       ? 'el bus te deja frente a tu destino'
                       : `camina ${selectedOpt.alightPoint.walkDistance} m (~${selectedOpt.alightPoint.walkMinutes} min) hasta tu destino`}
                   </span>
-                </div>
+                </Motion.div>
               </>
             ) : (
               <>
-                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                <Motion.div
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.22, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex items-center gap-2 text-[11.5px]"
+                  style={{ color: 'var(--text-primary)' }}
+                >
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: routeCol }} />
                   <span>
                     <strong>2. En bus:</strong> ~{selectedOpt.busMinutes} min en {mainRouteName}
                   </span>
-                </div>
-                <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--text-primary)' }}>
+                </Motion.div>
+                <Motion.div
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.22, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex items-center gap-2 text-[11.5px]"
+                  style={{ color: 'var(--text-primary)' }}
+                >
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--carnaval)' }} />
                   <span>
                     <strong>3. Al bajar:</strong>{' '}
@@ -436,7 +634,7 @@ function RouteResultBarContent({
                       ? 'el bus te deja frente a tu destino'
                       : `camina ${selectedOpt.alightPoint.walkDistance} m (~${selectedOpt.alightPoint.walkMinutes} min) hasta tu destino`}
                   </span>
-                </div>
+                </Motion.div>
               </>
             )}
           </div>
@@ -526,7 +724,7 @@ function RouteResultBarContent({
                             <span className="tabular-nums text-[10px]" style={{ color: 'var(--text-primary)' }}>
                               ~{opt.busMinutes}m en bus
                             </span>
-                            <span className="tabular-nums text-[11px] font-bold" style={{ marginLeft: 'auto', color: 'var(--brand)' }}>
+                            <span className="tabular-nums text-[11px] font-bold" style={{ marginLeft: 'auto', color: 'var(--fare-fg)' }}>
                               {formatCop(
                                 opt.isTransfer
                                   ? (opt.route.fare || getEffectiveRouteFare(opt.route))
@@ -542,8 +740,11 @@ function RouteResultBarContent({
               </div>
             </>
           )}
-        </div>
-      )}
+            </div>
+          </Motion.div>
+        )}
+      </AnimatePresence>
+      </Motion.div>
     </div>
   );
 }

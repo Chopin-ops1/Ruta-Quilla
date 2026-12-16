@@ -82,6 +82,64 @@ function decodePolyline(encoded, precision = 5) {
 const walkingRouteCache = new Map();
 const MAX_WALK_CACHE = 60;
 
+function getBearingDeg(lat1, lng1, lat2, lng2) {
+  const phi1 = (Number(lat1) * Math.PI) / 180;
+  const phi2 = (Number(lat2) * Math.PI) / 180;
+  const dLon = ((Number(lng2) - Number(lng1)) * Math.PI) / 180;
+  const y = Math.sin(dLon) * Math.cos(phi2);
+  const x =
+    Math.cos(phi1) * Math.sin(phi2) -
+    Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
+  const deg = (Math.atan2(y, x) * 180) / Math.PI;
+  return (deg + 360) % 360;
+}
+
+function bearingToCardinalEs(deg) {
+  const dirs = [
+    'el norte',
+    'el noreste',
+    'el este',
+    'el sureste',
+    'el sur',
+    'el suroeste',
+    'el oeste',
+    'el noroeste',
+  ];
+  const idx = Math.round(((deg % 360) + 360) % 360 / 45) % 8;
+  return dirs[idx];
+}
+
+function valhallaTypeToManeuver(type) {
+  const t = Number(type);
+  if (t >= 1 && t <= 3) return 'depart';
+  if (t >= 4 && t <= 6) return 'arrive';
+  if (t === 9 || t === 18) return 'slight-right';
+  if (t === 10) return 'right';
+  if (t === 11) return 'sharp-right';
+  if (t === 12 || t === 13) return 'uturn';
+  if (t === 14) return 'sharp-left';
+  if (t === 15) return 'left';
+  if (t === 16 || t === 19) return 'slight-left';
+  if (t === 26 || t === 27) return 'roundabout';
+  return 'straight';
+}
+
+function osrmToManeuver(m) {
+  const type = m?.type || '';
+  const mod = m?.modifier || '';
+  if (type === 'arrive') return 'arrive';
+  if (type === 'depart') return 'depart';
+  if (type === 'roundabout' || type === 'rotary') return 'roundabout';
+  if (mod === 'uturn') return 'uturn';
+  if (mod === 'sharp left') return 'sharp-left';
+  if (mod === 'slight left') return 'slight-left';
+  if (mod === 'left') return 'left';
+  if (mod === 'sharp right') return 'sharp-right';
+  if (mod === 'slight right') return 'slight-right';
+  if (mod === 'right') return 'right';
+  return 'straight';
+}
+
 function osrmStepToSpanish(step) {
   const m = step?.maneuver || {};
   const type = m.type || '';
@@ -95,6 +153,9 @@ function osrmStepToSpanish(step) {
   if (type === 'roundabout' || type === 'rotary') {
     const exit = m.exit ? ` ${m.exit}` : '';
     return `En la glorieta toma la salida${exit}${suffix}`;
+  }
+  if (mod === 'uturn') {
+    return `Da la vuelta en U${enSuffix}`;
   }
   if (mod === 'left' || mod === 'slight left' || mod === 'sharp left') {
     if (type === 'turn' || type === 'end of road' || type === 'fork' || type === 'continue') {
@@ -114,13 +175,33 @@ function osrmStepToSpanish(step) {
 
 export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
   const straightDistance = haversineM(fromLat, fromLng, toLat, toLng);
-  const directFallback = () => ({
-    coordinates: [[fromLat, fromLng], [toLat, toLng]],
-    distance: straightDistance,
-    duration: Math.max(1, Math.ceil(straightDistance / 1.28)),
-    steps: [],
-    source: 'direct',
-  });
+  const directFallback = () => {
+    const roundedDist = Math.max(1, Math.round(straightDistance));
+    const bearing = getBearingDeg(fromLat, fromLng, toLat, toLng);
+    const cardinal = bearingToCardinalEs(bearing);
+    const stepDist = Math.max(5, roundedDist);
+    const instruction =
+      roundedDist < 15
+        ? `Estás a ${roundedDist} m (hacia ${cardinal})`
+        : `Camina ${stepDist} m hacia ${cardinal}`;
+    return {
+      coordinates: [[fromLat, fromLng], [toLat, toLng]],
+      distance: straightDistance,
+      duration: Math.max(1, Math.ceil(straightDistance / 1.28)),
+      steps: [
+        {
+          instruction,
+          verbal: instruction,
+          lat: toLat,
+          lng: toLng,
+          distance: roundedDist,
+          maneuver: 'depart',
+          streetName: '',
+        },
+      ],
+      source: 'direct',
+    };
+  };
 
   if (straightDistance < 35) {
     return directFallback();
@@ -186,6 +267,8 @@ export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
                 lat: pt[0],
                 lng: pt[1],
                 distance: Math.round(Number(m.length || 0) * 1000),
+                maneuver: valhallaTypeToManeuver(m.type),
+                streetName: Array.isArray(m.street_names) && m.street_names[0] ? String(m.street_names[0]) : '',
               };
             });
             return {
@@ -229,6 +312,8 @@ export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
               lat: Array.isArray(loc) && loc.length >= 2 ? loc[1] : fromLat,
               lng: Array.isArray(loc) && loc.length >= 2 ? loc[0] : fromLng,
               distance: Math.round(Number(st?.distance || 0)),
+              maneuver: osrmToManeuver(st?.maneuver),
+              streetName: (st?.name || '').trim(),
             };
           });
           const walkDuration = Math.max(

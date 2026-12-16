@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.5.1', trim: true },
-      androidVersionCode: { type: Number, default: 20 },
-      title: { type: String, default: 'RutaQuilla 2.5.1 ya está disponible', trim: true },
+      versionName: { type: String, default: '2.6.0', trim: true },
+      androidVersionCode: { type: Number, default: 22 },
+      title: { type: String, default: 'RutaQuilla 2.6.0 · Navegación 3D y nuevo diseño', trim: true },
       summary: {
         type: String,
-        default: 'Mayor control sobre tu privacidad y datos personales, nuevas políticas transparentes y mejoras de accesibilidad en Web y Android.',
+        default: 'Disfruta navegación paso a paso en perspectiva 3D, tarjetas de ruta mucho más claras y nuevas animaciones inspiradas en Barranquilla.',
         trim: true,
       },
       downloadUrl: {
@@ -100,7 +100,7 @@ const SystemConfigSchema = new mongoose.Schema(
         default: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-15', trim: true },
+      publishedAt: { type: String, default: '2026-12-16', trim: true },
       highlights: {
         type: [
           {
@@ -183,24 +183,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.5.2',
-  androidVersionCode: 21,
-  title: 'RutaQuilla 2.5.2 ya está disponible',
-  summary: 'Búsquedas de ruta más estables en redes móviles compartidas, actualizador Android más ligero y mejoras en la gestión de tu cuenta.',
+  versionName: '2.6.0',
+  androidVersionCode: 22,
+  title: 'RutaQuilla 2.6.0 · Navegación 3D y nuevo diseño',
+  summary: 'Disfruta navegación paso a paso en perspectiva 3D, tarjetas de ruta mucho más claras y nuevas animaciones inspiradas en Barranquilla.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
-  publishedAt: '2026-12-15',
+  publishedAt: '2026-12-16',
   highlights: [
     {
       category: 'Rutas',
-      text: 'Búsquedas de buses más estables y fluidas cuando navegas desde redes móviles o Wi-Fi compartidos.',
+      text: 'Nuevo Modo GO interactivo en vista 3D: la cámara te guía con flechas de giro, nombres de calles, lista tocable de pasos y botones para recentrar o ver el recorrido completo.',
+    },
+    {
+      category: 'Diseño',
+      text: 'Resultados de viaje rediseñados con barra proporcional por tramos para leer sin recortes cuánto caminas, el tiempo en bus y el valor del pasaje.',
+    },
+    {
+      category: 'Mejoras',
+      text: 'Nuevas animaciones de carga y búsqueda de buses, pantalla de bienvenida con escena de Barranquilla y guía interactiva con la Ventana al Mundo.',
     },
     {
       category: 'Android',
-      text: 'Actualizador interno más ligero y rápido para recibir nuevas versiones de la app.',
-    },
-    {
-      category: 'Tu cuenta',
-      text: 'Gestión de perfil y cierre de cuenta más consistente tanto con Google como con correo y contraseña.',
+      text: 'Experiencia más fluida en toda la app y mejor lectura de tarifas y avisos tanto en modo claro como oscuro.',
     },
   ],
 };

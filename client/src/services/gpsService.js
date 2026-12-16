@@ -137,6 +137,10 @@ export async function getCurrentPosition() {
         lng: pos.coords.longitude,
         accuracy: pos.coords.accuracy,
         speed: typeof pos.coords.speed === 'number' && Number.isFinite(pos.coords.speed) ? pos.coords.speed : null,
+        heading:
+          typeof pos.coords.heading === 'number' && Number.isFinite(pos.coords.heading) && pos.coords.heading >= 0
+            ? pos.coords.heading
+            : null,
         timestamp: pos.timestamp,
       };
     } catch (err) {
@@ -152,6 +156,10 @@ export async function getCurrentPosition() {
           lng: position.coords.longitude,
           accuracy: position.coords.accuracy,
           speed: typeof position.coords.speed === 'number' && Number.isFinite(position.coords.speed) ? position.coords.speed : null,
+          heading:
+            typeof position.coords.heading === 'number' && Number.isFinite(position.coords.heading) && position.coords.heading >= 0
+              ? position.coords.heading
+              : null,
           timestamp: position.timestamp,
         });
       },
@@ -199,7 +207,7 @@ export function startTracking(onPosition, onError, options = {}) {
   };
   activeTrackers.set(trackerId, state);
 
-  const acceptRawPoint = (lat, lng, accuracy, timestamp = Date.now(), speed = null) => {
+  const acceptRawPoint = (lat, lng, accuracy, timestamp = Date.now(), speed = null, heading = null) => {
     if (state.cancelled) return;
     state.lastCallbackTime = Date.now();
     if (typeof lat !== 'number' || typeof lng !== 'number' || Number.isNaN(lat) || Number.isNaN(lng)) return;
@@ -229,6 +237,7 @@ export function startTracking(onPosition, onError, options = {}) {
       lng,
       accuracy: acc,
       speed: typeof speed === 'number' && Number.isFinite(speed) && speed >= 0 ? speed : null,
+      heading: typeof heading === 'number' && Number.isFinite(heading) && heading >= 0 ? heading : null,
       timestamp,
       coordinate: [
         Math.round(lng * 1e6) / 1e6,
@@ -253,7 +262,14 @@ export function startTracking(onPosition, onError, options = {}) {
         }
 
         const listener = await NativeLocation.addListener('locationUpdate', (loc) => {
-          acceptRawPoint(loc.lat, loc.lng, loc.accuracy, loc.timestamp || Date.now(), loc.speed ?? null);
+          acceptRawPoint(
+            loc.lat,
+            loc.lng,
+            loc.accuracy,
+            loc.timestamp || Date.now(),
+            loc.speed ?? null,
+            loc.heading ?? loc.bearing ?? null
+          );
         });
         if (state.cancelled) {
           listener.remove();
@@ -312,7 +328,8 @@ export function startTracking(onPosition, onError, options = {}) {
                   pos.coords.longitude,
                   pos.coords.accuracy,
                   pos.timestamp,
-                  pos.coords.speed ?? null
+                  pos.coords.speed ?? null,
+                  pos.coords.heading ?? null
                 );
               }
             }
@@ -344,7 +361,8 @@ export function startTracking(onPosition, onError, options = {}) {
           position.coords.longitude,
           position.coords.accuracy,
           position.timestamp,
-          position.coords.speed ?? null
+          position.coords.speed ?? null,
+          position.coords.heading ?? null
         );
       },
       (error) => {
@@ -370,7 +388,7 @@ export function startTracking(onPosition, onError, options = {}) {
     getCurrentPosition()
       .then((pos) => {
         if (state.cancelled || !pos) return;
-        acceptRawPoint(pos.lat, pos.lng, pos.accuracy, pos.timestamp || Date.now(), pos.speed ?? null);
+        acceptRawPoint(pos.lat, pos.lng, pos.accuracy, pos.timestamp || Date.now(), pos.speed ?? null, pos.heading ?? null);
       })
       .catch(() => {});
 
