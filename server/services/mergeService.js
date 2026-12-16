@@ -109,12 +109,86 @@ function cleanCoords(coords) {
   ]);
 }
 
+/**
+ * Normaliza nombres de ruta o empresa eliminando tildes, puntuación y mayúsculas
+ * para unificar capturas equivalentes sin crear composites duplicados.
+ */
+function normalizeTextKey(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Simplificación iterativa Douglas-Peucker en metros locales.
+ * Preserva inicio, fin y curvas relevantes mientras reduce puntos redundantes en rectas.
+ */
+function simplifyPolyline(coords, toleranceMeters = 4.5) {
+  if (!Array.isArray(coords) || coords.length <= 2) return coords || [];
+  const tolSq = toleranceMeters * toleranceMeters;
+  const n = coords.length;
+  const keep = new Uint8Array(n);
+  keep[0] = 1;
+  keep[n - 1] = 1;
+
+  const refLat = coords[0][1];
+  const mPerDegLat = 111320;
+  const mPerDegLng = 111320 * (Math.cos((refLat * Math.PI) / 180) || 1);
+  const toXY = (pt) => [pt[0] * mPerDegLng, pt[1] * mPerDegLat];
+  const xy = coords.map(toXY);
+
+  const stack = [[0, n - 1]];
+  while (stack.length > 0) {
+    const [start, end] = stack.pop();
+    if (end - start <= 1) continue;
+
+    const [ax, ay] = xy[start];
+    const [bx, by] = xy[end];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+
+    let maxDistSq = -1;
+    let maxIdx = -1;
+    for (let i = start + 1; i < end; i++) {
+      const [px, py] = xy[i];
+      let dSq;
+      if (lenSq === 0) {
+        dSq = (px - ax) ** 2 + (py - ay) ** 2;
+      } else {
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+        const projX = ax + t * dx;
+        const projY = ay + t * dy;
+        dSq = (px - projX) ** 2 + (py - projY) ** 2;
+      }
+      if (dSq > maxDistSq) {
+        maxDistSq = dSq;
+        maxIdx = i;
+      }
+    }
+
+    if (maxIdx !== -1 && maxDistSq > tolSq) {
+      keep[maxIdx] = 1;
+      stack.push([start, maxIdx], [maxIdx, end]);
+    }
+  }
+
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (keep[i]) out.push(coords[i]);
+  }
+  return out.length >= 2 ? out : [coords[0], coords[n - 1]];
+}
+
 // ============================================
 // Core Merge Logic
 // ============================================
 
 /**
- * Encuentra o crea un CompositeRoute para la ruta dada.
+ * Encuentra o crea un CompositeRoute para la ruta dada (con matching normalizado sin tildes/case).
  *
  * @param {string} routeName
  * @param {string} company
@@ -122,22 +196,45 @@ function cleanCoords(coords) {
  * @returns {Promise<{ composite: Document, isNew: boolean }>}
  */
 async function findOrCreateComposite(routeName, company, direction) {
-  // Normalizar para matching flexible
   const normalizedName = routeName.trim();
   const normalizedCompany = company.trim();
+  const normRouteKey = normalizeTextKey(normalizedName);
+  const normCompanyKey = normalizeTextKey(normalizedCompany);
 
   let composite = await CompositeRoute.findOne({
-    routeName: normalizedName,
-    company: normalizedCompany,
     direction,
-    status: { $ne: 'promoted' }, // No fusionar en composites ya promovidos
+    status: { $ne: 'promoted' },
+    $or: [
+      { normalizedRouteName: normRouteKey, normalizedCompany: normCompanyKey },
+      { routeName: normalizedName, company: normalizedCompany },
+    ],
   });
 
   if (composite) {
     return { composite, isNew: false };
   }
 
-  // No existe → se creará al hacer el primer merge
+  // Fallback sobre documentos legacy sin campos normalizados
+  const candidates = await CompositeRoute.find({
+    direction,
+    status: { $ne: 'promoted' },
+  })
+    .select('_id routeName company normalizedRouteName normalizedCompany')
+    .lean();
+
+  const legacyMatch = candidates.find(
+    (doc) =>
+      (doc.normalizedRouteName || normalizeTextKey(doc.routeName)) === normRouteKey &&
+      (doc.normalizedCompany || normalizeTextKey(doc.company)) === normCompanyKey
+  );
+
+  if (legacyMatch) {
+    composite = await CompositeRoute.findById(legacyMatch._id);
+    if (composite) {
+      return { composite, isNew: false };
+    }
+  }
+
   return { composite: null, isNew: true };
 }
 
@@ -177,7 +274,9 @@ async function mergeSegment({
     throw new Error('Máximo 10,000 coordenadas permitidas por segmento');
   }
 
-  const cleanedCoords = cleanCoords(coordinates);
+  const cleanedCoords = simplifyPolyline(deduplicateCoords(cleanCoords(coordinates)), 4.5);
+  const normRouteKey = normalizeTextKey(routeName);
+  const normCompanyKey = normalizeTextKey(company);
 
   const { composite: existing, isNew } = await findOrCreateComposite(
     routeName, company, direction
@@ -189,7 +288,9 @@ async function mergeSegment({
 
     const composite = new CompositeRoute({
       routeName: routeName.trim(),
+      normalizedRouteName: normRouteKey,
       company: company.trim(),
+      normalizedCompany: normCompanyKey,
       direction,
       mergedGeometry: {
         type: 'LineString',
@@ -312,10 +413,16 @@ async function mergeSegment({
   }
 
   // ---- Actualizar el composite ----
+  const simplifiedMerged = simplifyPolyline(deduplicateCoords(mergedCoords), 4.5);
+  mergedCoords = simplifiedMerged.length >= 2 ? simplifiedMerged : mergedCoords;
 
   // Recalcular el rango que cubre este nuevo segmento en la geometría fusionada
   const finalStartProj = closestPointIndex(newStart, mergedCoords);
   const finalEndProj = closestPointIndex(newEnd, mergedCoords);
+
+  // Backfill de claves normalizadas en documentos previos
+  existing.normalizedRouteName = normRouteKey;
+  existing.normalizedCompany = normCompanyKey;
 
   // Agregar segmento
   existing.segments.push({
@@ -433,6 +540,8 @@ module.exports = {
   findOrCreateComposite,
   estimateCompletion,
   findReferenceLength,
+  normalizeTextKey,
+  simplifyPolyline,
   haversineM,
   polylineLength,
   closestPointIndex,

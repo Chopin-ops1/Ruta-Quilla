@@ -1,15 +1,17 @@
 /**
  * ============================================
- * RutaQuilla - GPSTracker v2 (Route Capture)
+ * RutaQuilla - GPSTracker v3 (Route Capture)
  * ============================================
- * 
- * Enhanced GPS route capture with pre-capture config:
- * - User must specify bus name, company, direction BEFORE recording
- * - Boarding point captured automatically (first GPS point)
- * - Sends enriched metadata to backend for admin review
+ *
+ * Captura GPS colaborativa con:
+ * - Configuración previa obligatoria (ruta, empresa normalizada, sentido)
+ * - Telemetría en tiempo real: distancia recorrida, tiempo transcurrido y velocidad
+ * - Respaldo automático de borrador local (recuperación ante cierres accidentales)
+ * - Feedback colaborativo post-fusión
  */
 
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { motion as Motion } from 'motion/react';
 import {
   Save,
   X,
@@ -24,26 +26,76 @@ import {
   MapPin,
   Crosshair,
   Building2,
+  Clock,
+  Gauge,
+  Route as RouteIcon,
+  RotateCcw,
 } from 'lucide-react';
 import {
   startTracking,
   stopTracking,
   getSignalQuality,
-  isGeolocationAvailable,
   ensureLocationReady,
   openDeviceLocationSettings,
 } from '../services/gpsService';
 import { routesAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { haversineDistance, formatDistance } from '../utils/geoUtils';
 import { fxCaptureStart, fxCaptureSaved, fxTap } from '../utils/soundAndHaptics';
 
 const COMPANIES = [
-  'Sobrusa', 'Coolitoral', 'Transmecar', 'Sobusa',
+  'Sobusa', 'Coolitoral', 'Transmecar',
   'Cootransnorte', 'Embusa', 'Flota Angulo', 'Sodis',
   'Lolaya', 'Lucero San Felipe', 'Coochofal', 'Cootrasol',
   'La Carolina', 'Alianza', 'Excolcar', 'Otra',
 ];
+
+const GPS_DRAFT_KEY = 'rutaquilla_gps_draft_v1';
+
+function readGpsDraft() {
+  try {
+    const raw = localStorage.getItem(GPS_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.points) || parsed.points.length < 2) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeGpsDraft(draft) {
+  try {
+    localStorage.setItem(GPS_DRAFT_KEY, JSON.stringify(draft));
+  } catch { /* ignore storage quota */ }
+}
+
+function clearGpsDraft() {
+  try {
+    localStorage.removeItem(GPS_DRAFT_KEY);
+  } catch { /* ignore */ }
+}
+
+function formatDurationClock(totalSeconds) {
+  const s = Math.max(0, Math.floor(totalSeconds || 0));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function computeTotalMeters(points) {
+  if (!Array.isArray(points) || points.length < 2) return 0;
+  let sum = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    sum += haversineDistance(points[i - 1].lat, points[i - 1].lng, points[i].lat, points[i].lng);
+  }
+  return sum;
+}
 
 export default function GPSTracker({
   isCapturing,
@@ -55,14 +107,17 @@ export default function GPSTracker({
 }) {
   const { isAuthenticated } = useAuth();
   const toast = useToast();
-  const [gpsPoints, setGpsPoints] = useState([]);
   const [accuracy, setAccuracy] = useState(null);
   const [pointCount, setPointCount] = useState(0);
+  const [distanceMeters, setDistanceMeters] = useState(0);
+  const [speedKmh, setSpeedKmh] = useState(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState(null);
 
   const [routeName, setRouteName] = useState('');
-  const [routeCompany, setRouteCompany] = useState('Sobrusa');
+  const [routeCompany, setRouteCompany] = useState('Sobusa');
   const [routeDirection, setRouteDirection] = useState('ida');
+  const [pendingDraft, setPendingDraft] = useState(() => readGpsDraft());
 
   // Save dialog
   const [showSaveDialog, setShowSaveDialog] = useState(false);
@@ -71,15 +126,55 @@ export default function GPSTracker({
 
   const watchIdRef = useRef(null);
   const pointsRef = useRef([]);
+  const distanceRef = useRef(0);
   const startTimeRef = useRef(null);
 
+  // Elapsed capture clock while actively recording
+  useEffect(() => {
+    if (!isCapturing) return undefined;
+    const id = setInterval(() => {
+      if (startTimeRef.current) {
+        setElapsedSeconds(Math.max(0, Math.round((Date.now() - startTimeRef.current) / 1000)));
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isCapturing]);
+
+  const handleDiscardDraft = () => {
+    fxTap();
+    clearGpsDraft();
+    setPendingDraft(null);
+  };
+
+  const handleRecoverDraft = () => {
+    if (!pendingDraft || !Array.isArray(pendingDraft.points) || pendingDraft.points.length < 2) return;
+    fxTap();
+    const draftPts = pendingDraft.points;
+    const dist = computeTotalMeters(draftPts);
+    const durSec = pendingDraft.startedAt
+      ? Math.max(0, Math.round((Date.now() - pendingDraft.startedAt) / 1000))
+      : Math.max(0, draftPts.length * 4);
+
+    setRouteName(pendingDraft.routeName || 'Ruta recuperada');
+    setRouteCompany(pendingDraft.routeCompany || 'Sobusa');
+    setRouteDirection(pendingDraft.routeDirection === 'vuelta' ? 'vuelta' : 'ida');
+    pointsRef.current = draftPts;
+    distanceRef.current = dist;
+    startTimeRef.current = pendingDraft.startedAt || Date.now() - durSec * 1000;
+    setPointCount(draftPts.length);
+    setDistanceMeters(dist);
+    setElapsedSeconds(durSec);
+    onTrackUpdate?.(draftPts);
+    onCloseConfigModal?.();
+    setShowSaveDialog(true);
+  };
+
   /**
-   * Open config modal before starting capture.
+   * Detener captura y fusionar puntos guardados en segundo plano.
    */
   const handleCaptureButton = useCallback(async () => {
     if (isCapturing) {
       fxTap();
-      // Stop capture & merge any background points recorded with screen off
       if (watchIdRef.current !== null) {
         const bgPoints = await stopTracking(watchIdRef.current);
         watchIdRef.current = null;
@@ -91,20 +186,32 @@ export default function GPSTracker({
             return acc <= 25 && !existingTs.has(bucket);
           });
           if (extras.length > 0) {
-            pointsRef.current = [...pointsRef.current, ...extras].sort(
+            const mergedPts = [...pointsRef.current, ...extras].sort(
               (a, b) => (a.timestamp || 0) - (b.timestamp || 0)
             );
-            setGpsPoints([...pointsRef.current]);
-            setPointCount(pointsRef.current.length);
-            onTrackUpdate?.(pointsRef.current);
+            pointsRef.current = mergedPts;
+            const newDist = computeTotalMeters(mergedPts);
+            distanceRef.current = newDist;
+            setPointCount(mergedPts.length);
+            setDistanceMeters(newDist);
+            onTrackUpdate?.(mergedPts);
           }
         }
       }
       onCaptureToggle?.(false);
 
       if (pointsRef.current.length >= 2) {
+        writeGpsDraft({
+          routeName: routeName.trim(),
+          routeCompany,
+          routeDirection,
+          points: pointsRef.current,
+          startedAt: startTimeRef.current || Date.now(),
+        });
         setShowSaveDialog(true);
       } else {
+        clearGpsDraft();
+        setPendingDraft(null);
         toast.info('Captura muy corta. Graba al menos 2 puntos en movimiento para guardar.');
       }
     } else {
@@ -114,10 +221,10 @@ export default function GPSTracker({
       }
       onCloseConfigModal?.();
     }
-  }, [isCapturing, onCaptureToggle, isAuthenticated, onCloseConfigModal, onTrackUpdate, toast]);
+  }, [isCapturing, onCaptureToggle, isAuthenticated, onCloseConfigModal, onTrackUpdate, toast, routeName, routeCompany, routeDirection]);
 
   /**
-   * Start GPS capture after requesting permissions & checking GPS state.
+   * Iniciar captura GPS tras validar permisos y GPS encendido.
    */
   const startCapture = useCallback(async () => {
     if (!routeName.trim()) {
@@ -139,26 +246,63 @@ export default function GPSTracker({
     }
 
     onCloseConfigModal?.();
-    setGpsPoints([]);
     pointsRef.current = [];
+    distanceRef.current = 0;
+    const startedAt = Date.now();
+    startTimeRef.current = startedAt;
     setPointCount(0);
-    startTimeRef.current = Date.now();
+    setDistanceMeters(0);
+    setSpeedKmh(0);
+    setElapsedSeconds(0);
+    setPendingDraft(null);
+    clearGpsDraft();
     fxCaptureStart();
 
+    const cleanName = routeName.trim();
     watchIdRef.current = startTracking(
       (position) => {
         const point = {
           lat: position.lat,
           lng: position.lng,
           accuracy: position.accuracy,
-          timestamp: position.timestamp,
+          timestamp: position.timestamp || Date.now(),
         };
-        pointsRef.current.push(point);
-        setGpsPoints(prev => [...prev, point]);
-        setPointCount(prev => prev + 1);
+
+        const prevPts = pointsRef.current;
+        if (prevPts.length > 0) {
+          const prev = prevPts[prevPts.length - 1];
+          const segMeters = haversineDistance(prev.lat, prev.lng, point.lat, point.lng);
+          distanceRef.current += segMeters;
+          setDistanceMeters(distanceRef.current);
+
+          if (typeof position.speed === 'number' && Number.isFinite(position.speed) && position.speed >= 0) {
+            setSpeedKmh(Math.round(position.speed * 3.6));
+          } else {
+            const dtSec = ((point.timestamp || Date.now()) - (prev.timestamp || 0)) / 1000;
+            if (dtSec >= 1 && dtSec <= 60) {
+              setSpeedKmh(Math.min(110, Math.round((segMeters / dtSec) * 3.6)));
+            }
+          }
+        } else if (typeof position.speed === 'number' && Number.isFinite(position.speed) && position.speed >= 0) {
+          setSpeedKmh(Math.round(position.speed * 3.6));
+        }
+
+        const nextPts = [...prevPts, point];
+        pointsRef.current = nextPts;
+        setPointCount(nextPts.length);
         setAccuracy(position.accuracy);
         onPositionUpdate?.(point);
-        onTrackUpdate?.(pointsRef.current);
+        onTrackUpdate?.(nextPts);
+
+        if (nextPts.length >= 2) {
+          writeGpsDraft({
+            routeName: cleanName,
+            routeCompany,
+            routeDirection,
+            points: nextPts,
+            startedAt,
+          });
+        }
       },
       (err) => {
         setError(err.message);
@@ -166,7 +310,7 @@ export default function GPSTracker({
       },
       {
         foregroundCapture: true,
-        routeName: routeName.trim(),
+        routeName: cleanName,
         company: routeCompany,
         maxAccuracy: 25,
         minInterval: 4000,
@@ -175,13 +319,12 @@ export default function GPSTracker({
     );
 
     onCaptureToggle?.(true);
-  }, [routeName, routeCompany, onCloseConfigModal, onCaptureToggle, onPositionUpdate, onTrackUpdate]);
+  }, [routeName, routeCompany, routeDirection, onCloseConfigModal, onCaptureToggle, onPositionUpdate, onTrackUpdate]);
 
-  // Collaborative feedback state
   const [collabFeedback, setCollabFeedback] = useState(null);
 
   /**
-   * Save captured route to backend.
+   * Guardar ruta capturada en el backend.
    */
   const saveRoute = async () => {
     if (!routeName.trim()) {
@@ -193,12 +336,16 @@ export default function GPSTracker({
     setError(null);
 
     try {
-      const coordinates = pointsRef.current.map(p => [p.lng, p.lat]);
-      const avgAccuracy = pointsRef.current.reduce((sum, p) => sum + p.accuracy, 0) / pointsRef.current.length;
+      const capturedPts = pointsRef.current;
+      const coordinates = capturedPts.map((p) => [p.lng, p.lat]);
+      const avgAccuracy =
+        capturedPts.length > 0
+          ? capturedPts.reduce((sum, p) => sum + (Number(p.accuracy) || 20), 0) / capturedPts.length
+          : 20;
       const durationSeconds = Math.round((Date.now() - (startTimeRef.current || Date.now())) / 1000);
 
       const result = await routesAPI.capture({
-        routeName,
+        routeName: routeName.trim(),
         company: routeCompany,
         direction: routeDirection,
         coordinates,
@@ -206,24 +353,23 @@ export default function GPSTracker({
         durationSeconds,
       });
 
-      // Show collaborative feedback if available
+      clearGpsDraft();
+      setPendingDraft(null);
+
       if (result?.data?.collaborative) {
         setCollabFeedback({
           ...result.data.collaborative,
-          routeName,
+          routeName: routeName.trim(),
           company: routeCompany,
           direction: routeDirection,
-          pointsCaptured: pointsRef.current.length,
+          pointsCaptured: capturedPts.length,
         });
-        setShowSaveDialog(false);
       } else {
-        // Fallback to simple confirmation
-        setShowSaveDialog(false);
         setCollabFeedback({
-          routeName,
+          routeName: routeName.trim(),
           company: routeCompany,
           direction: routeDirection,
-          pointsCaptured: pointsRef.current.length,
+          pointsCaptured: capturedPts.length,
           contributionPercent: 100,
           routeCompletion: 0,
           totalContributors: 1,
@@ -232,11 +378,14 @@ export default function GPSTracker({
         });
       }
 
-      // Reset capture state
+      setShowSaveDialog(false);
       fxCaptureSaved();
       pointsRef.current = [];
-      setGpsPoints([]);
+      distanceRef.current = 0;
       setPointCount(0);
+      setDistanceMeters(0);
+      setSpeedKmh(0);
+      setElapsedSeconds(0);
       startTimeRef.current = null;
       onTrackUpdate?.([]);
     } catch (err) {
@@ -246,17 +395,13 @@ export default function GPSTracker({
     }
   };
 
-  /**
-   * Dismiss collaborative feedback and fully reset.
-   */
   const dismissFeedback = () => {
     setCollabFeedback(null);
     setRouteName('');
-    setRouteCompany('Sobrusa');
+    setRouteCompany('Sobusa');
     setRouteDirection('ida');
   };
 
-  // Cleanup
   useEffect(() => {
     return () => {
       if (watchIdRef.current !== null) {
@@ -279,8 +424,11 @@ export default function GPSTracker({
             style={{ background: 'rgba(13, 16, 20, 0.65)', backdropFilter: 'blur(5px)', WebkitBackdropFilter: 'blur(5px)' }}
             onClick={() => onCloseConfigModal?.()}
           />
-          <div
-            className="relative w-full max-w-sm rounded-2xl p-6 animate-slide-up rq-card"
+          <Motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            className="relative w-full max-w-sm rounded-2xl p-6 rq-card"
             style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-lg)' }}
           >
             <button
@@ -292,8 +440,7 @@ export default function GPSTracker({
               <X size={14} />
             </button>
 
-            {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
               <div style={{
                 width: 36, height: 36, borderRadius: 10,
                 background: 'rgba(255, 194, 26, 0.14)',
@@ -313,46 +460,80 @@ export default function GPSTracker({
               </div>
             </div>
 
+            {pendingDraft && (
+              <div
+                style={{
+                  marginBottom: 12,
+                  padding: '9px 11px',
+                  borderRadius: 10,
+                  background: 'var(--brand-soft)',
+                  border: '1px solid color-mix(in srgb, var(--brand) 38%, var(--border-color))',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                  <RotateCcw size={13} color="var(--fare-fg)" />
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Borrador sin enviar: {pendingDraft.routeName} ({pendingDraft.points.length} pts)
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    onClick={handleRecoverDraft}
+                    className="rq-btn-primary rq-pressable"
+                    style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}
+                  >
+                    Recuperar y enviar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDiscardDraft}
+                    className="rq-btn-ghost rq-pressable"
+                    style={{ padding: '6px 9px', fontSize: 11, color: 'var(--text-muted)' }}
+                  >
+                    Descartar
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {/* Route name */}
               <div>
                 <label className="rq-section-label" style={{ marginBottom: 5, display: 'block' }}>
                   Nombre del bus / ruta
                 </label>
                 <input
                   type="text" value={routeName}
-                  onChange={e => setRouteName(e.target.value)}
+                  onChange={(e) => setRouteName(e.target.value)}
                   placeholder="Ej: C20 - Cra 38, Ruta 5 Norte"
                   className="rq-input"
                   autoFocus
                 />
               </div>
 
-              {/* Company */}
               <div>
                 <label className="rq-section-label" style={{ marginBottom: 5, display: 'block' }}>
                   Empresa de transporte
                 </label>
                 <select
                   value={COMPANIES.includes(routeCompany) ? routeCompany : 'Otra'}
-                  onChange={e => setRouteCompany(e.target.value)}
+                  onChange={(e) => setRouteCompany(e.target.value)}
                   className="rq-input"
                   style={{ marginBottom: (!COMPANIES.includes(routeCompany) || routeCompany === 'Otra') ? 8 : 0 }}
                 >
-                  {COMPANIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  {COMPANIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
                 {(!COMPANIES.includes(routeCompany) || routeCompany === 'Otra') && (
                   <input
                     type="text"
                     placeholder="Nombre de la empresa"
                     value={routeCompany === 'Otra' ? '' : routeCompany}
-                    onChange={e => setRouteCompany(e.target.value)}
+                    onChange={(e) => setRouteCompany(e.target.value)}
                     className="rq-input"
                   />
                 )}
               </div>
 
-              {/* Direction */}
               <div>
                 <label className="rq-section-label" style={{ marginBottom: 6, display: 'block' }}>
                   Dirección del recorrido
@@ -361,7 +542,7 @@ export default function GPSTracker({
                   {[
                     { value: 'ida', label: 'IDA', icon: <ArrowRight size={14} />, color: '#1F9D6B' },
                     { value: 'vuelta', label: 'VUELTA', icon: <ArrowLeft size={14} />, color: '#E5484D' },
-                  ].map(opt => {
+                  ].map((opt) => {
                     const active = routeDirection === opt.value;
                     return (
                       <button
@@ -406,12 +587,11 @@ export default function GPSTracker({
                 </div>
               )}
 
-              {/* Start button */}
               <button
                 type="button"
                 onClick={startCapture}
                 disabled={!routeName.trim()}
-                className="rq-btn-primary"
+                className="rq-btn-primary rq-pressable"
                 style={{
                   width: '100%', padding: '12px',
                   fontSize: 13,
@@ -428,76 +608,104 @@ export default function GPSTracker({
                 Sube al bus antes de iniciar. El primer punto GPS será tu punto de abordaje.
               </p>
             </div>
-          </div>
+          </Motion.div>
         </div>
       )}
 
-      {/* ======= RECORDING INDICATOR ======= */}
+      {/* ======= RECORDING HUD INDICATOR ======= */}
       {isCapturing && (
         <div
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 md:left-[calc(50%+180px)] z-[1090] rq-sheet rounded-2xl p-3 px-4 animate-slide-up w-[90%] max-w-[350px]"
-          style={{ borderLeft: '4px solid var(--carnaval)' }}
+          style={{
+            position: 'fixed',
+            bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1090,
+            width: '92%',
+            maxWidth: 380,
+            pointerEvents: 'none',
+          }}
         >
-          <div className="flex items-center gap-3">
-            <div className="gps-dot recording" />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono font-bold tracking-wider" style={{ color: 'var(--carnaval)' }}>
-                  GRABANDO
-                </span>
-                <span style={{
-                  fontSize: 9.5, padding: '1px 6px', borderRadius: 5,
-                  background: routeDirection === 'ida' ? 'rgba(31, 157, 107, 0.14)' : 'rgba(229, 72, 77, 0.14)',
-                  color: routeDirection === 'ida' ? 'var(--mangle)' : 'var(--carnaval)',
-                  fontWeight: 700, textTransform: 'uppercase',
-                }}>
-                  {routeDirection}
-                </span>
-                {signal && (
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded" style={{
-                    background: `${signal.color}15`,
-                    color: signal.color,
-                    border: `1px solid ${signal.color}35`,
+          <Motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            className="rq-sheet rounded-2xl p-3 px-4 md:translate-x-[170px]"
+            style={{
+              pointerEvents: 'auto',
+              borderLeft: '4px solid var(--carnaval)',
+              boxShadow: 'var(--shadow-lg)',
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <div className="gps-dot recording" />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] font-mono font-bold tracking-wider" style={{ color: 'var(--carnaval)' }}>
+                    GRABANDO
+                  </span>
+                  <span style={{
+                    fontSize: 9.5, padding: '1px 6px', borderRadius: 5,
+                    background: routeDirection === 'ida' ? 'rgba(31, 157, 107, 0.14)' : 'rgba(229, 72, 77, 0.14)',
+                    color: routeDirection === 'ida' ? 'var(--mangle)' : 'var(--carnaval)',
+                    fontWeight: 700, textTransform: 'uppercase',
                   }}>
-                    {signal.label}
+                    {routeDirection}
                   </span>
-                )}
-              </div>
-              <p className="truncate" style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '2px 0 0', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4 }}>
-                <Bus size={11} style={{ color: 'var(--brand)', flexShrink: 0 }} />
-                <span className="truncate">{routeName} — {routeCompany}</span>
-              </p>
-              <div className="flex items-center gap-4 mt-1">
-                <span className="text-[11px] font-mono tabular-nums flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                  <MapPin size={10} /> {pointCount} pts
-                </span>
-                {accuracy && (
-                  <span className="text-[11px] font-mono tabular-nums flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                    <Crosshair size={10} /> ±{accuracy.toFixed(0)}m
-                  </span>
-                )}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleCaptureButton}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-              style={{
-                background: 'rgba(229, 72, 77, 0.14)',
-                color: 'var(--carnaval)',
-                border: '1px solid rgba(229, 72, 77, 0.35)',
-              }}
-            >
-              Detener
-            </button>
-          </div>
+                  {signal && (
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded" style={{
+                      background: `${signal.color}15`,
+                      color: signal.color,
+                      border: `1px solid ${signal.color}35`,
+                    }}>
+                      {signal.label}
+                    </span>
+                  )}
+                </div>
 
-          {error && (
-            <div className="flex items-center gap-2 mt-2 text-[11px]" style={{ color: 'var(--brand)' }}>
-              <AlertTriangle size={12} />
-              {error}
+                <p className="truncate" style={{ fontSize: 11.5, color: 'var(--text-primary)', margin: '2px 0 0', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <Bus size={11} style={{ color: 'var(--brand)', flexShrink: 0 }} />
+                  <span className="truncate">{routeName} · {routeCompany}</span>
+                </p>
+
+                <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1.5">
+                  <span className="text-[11px] font-mono tabular-nums flex items-center gap-1" style={{ color: 'var(--text-secondary)' }}>
+                    <RouteIcon size={10} color="var(--mangle)" /> {formatDistance(distanceMeters)}
+                  </span>
+                  <span className="text-[11px] font-mono tabular-nums flex items-center gap-1" style={{ color: 'var(--text-secondary)' }}>
+                    <Clock size={10} color="var(--caribe)" /> {formatDurationClock(elapsedSeconds)}
+                  </span>
+                  <span className="text-[11px] font-mono tabular-nums flex items-center gap-1" style={{ color: 'var(--text-secondary)' }}>
+                    <Gauge size={10} color="var(--brand)" /> {speedKmh} km/h
+                  </span>
+                  <span className="text-[10.5px] font-mono tabular-nums flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                    <MapPin size={10} /> {pointCount} pts{accuracy ? ` · ±${accuracy.toFixed(0)}m` : ''}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCaptureButton}
+                className="px-3 py-2 rounded-lg text-xs font-bold cursor-pointer rq-pressable"
+                style={{
+                  background: 'rgba(229, 72, 77, 0.14)',
+                  color: 'var(--carnaval)',
+                  border: '1px solid rgba(229, 72, 77, 0.35)',
+                  flexShrink: 0,
+                }}
+              >
+                Detener
+              </button>
             </div>
-          )}
+
+            {error && (
+              <div className="flex items-center gap-2 mt-2 text-[11px]" style={{ color: 'var(--brand)' }}>
+                <AlertTriangle size={12} />
+                {error}
+              </div>
+            )}
+          </Motion.div>
         </div>
       )}
 
@@ -509,8 +717,11 @@ export default function GPSTracker({
             style={{ background: 'rgba(13, 16, 20, 0.65)', backdropFilter: 'blur(5px)', WebkitBackdropFilter: 'blur(5px)' }}
             onClick={() => setShowSaveDialog(false)}
           />
-          <div
-            className="relative w-full max-w-sm rounded-2xl p-6 animate-slide-up rq-card"
+          <Motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            className="relative w-full max-w-sm rounded-2xl p-6 rq-card"
             style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-lg)' }}
           >
             <button
@@ -526,10 +737,9 @@ export default function GPSTracker({
               Guardar captura
             </h3>
             <p className="tabular-nums font-mono" style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '0 0 16px' }}>
-              {pointsRef.current.length} puntos capturados
+              {pointCount} puntos · {formatDistance(distanceMeters)} · {formatDurationClock(elapsedSeconds)}
             </p>
 
-            {/* Summary */}
             <div style={{
               padding: '10px 12px', borderRadius: 10, marginBottom: 14,
               background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
@@ -560,7 +770,7 @@ export default function GPSTracker({
               type="button"
               onClick={saveRoute}
               disabled={saving}
-              className="rq-btn-primary w-full flex items-center justify-center gap-2"
+              className="rq-btn-primary w-full flex items-center justify-center gap-2 rq-pressable"
             >
               {saving ? (
                 <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full"
@@ -568,7 +778,7 @@ export default function GPSTracker({
               ) : <Save size={14} />}
               {saving ? 'Guardando...' : 'Enviar para revisión'}
             </button>
-          </div>
+          </Motion.div>
         </div>
       )}
 
@@ -580,8 +790,11 @@ export default function GPSTracker({
             style={{ background: 'rgba(13, 16, 20, 0.65)', backdropFilter: 'blur(5px)', WebkitBackdropFilter: 'blur(5px)' }}
             onClick={dismissFeedback}
           />
-          <div
-            className="relative w-full max-w-sm rounded-2xl p-6 animate-slide-up rq-card"
+          <Motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            className="relative w-full max-w-sm rounded-2xl p-6 rq-card"
             style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-lg)' }}
           >
             <button
@@ -593,7 +806,6 @@ export default function GPSTracker({
               <X size={14} />
             </button>
 
-            {/* Header */}
             <div style={{ textAlign: 'center', marginBottom: 18 }}>
               <div style={{
                 width: 48, height: 48, borderRadius: 12, margin: '0 auto 12px',
@@ -612,7 +824,6 @@ export default function GPSTracker({
               </p>
             </div>
 
-            {/* Route info */}
             <div style={{
               padding: '10px 12px', borderRadius: 10, marginBottom: 14,
               background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
@@ -639,7 +850,6 @@ export default function GPSTracker({
               </div>
             </div>
 
-            {/* Contribution metrics */}
             <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
               <div style={{
                 flex: 1, padding: '10px 12px', borderRadius: 10,
@@ -668,7 +878,6 @@ export default function GPSTracker({
               </div>
             </div>
 
-            {/* Route completion progress bar */}
             <div style={{ marginBottom: 16 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>Progreso de ruta</span>
@@ -721,11 +930,10 @@ export default function GPSTracker({
               </div>
             </div>
 
-            {/* CTA */}
             <button
               type="button"
               onClick={dismissFeedback}
-              className="rq-btn-primary w-full flex items-center justify-center gap-2"
+              className="rq-btn-primary w-full flex items-center justify-center gap-2 rq-pressable"
             >
               <CheckCircle2 size={14} />
               Entendido
@@ -736,7 +944,7 @@ export default function GPSTracker({
                 ? 'Invita a otros pasajeros a capturar los tramos faltantes.'
                 : 'La ruta está completa. Un administrador la revisará pronto.'}
             </p>
-          </div>
+          </Motion.div>
         </div>
       )}
     </>

@@ -71,9 +71,19 @@ const compositeRouteSchema = new mongoose.Schema({
     trim: true,
     index: true,
   },
+  normalizedRouteName: {
+    type: String,
+    trim: true,
+    index: true,
+  },
   company: {
     type: String,
     required: [true, 'La empresa es obligatoria'],
+    trim: true,
+    index: true,
+  },
+  normalizedCompany: {
+    type: String,
     trim: true,
     index: true,
   },
@@ -162,6 +172,9 @@ compositeRouteSchema.index(
   { routeName: 1, company: 1, direction: 1 },
   { unique: true }
 );
+
+// Índice normalizado para prevenir duplicados por tildes o mayúsculas sin romper documentos previos
+compositeRouteSchema.index({ normalizedRouteName: 1, normalizedCompany: 1, direction: 1 });
 
 // Geoespacial para búsqueda de proximidad
 compositeRouteSchema.index({ 'mergedGeometry': '2dsphere' });

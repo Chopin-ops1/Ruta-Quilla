@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.6.0', trim: true },
-      androidVersionCode: { type: Number, default: 22 },
-      title: { type: String, default: 'RutaQuilla 2.6.0 · Navegación 3D y nuevo diseño', trim: true },
+      versionName: { type: String, default: '2.7.0', trim: true },
+      androidVersionCode: { type: Number, default: 23 },
+      title: { type: String, default: 'RutaQuilla 2.7.0 · Voces colombianas y Brújula 3D', trim: true },
       summary: {
         type: String,
-        default: 'Disfruta navegación paso a paso en perspectiva 3D, tarjetas de ruta mucho más claras y nuevas animaciones inspiradas en Barranquilla.',
+        default: 'Navega con voces colombianas mucho más naturales, orientación en tiempo real hacia donde miras, avisos en tu recorrido y rutas disponibles al instante.',
         trim: true,
       },
       downloadUrl: {
@@ -183,28 +183,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.6.0',
-  androidVersionCode: 22,
-  title: 'RutaQuilla 2.6.0 · Navegación 3D y nuevo diseño',
-  summary: 'Disfruta navegación paso a paso en perspectiva 3D, tarjetas de ruta mucho más claras y nuevas animaciones inspiradas en Barranquilla.',
+  versionName: '2.7.0',
+  androidVersionCode: 23,
+  title: 'RutaQuilla 2.7.0 · Voces colombianas y Brújula 3D',
+  summary: 'Navega con voces colombianas mucho más naturales, orientación en tiempo real hacia donde miras, avisos en tu recorrido y rutas disponibles al instante.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-16',
   highlights: [
     {
-      category: 'Rutas',
-      text: 'Nuevo Modo GO interactivo en vista 3D: la cámara te guía con flechas de giro, nombres de calles, lista tocable de pasos y botones para recentrar o ver el recorrido completo.',
+      category: 'Voz',
+      text: 'Nuevas voces colombianas más claras y naturales para guiarte paso a paso: elige entre Ximena, Gonzalo o Salomé directamente desde la navegación.',
     },
     {
-      category: 'Diseño',
-      text: 'Resultados de viaje rediseñados con barra proporcional por tramos para leer sin recortes cuánto caminas, el tiempo en bus y el valor del pasaje.',
+      category: 'Rutas',
+      text: 'Modo GO mejorado estilo Waze y Google Maps con brújula en vivo hacia donde estás mirando, cono direccional, hora estimada de llegada y alertas en tu recorrido.',
     },
     {
       category: 'Mejoras',
-      text: 'Nuevas animaciones de carga y búsqueda de buses, pantalla de bienvenida con escena de Barranquilla y guía interactiva con la Ventana al Mundo.',
+      text: 'Las rutas y paraderos cargan mucho más rápido al abrir la app y siguen disponibles incluso cuando tienes señal intermitente.',
     },
     {
       category: 'Android',
-      text: 'Experiencia más fluida en toda la app y mejor lectura de tarifas y avisos tanto en modo claro como oscuro.',
+      text: 'Grabación de recorridos más precisa con distancia, tiempo y velocidad en vivo, además de barra superior adaptada al modo claro y oscuro.',
     },
   ],
 };

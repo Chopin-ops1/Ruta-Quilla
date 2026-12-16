@@ -1,10 +1,11 @@
 /**
- * RutaQuilla - ErrorBoundary
+ * RutaQuilla - ErrorBoundary (Sistema de Diseño v4)
  * Captura errores críticos de React y muestra una pantalla de recuperación
- * en vez de la pantalla azul/blanca vacía.
+ * alineada con los temas "Noche de malecón" y "Arena".
  */
 
 import { Component } from 'react';
+import { AlertTriangle, RefreshCw, RotateCcw } from 'lucide-react';
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -13,69 +14,156 @@ export default class ErrorBoundary extends Component {
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, errorMessage: error?.message || 'Error desconocido' };
+    return { hasError: true, errorMessage: error?.message || 'Error inesperado en la aplicación' };
   }
 
   componentDidCatch(error, info) {
     console.error('[RutaQuilla ErrorBoundary]', error, info);
   }
 
+  handleRetry = () => {
+    this.setState({ hasError: false, errorMessage: '' });
+  };
+
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{
-          width: '100%', height: '100%',
-          background: 'linear-gradient(135deg, #0B1120 0%, #111827 100%)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          flexDirection: 'column', gap: 20, padding: 32,
-          fontFamily: 'Inter, sans-serif',
-        }}>
-          {/* Icon */}
-          <div style={{
-            width: 72, height: 72, borderRadius: 20,
-            background: 'linear-gradient(135deg, rgba(239,68,68,0.2), rgba(239,68,68,0.08))',
-            border: '1.5px solid rgba(239,68,68,0.3)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 32,
-          }}>
-            🚌
-          </div>
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            background: 'var(--bg-dark)',
+            color: 'var(--text-primary)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 'calc(24px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px))',
+            fontFamily: 'var(--font-ui)',
+          }}
+        >
+          <div
+            className="rq-card"
+            style={{
+              width: '100%',
+              maxWidth: 400,
+              padding: '28px 22px 24px',
+              borderRadius: 16,
+              background: 'var(--panel-bg)',
+              border: '1px solid var(--border-color)',
+              borderTop: '4px solid var(--brand)',
+              boxShadow: 'var(--shadow-lg)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 16,
+              textAlign: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: 60,
+                height: 60,
+                borderRadius: 15,
+                background: 'var(--carnaval-soft)',
+                border: '1.5px solid color-mix(in srgb, var(--carnaval) 38%, transparent)',
+                color: 'var(--carnaval)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <AlertTriangle size={28} />
+            </div>
 
-          <div style={{ textAlign: 'center', maxWidth: 360 }}>
-            <h2 style={{
-              fontSize: 20, fontWeight: 700, color: '#F1F5F9',
-              marginBottom: 8, fontFamily: 'Outfit, sans-serif',
-            }}>
-              Algo salió mal
-            </h2>
-            <p style={{ fontSize: 13, color: '#64748B', lineHeight: 1.6, marginBottom: 4 }}>
-              RutaQuilla encontró un error inesperado. El mapa se reiniciará automáticamente.
-            </p>
+            <div>
+              <span className="transit-code" style={{ marginBottom: 8, display: 'inline-flex' }}>
+                RECUPERACIÓN
+              </span>
+              <h2
+                className="font-display"
+                style={{
+                  fontSize: 20,
+                  fontWeight: 700,
+                  color: 'var(--text-primary)',
+                  margin: '4px 0 6px',
+                }}
+              >
+                Algo no salió bien
+              </h2>
+              <p
+                style={{
+                  fontSize: 13,
+                  color: 'var(--text-secondary)',
+                  lineHeight: 1.55,
+                  margin: 0,
+                }}
+              >
+                RutaQuilla encontró una falla momentánea en esta vista. Puedes reintentar o recargar la aplicación.
+              </p>
+            </div>
+
             {this.state.errorMessage && (
-              <code style={{
-                display: 'block', marginTop: 12, padding: '8px 12px',
-                background: 'rgba(239,68,68,0.06)', borderRadius: 8,
-                border: '1px solid rgba(239,68,68,0.15)',
-                fontSize: 11, color: '#F87171', textAlign: 'left',
-                wordBreak: 'break-all',
-              }}>
+              <code
+                style={{
+                  width: '100%',
+                  display: 'block',
+                  padding: '8px 11px',
+                  background: 'var(--carnaval-soft)',
+                  borderRadius: 9,
+                  border: '1px solid color-mix(in srgb, var(--carnaval) 28%, transparent)',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11,
+                  color: 'var(--carnaval)',
+                  textAlign: 'left',
+                  wordBreak: 'break-word',
+                }}
+              >
                 {this.state.errorMessage}
               </code>
             )}
-          </div>
 
-          <button
-            onClick={() => window.location.reload()}
-            style={{
-              padding: '12px 28px', borderRadius: 14, border: 'none',
-              background: 'linear-gradient(135deg, #F59E0B, #D97706)',
-              color: '#000', fontSize: 14, fontWeight: 700,
-              cursor: 'pointer', letterSpacing: '0.01em',
-              boxShadow: '0 6px 20px rgba(245,158,11,0.35)',
-            }}
-          >
-            🔄 Recargar RutaQuilla
-          </button>
+            <div style={{ display: 'flex', gap: 8, width: '100%', marginTop: 2 }}>
+              <button
+                type="button"
+                onClick={this.handleRetry}
+                className="rq-btn-ghost rq-pressable"
+                style={{
+                  flex: 1,
+                  height: 40,
+                  borderRadius: 10,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <RotateCcw size={14} />
+                <span>Reintentar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="rq-btn-primary rq-pressable"
+                style={{
+                  flex: 1.25,
+                  height: 40,
+                  borderRadius: 10,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <RefreshCw size={14} />
+                <span>Recargar app</span>
+              </button>
+            </div>
+          </div>
         </div>
       );
     }

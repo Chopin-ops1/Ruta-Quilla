@@ -13,6 +13,7 @@
  */
 
 import { useState, useCallback } from 'react';
+import { motion as Motion } from 'motion/react';
 import {
   X,
   ThumbsUp,
@@ -76,7 +77,10 @@ export default function ReportActionPanel({ report, onClose, onActionDone }) {
   if (!report) return null;
 
   return (
-    <div
+    <Motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.16 }}
       onClick={onClose}
       style={{
         position: 'fixed', inset: 0, zIndex: 1400,
@@ -86,15 +90,17 @@ export default function ReportActionPanel({ report, onClose, onActionDone }) {
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
       }}
     >
-      <div
+      <Motion.div
+        initial={{ y: 40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 30 }}
         onClick={(e) => e.stopPropagation()}
         className="rq-sheet"
         style={{
           width: '100%', maxWidth: 400,
           borderBottomLeftRadius: 0, borderBottomRightRadius: 0,
           borderBottom: 'none',
-          padding: '10px 18px 22px',
-          animation: 'slideUp 0.25s ease-out',
+          padding: '10px 18px calc(22px + env(safe-area-inset-bottom, 0px))',
         }}
       >
         <div className="sheet-handle" />
@@ -284,15 +290,7 @@ export default function ReportActionPanel({ report, onClose, onActionDone }) {
         <p style={{ fontSize: 10, color: 'var(--text-muted)', textAlign: 'center', margin: '10px 0 0', lineHeight: 1.4 }}>
           Confirmar extiende el reporte +15 min. 3 votos de descarte lo remueven automáticamente.
         </p>
-      </div>
-
-      {/* slideUp animation */}
-      <style>{`
-        @keyframes slideUp {
-          from { transform: translateY(100%); opacity: 0; }
-          to { transform: translateY(0); opacity: 1; }
-        }
-      `}</style>
-    </div>
+      </Motion.div>
+    </Motion.div>
   );
 }

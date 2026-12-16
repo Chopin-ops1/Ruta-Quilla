@@ -19,6 +19,7 @@ import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from './context/AuthContext';
+import { useTheme } from './context/ThemeContext';
 import { useToast } from './context/ToastContext';
 import { routesAPI, mapsAPI, reportAPI } from './services/api';
 import { getCurrentPosition, startTracking, stopTracking } from './services/gpsService';
@@ -74,6 +75,7 @@ export default function App() {
     return window.location.pathname === '/admin' ? 'admin' : 'main';
   });
   // ---- UI state ----
+  const { isDark } = useTheme();
   const [menuOpen, setMenuOpen] = useState(() => window.innerWidth >= 768);
   const [isDesktop, setIsDesktop] = useState(() => window.innerWidth >= 768);
   const [showLogin, setShowLogin] = useState(false);
@@ -177,13 +179,11 @@ export default function App() {
   const [showCaptureConfig, setShowCaptureConfig] = useState(false);
 
   const {
-    isPremium,
     isAuthenticated,
     isAdmin,
     loading: authLoading,
     canNavigate,
     incrementUsage,
-    remainingFreeSearches,
     publicConfig,
   } = useAuth();
   const [bannerDismissedText, setBannerDismissedText] = useState('');
@@ -417,22 +417,36 @@ export default function App() {
   }, []);
 
   /**
-   * Load routes list (for the Rutas tab - lazy, doesn't render on map).
+   * Load routes list with instant stale-while-revalidate offline cache hydration.
    */
   useEffect(() => {
+    let active = true;
+    const cached = routesAPI.getCachedAll?.();
+    if (cached && cached.length > 0) {
+      setRoutes(cached);
+      setLoading(false);
+    }
+
     async function loadData() {
       try {
-        setLoading(true);
+        if (!cached || cached.length === 0) {
+          setLoading(true);
+        }
         const response = await routesAPI.getAll();
-        setRoutes(response.data || []);
+        if (active && Array.isArray(response?.data)) {
+          setRoutes(response.data);
+        }
       } catch (err) {
         console.error('Error cargando rutas:', err);
-        // Keep existing routes on error — don't wipe the list
+        // Keep cached/existing routes on error — don't wipe the list
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     loadData();
+    return () => {
+      active = false;
+    };
   }, []);
 
   /**
@@ -563,7 +577,7 @@ export default function App() {
     try {
       await installPromptEvent.prompt();
       await installPromptEvent.userChoice;
-    } catch (_) {
+    } catch {
       // ignore dismissed prompt errors
     } finally {
       setInstallPromptEvent(null);
@@ -624,13 +638,19 @@ export default function App() {
 
   const ensureTransmetroStopsLoaded = useCallback(async () => {
     if (transmetroStops.length > 0 || loadingTransmetroStops) return;
+    const cachedStops = mapsAPI.getCachedTransmetroStops?.();
+    if (cachedStops && cachedStops.length > 0) {
+      setTransmetroStops(cachedStops);
+    }
     setLoadingTransmetroStops(true);
     try {
       const res = await mapsAPI.getTransmetroStops();
       setTransmetroStops(res.data || []);
     } catch (err) {
       console.error('Error cargando paraderos Transmetro:', err);
-      toast.error('No se pudieron cargar los paraderos de Transmetro');
+      if (!cachedStops || cachedStops.length === 0) {
+        toast.error('No se pudieron cargar los paraderos de Transmetro');
+      }
     } finally {
       setLoadingTransmetroStops(false);
     }
@@ -907,7 +927,7 @@ export default function App() {
       }
       setShowCaptureConfig(true);
     }
-  }, [isCapturing, handleCaptureToggle, isAuthenticated]);
+  }, [isCapturing, handleCaptureToggle, isAuthenticated, toast]);
 
   const handleOpenLogin = useCallback((reason = null) => {
     setLoginReason(reason);
@@ -945,8 +965,12 @@ export default function App() {
 
   useEffect(() => {
     if (!nativeApp) return;
-    StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
-    StatusBar.setBackgroundColor({ color: '#0D1014' }).catch(() => {});
+    StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light }).catch(() => {});
+    StatusBar.setBackgroundColor({ color: isDark ? '#0D1014' : '#F4F1EA' }).catch(() => {});
+  }, [nativeApp, isDark]);
+
+  useEffect(() => {
+    if (!nativeApp) return;
     SplashScreen.hide().catch(() => {});
 
     const backSub = CapApp.addListener('backButton', () => {
@@ -1273,7 +1297,7 @@ export default function App() {
                   riskZones={riskZones}
                   loadingRiskZones={loadingRiskZones}
                   onStartAddRiskZone={handleStartAddRiskZone}
-                  locateBottomOffset={liveNavOption ? 174 : fabBottom}
+                  locateBottomOffset={liveNavOption ? 186 : fabBottom}
                   compactLocateFab={!isDesktop}
                   hideLocateFab={hideMobileMapChrome}
                   onRequestGPS={handleRequestGPS}
@@ -1461,6 +1485,7 @@ export default function App() {
           origin={navigationResult.origin}
           destination={navigationResult.destination}
           userPosition={userPosition}
+          activeReports={activeReports}
           onCancel={handleCancelLiveNav}
           onPhaseChange={setLiveNavPhase}
           onNavStateChange={setLiveNavState}

@@ -17,7 +17,7 @@ const { issueFormToken } = require('../services/emailSecurityService');
 const { isValidCoord } = require('../middleware/security');
 const { getAllPhysicalStops } = require('../services/transmetroStopsService');
 const { recordFunnelEvent } = require('../middleware/trafficTracker');
-const { synthesizeColombianVoice, VOICE_NAME } = require('../services/ttsService');
+const { synthesizeColombianVoice, resolveVoiceProfile } = require('../services/ttsService');
 const { haversineM } = require('../services/tripPlannerService');
 
 const BQ_CENTER = { lat: 10.9685, lng: -74.7813 };
@@ -1182,8 +1182,8 @@ function recordPresenceHeartbeat(req, res) {
 }
 
 /**
- * GET /api/maps/tts?text=...
- * Genera audio MP3 con voz neuronal colombiana (es-CO-SalomeNeural) para guía de navegación.
+ * GET /api/maps/tts?text=...&voice=ximena|gonzalo|salome
+ * Genera audio MP3 con voz neuronal colombiana natural (96 kbps) para guía de navegación.
  */
 async function synthesizeSpeech(req, res) {
   try {
@@ -1196,10 +1196,12 @@ async function synthesizeSpeech(req, res) {
       return res.status(400).json({ success: false, message: 'Texto demasiado largo (máx. 280 caracteres)' });
     }
 
-    const buffer = await synthesizeColombianVoice(text);
+    const profile = resolveVoiceProfile(req.query?.voice);
+    const buffer = await synthesizeColombianVoice(text, profile.id);
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    res.setHeader('X-Voice', VOICE_NAME);
+    res.setHeader('X-Voice', profile.voice);
+    res.setHeader('X-Voice-Profile', profile.id);
     return res.status(200).send(buffer);
   } catch (error) {
     console.warn('TTS colombiano no disponible:', error?.message || error);

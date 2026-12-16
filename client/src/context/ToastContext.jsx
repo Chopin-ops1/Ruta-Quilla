@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import { motion as Motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, AlertTriangle, XCircle, Info, X } from 'lucide-react';
 
 const ToastContext = createContext(null);
@@ -44,30 +45,35 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      {toasts.length > 0 && (
-        <div
-          aria-live="polite"
-          style={{
-            position: 'fixed',
-            top: 68,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 3000,
-            width: 'calc(100% - 24px)',
-            maxWidth: 400,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            pointerEvents: 'none',
-          }}
-        >
+      <div
+        aria-live="polite"
+        style={{
+          position: 'fixed',
+          top: 'calc(64px + env(safe-area-inset-top, 0px))',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 3000,
+          width: 'calc(100% - 24px)',
+          maxWidth: 400,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
+          pointerEvents: 'none',
+        }}
+      >
+        <AnimatePresence initial={false}>
           {toasts.map((t) => {
             const meta = TOAST_META[t.type] || TOAST_META.info;
             const Icon = meta.icon;
             return (
-              <div
+              <Motion.div
                 key={t.id}
-                className="animate-fade-in rq-card"
+                layout
+                initial={{ opacity: 0, y: -12, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                className="rq-card"
                 style={{
                   pointerEvents: 'auto',
                   display: 'flex',
@@ -103,11 +109,11 @@ export function ToastProvider({ children }) {
                 >
                   <X size={14} />
                 </button>
-              </div>
+              </Motion.div>
             );
           })}
-        </div>
-      )}
+        </AnimatePresence>
+      </div>
     </ToastContext.Provider>
   );
 }

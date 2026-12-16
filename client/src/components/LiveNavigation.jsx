@@ -33,11 +33,23 @@ import {
   ChevronDown,
   Check,
   Navigation,
+  AlertTriangle,
 } from 'lucide-react';
 import { fxBoardBus, fxAlightAlert, fxArrived, fxTap } from '../utils/soundAndHaptics';
 import { getEffectiveRouteFare, formatCop } from '../utils/colombiaFare';
 import { getWalkingRoute, reverseGeocode } from '../services/routingService';
 import {
+  subscribeCompass,
+  requestCompassPermission,
+  computeBearingDeg,
+  getRelativeDirectionCue,
+  shortestAngleDelta,
+} from '../services/compassService';
+import {
+  VOICE_OPTIONS,
+  getVoiceProfile,
+  setVoiceProfile,
+  playVoiceSample,
   isVoiceEnabled,
   setVoiceEnabled,
   speak,
@@ -187,6 +199,7 @@ export default function LiveNavigation({
   origin,             // {lat, lng}
   destination,        // {lat, lng}
   userPosition,       // {lat, lng, accuracy, speed?, heading?, timestamp?}
+  activeReports = [], // Community incidents for corridor awareness
   onCancel,           // Callback to exit live nav
   onPhaseChange,      // Callback when phase changes (for MapComponent)
   onNavStateChange,   // Callback con { phase, walkCoords, activeStep, targetPoint } para cámara 3D
@@ -194,8 +207,12 @@ export default function LiveNavigation({
 }) {
   const [phase, setPhase] = useState(PHASE.WALKING_TO_BOARD);
   const [soundEnabled, setSoundEnabled] = useState(() => isVoiceEnabled());
+  const [voiceProfile, setVoiceProfileState] = useState(() => getVoiceProfile());
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [stepsOpen, setStepsOpen] = useState(false);
+  const [compassHeading, setCompassHeading] = useState(null);
+  const [dismissedAlertIds, setDismissedAlertIds] = useState(() => new Set());
 
   // Active walking guide (used in WALKING_TO_BOARD or WALKING_TO_DEST)
   const [walkGuide, setWalkGuide] = useState({ coords: [], steps: [], distance: null, phaseKey: null });
@@ -230,6 +247,7 @@ export default function LiveNavigation({
   const alightLabelRef = useRef('tu parada');
   const alightWalkPrefetchRef = useRef(null);
   const ridingInitDoneRef = useRef(false);
+  const announcedAlertIdsRef = useRef(new Set());
 
   const boardLat = navigationOption?.boardPoint?.coordinates?.[1];
   const boardLng = navigationOption?.boardPoint?.coordinates?.[0];
@@ -268,13 +286,45 @@ export default function LiveNavigation({
     };
   }, []);
 
-  // Elapsed timer
+  // Elapsed timer + reloj ETA en vivo
   useEffect(() => {
     timerRef.current = setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
+      setNowMs(Date.now());
     }, 1000);
     return () => clearInterval(timerRef.current);
   }, []);
+
+  // Brújula en vivo para indicar orientación peatonal relativa al objetivo
+  useEffect(() => {
+    const needsCompass =
+      phase === PHASE.WALKING_TO_BOARD ||
+      phase === PHASE.WAITING_FOR_BUS ||
+      phase === PHASE.WALKING_TO_DEST;
+    if (!needsCompass) {
+      return undefined;
+    }
+
+    let lastUiUpdateAt = 0;
+    let lastHeading = null;
+    const unsubscribe = subscribeCompass((reading) => {
+      const h = Number(reading?.heading);
+      if (!Number.isFinite(h)) return;
+      const now = Date.now();
+      if (
+        lastHeading !== null &&
+        now - lastUiUpdateAt < 90 &&
+        Math.abs(shortestAngleDelta(lastHeading, h)) < 2
+      ) {
+        return;
+      }
+      lastHeading = h;
+      lastUiUpdateAt = now;
+      setCompassHeading(h);
+    });
+
+    return () => unsubscribe();
+  }, [phase]);
 
   // Notify parent on phase change (single source of truth)
   useEffect(() => {
@@ -384,7 +434,10 @@ export default function LiveNavigation({
           distance: res.distance ?? null,
           phaseKey: phase,
         });
-        prefetchSpeech((res.steps || []).map((s) => s.verbal || s.instruction));
+        prefetchSpeech([
+          ...(res.steps || []).map((s) => s.verbal || s.instruction),
+          ...(res.steps || []).slice(0, 4).map((s) => `En 50 metros, ${lowerFirst(s.instruction)}`),
+        ]);
         if (isToBoard && Number.isFinite(res.distance)) {
           setBoardWalkRealDist(Math.round(res.distance));
         } else if (!isToBoard && Number.isFinite(res.distance)) {
@@ -569,11 +622,14 @@ export default function LiveNavigation({
       if (walkGuide.phaseKey === phase && walkGuide.steps.length > 0 && nextStepIdx < walkGuide.steps.length) {
         const currentStep = walkGuide.steps[nextStepIdx];
         const dStep = haversineM(userPosition.lat, userPosition.lng, currentStep.lat, currentStep.lng);
-        if (dStep <= 25) {
+        if (dStep <= 25 && !preAnnouncedStepsRef.current.has(`done:${nextStepIdx}`)) {
+          preAnnouncedStepsRef.current.add(`done:${nextStepIdx}`);
           if (soundEnabledRef.current) {
             speak(currentStep.verbal || currentStep.instruction);
           }
-          setNextStepIdx((idx) => Math.min(idx + 1, walkGuide.steps.length));
+          queueMicrotask(() => {
+            setNextStepIdx((idx) => Math.min(idx + 1, walkGuide.steps.length));
+          });
         } else if (dStep <= 60 && !preAnnouncedStepsRef.current.has(nextStepIdx)) {
           preAnnouncedStepsRef.current.add(nextStepIdx);
           if (soundEnabledRef.current) {
@@ -620,10 +676,10 @@ export default function LiveNavigation({
         fastBusCountRef.current = 0;
       }
 
-      if (fastBusCountRef.current >= 2) {
+      if (fastBusCountRef.current >= 2 && !ridingInitDoneRef.current) {
         fastBusCountRef.current = 0;
-        setPhase(PHASE.RIDING_BUS);
         enterRidingBus();
+        queueMicrotask(() => setPhase(PHASE.RIDING_BUS));
         if (soundEnabledRef.current) {
           fxBoardBus();
           speak(`Viaje iniciado en ${routeName}. Te avisaré antes de bajarte.`, { interrupt: true, clipKey: 'boarded' });
@@ -633,8 +689,9 @@ export default function LiveNavigation({
     }
 
     // 3) Walking -> Waiting transition
-    if (phase === PHASE.WALKING_TO_BOARD && dBoardStraight < 50) {
-      setPhase(PHASE.WAITING_FOR_BUS);
+    if (phase === PHASE.WALKING_TO_BOARD && dBoardStraight < 50 && !preAnnouncedStepsRef.current.has('phase:waiting')) {
+      preAnnouncedStepsRef.current.add('phase:waiting');
+      queueMicrotask(() => setPhase(PHASE.WAITING_FOR_BUS));
       if (soundEnabledRef.current) {
         fxBoardBus();
         speak(`Llegaste al punto de abordaje. Espera el bus ${routeName}.`, { clipKey: 'waiting_bus' });
@@ -653,7 +710,7 @@ export default function LiveNavigation({
         fired.add('400');
         if (!fired.has('150')) {
           fired.add('150');
-          setPhase(PHASE.ALERT_ALIGHT);
+          queueMicrotask(() => setPhase(PHASE.ALERT_ALIGHT));
           if (soundEnabledRef.current) {
             fxAlightAlert();
           }
@@ -734,16 +791,24 @@ export default function LiveNavigation({
         if (slowAlightCountRef.current >= 3 || offBusLineCountRef.current >= 2) {
           slowAlightCountRef.current = 0;
           offBusLineCountRef.current = 0;
-          enterWalkingToDest(dDestStraight);
+          if (!fired.has('alighted_dest')) {
+            fired.add('alighted_dest');
+            queueMicrotask(() => enterWalkingToDest(dDestStraight));
+          }
           return;
         }
       }
     }
 
     // 5) Arrival detection
-    if (phase === PHASE.WALKING_TO_DEST && (destRem < 25 || dDestStraight < 25)) {
+    if (
+      phase === PHASE.WALKING_TO_DEST &&
+      (destRem < 25 || dDestStraight < 25) &&
+      !firedAlightThresholdsRef.current.has('arrived')
+    ) {
+      firedAlightThresholdsRef.current.add('arrived');
       clearNativeNavTarget();
-      setPhase(PHASE.ARRIVED);
+      queueMicrotask(() => setPhase(PHASE.ARRIVED));
       if (soundEnabledRef.current) {
         fxArrived();
         speak('Has llegado a tu destino. Que tengas un excelente día.', { interrupt: true, clipKey: 'arrived' });
@@ -862,11 +927,15 @@ export default function LiveNavigation({
       case PHASE.WALKING_TO_BOARD:
         return {
           badge: 'A PIE AL PARADERO',
-          icon: getManeuverIcon(activeWalkStep?.maneuver || 'depart', 21),
+          icon: getManeuverIcon(activeWalkStep?.maneuver || 'depart', 22),
           color: 'var(--caribe)',
           bgColor: 'var(--caribe-soft)',
-          borderColor: 'color-mix(in srgb, var(--caribe) 45%, var(--border-color))',
-          title: activeWalkStep?.instruction || `Dirígete al punto de abordaje`,
+          borderColor: 'color-mix(in srgb, var(--caribe) 52%, var(--border-color))',
+          gantryBg: '#1D5FD6',
+          gantryInk: '#FFFFFF',
+          gantrySubInk: 'rgba(255, 255, 255, 0.86)',
+          gantryWellBg: 'rgba(255, 255, 255, 0.16)',
+          title: activeWalkStep?.instruction || 'Dirígete al punto de abordaje',
           subtitle: boardLabel
             ? `Hacia ${boardLabel}${distToBoard !== null ? ` · ${formatMetricMeters(distToBoard)} totales` : ''}`
             : distToBoard !== null
@@ -883,10 +952,14 @@ export default function LiveNavigation({
       case PHASE.WAITING_FOR_BUS:
         return {
           badge: 'ESPERA EL BUS',
-          icon: <Bus size={20} />,
-          color: routeColor,
+          icon: <Bus size={21} />,
+          color: 'var(--brand)',
           bgColor: 'var(--brand-soft)',
-          borderColor: routeColor,
+          borderColor: 'color-mix(in srgb, var(--brand) 60%, var(--border-color))',
+          gantryBg: '#14171C',
+          gantryInk: '#FFC21A',
+          gantrySubInk: 'rgba(242, 239, 232, 0.84)',
+          gantryWellBg: 'rgba(255, 194, 26, 0.16)',
           title: `Espera ${routeName}`,
           subtitle: boardLabel ? `Paradero: ${boardLabel}` : 'Ya estás en el punto de abordaje',
           nextLine: 'Confirma cuando subas o se detectará al avanzar',
@@ -898,10 +971,14 @@ export default function LiveNavigation({
       case PHASE.RIDING_BUS:
         return {
           badge: 'EN RUTA',
-          icon: <Bus size={20} />,
-          color: routeColor,
+          icon: <Bus size={21} />,
+          color: 'var(--mangle)',
           bgColor: 'var(--mangle-soft)',
-          borderColor: 'color-mix(in srgb, var(--mangle) 45%, var(--border-color))',
+          borderColor: 'color-mix(in srgb, var(--mangle) 52%, var(--border-color))',
+          gantryBg: '#157A52',
+          gantryInk: '#FFFFFF',
+          gantrySubInk: 'rgba(255, 255, 255, 0.86)',
+          gantryWellBg: 'rgba(255, 255, 255, 0.16)',
           title: distToAlight !== null && distToAlight < 500
             ? 'Prepárate para solicitar parada'
             : `Viajando en ${routeName}`,
@@ -919,10 +996,14 @@ export default function LiveNavigation({
       case PHASE.ALERT_ALIGHT:
         return {
           badge: 'SOLICITA PARADA',
-          icon: <BellRing size={20} />,
+          icon: <BellRing size={21} />,
           color: 'var(--carnaval)',
           bgColor: 'var(--carnaval-soft)',
           borderColor: 'var(--carnaval)',
+          gantryBg: '#D63B40',
+          gantryInk: '#FFFFFF',
+          gantrySubInk: 'rgba(255, 255, 255, 0.9)',
+          gantryWellBg: 'rgba(255, 255, 255, 0.18)',
           title: '¡Solicita la parada ahora!',
           subtitle: alightLabel && alightLabel !== 'tu parada'
             ? `Baja en ${alightLabel}`
@@ -939,10 +1020,14 @@ export default function LiveNavigation({
       case PHASE.WALKING_TO_DEST:
         return {
           badge: 'CAMINO AL DESTINO',
-          icon: getManeuverIcon(activeWalkStep?.maneuver || 'straight', 21),
+          icon: getManeuverIcon(activeWalkStep?.maneuver || 'straight', 22),
           color: 'var(--carnaval)',
           bgColor: 'var(--carnaval-soft)',
-          borderColor: 'color-mix(in srgb, var(--carnaval) 45%, var(--border-color))',
+          borderColor: 'color-mix(in srgb, var(--carnaval) 52%, var(--border-color))',
+          gantryBg: '#C83232',
+          gantryInk: '#FFFFFF',
+          gantrySubInk: 'rgba(255, 255, 255, 0.88)',
+          gantryWellBg: 'rgba(255, 255, 255, 0.16)',
           title: activeWalkStep?.instruction || 'Camina hacia tu destino',
           subtitle: distToDest !== null
             ? `${formatMetricMeters(distToDest)} restantes · ~${Math.max(1, Math.ceil(distToDest / 80))} min`
@@ -958,10 +1043,14 @@ export default function LiveNavigation({
       case PHASE.ARRIVED:
         return {
           badge: 'VIAJE COMPLETADO',
-          icon: <CheckCircle2 size={20} />,
+          icon: <CheckCircle2 size={21} />,
           color: 'var(--mangle)',
           bgColor: 'var(--mangle-soft)',
           borderColor: 'var(--mangle)',
+          gantryBg: '#158A5B',
+          gantryInk: '#FFFFFF',
+          gantrySubInk: 'rgba(255, 255, 255, 0.9)',
+          gantryWellBg: 'rgba(255, 255, 255, 0.18)',
           title: '¡Llegaste a tu destino!',
           subtitle: `Duración total: ${formatTime(elapsedSeconds)}`,
           nextLine: 'Gracias por viajar con RutaQuilla',
@@ -977,6 +1066,10 @@ export default function LiveNavigation({
           color: 'var(--text-muted)',
           bgColor: 'transparent',
           borderColor: 'var(--border-color)',
+          gantryBg: '#14171C',
+          gantryInk: '#F2EFE8',
+          gantrySubInk: 'rgba(242, 239, 232, 0.78)',
+          gantryWellBg: 'rgba(255, 255, 255, 0.1)',
           title: '',
           subtitle: '',
           nextLine: '',
@@ -988,6 +1081,100 @@ export default function LiveNavigation({
   const config = getPhaseConfig();
   const boardChipDist = boardWalkRealDist ?? navigationOption?.boardPoint?.walkDistance;
   const destChipDist = destWalkRealDist ?? navigationOption?.alightPoint?.walkDistance;
+
+  // Indicación relativa por brújula en fases peatonales / abordaje
+  const orientationCue = (() => {
+    const isWalkOrWait =
+      phase === PHASE.WALKING_TO_BOARD ||
+      phase === PHASE.WAITING_FOR_BUS ||
+      phase === PHASE.WALKING_TO_DEST;
+    if (!isWalkOrWait || compassHeading === null || !userPosition) return null;
+
+    let targetLat = null;
+    let targetLng = null;
+    let targetKindLabel = '';
+
+    if (phase === PHASE.WALKING_TO_BOARD || phase === PHASE.WAITING_FOR_BUS) {
+      if (
+        phase === PHASE.WALKING_TO_BOARD &&
+        activeWalkStep &&
+        Number.isFinite(activeWalkStep.lat) &&
+        Number.isFinite(activeWalkStep.lng) &&
+        haversineM(userPosition.lat, userPosition.lng, activeWalkStep.lat, activeWalkStep.lng) > 10
+      ) {
+        targetLat = activeWalkStep.lat;
+        targetLng = activeWalkStep.lng;
+        targetKindLabel = 'siguiente giro';
+      } else if (Number.isFinite(boardLat) && Number.isFinite(boardLng)) {
+        targetLat = boardLat;
+        targetLng = boardLng;
+        targetKindLabel = 'al paradero';
+      }
+    } else if (phase === PHASE.WALKING_TO_DEST) {
+      if (
+        activeWalkStep &&
+        Number.isFinite(activeWalkStep.lat) &&
+        Number.isFinite(activeWalkStep.lng) &&
+        haversineM(userPosition.lat, userPosition.lng, activeWalkStep.lat, activeWalkStep.lng) > 10
+      ) {
+        targetLat = activeWalkStep.lat;
+        targetLng = activeWalkStep.lng;
+        targetKindLabel = 'siguiente giro';
+      } else if (Number.isFinite(destination?.lat) && Number.isFinite(destination?.lng)) {
+        targetLat = destination.lat;
+        targetLng = destination.lng;
+        targetKindLabel = 'al destino';
+      }
+    }
+
+    if (!Number.isFinite(targetLat) || !Number.isFinite(targetLng)) return null;
+    const dist = haversineM(userPosition.lat, userPosition.lng, targetLat, targetLng);
+    if (dist < 4) return null;
+
+    const targetBearing = computeBearingDeg(userPosition.lat, userPosition.lng, targetLat, targetLng);
+    const cue = getRelativeDirectionCue(compassHeading, targetBearing);
+    if (!cue) return null;
+
+    return {
+      ...cue,
+      distMetric: formatMetricMeters(dist),
+      targetKindLabel,
+    };
+  })();
+
+  // ETA estimado de llegada estilo Waze / Google Maps
+  const etaInfo = (() => {
+    if (phase === PHASE.ARRIVED) {
+      return { remainingMin: 0, clock: 'Llegaste' };
+    }
+    const baseBusMin = Number(navigationOption?.busMinutes) || 14;
+    const walkToDestMin = Math.round((Number(destChipDist) || 0) / 78);
+    let remainingMin = baseBusMin;
+
+    if (phase === PHASE.WALKING_TO_BOARD) {
+      const remBoard = distToBoard ?? (Number(boardChipDist) || 0);
+      remainingMin = Math.max(1, Math.round(remBoard / 78 + baseBusMin + walkToDestMin));
+    } else if (phase === PHASE.WAITING_FOR_BUS) {
+      remainingMin = Math.max(1, Math.round(baseBusMin + walkToDestMin));
+    } else if (phase === PHASE.RIDING_BUS || phase === PHASE.ALERT_ALIGHT) {
+      const totalBusMeters = distances.busProj?.totalLength || 0;
+      const busRemMin =
+        totalBusMeters > 100 && distToAlight !== null
+          ? Math.round((distToAlight / totalBusMeters) * baseBusMin)
+          : Math.round((distToAlight ?? 0) / 260);
+      remainingMin = Math.max(1, busRemMin + walkToDestMin);
+    } else if (phase === PHASE.WALKING_TO_DEST) {
+      remainingMin = Math.max(1, Math.ceil((distToDest ?? (Number(destChipDist) || 0)) / 78));
+    }
+
+    const etaDate = new Date(nowMs + remainingMin * 60000);
+    const clock = etaDate.toLocaleTimeString('es-CO', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+    return { remainingMin, clock };
+  })();
 
   const iconMotionClass =
     phase === PHASE.WALKING_TO_BOARD || phase === PHASE.WALKING_TO_DEST
@@ -1155,6 +1342,72 @@ export default function LiveNavigation({
     destination,
   ]);
 
+  // Novedades Waze activas sobre la ruta o corredor del bus
+  const corridorAlerts = useMemo(() => {
+    if (!Array.isArray(activeReports) || activeReports.length === 0 || !navigationOption) {
+      return [];
+    }
+    const r1 = String(navigationOption?.route?._id || navigationOption?.route?.id || '');
+    const r2 = String(navigationOption?.transfer?.secondRoute?._id || navigationOption?.transfer?.secondRoute?.id || '');
+    const out = [];
+
+    for (const rep of activeReports) {
+      const id = String(rep?._id || rep?.id || '');
+      if (!id || dismissedAlertIds.has(id)) continue;
+      const coords = rep?.location?.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) continue;
+      const lng = Number(coords[0]);
+      const lat = Number(coords[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+
+      const repRouteId = String(rep?.routeId?._id || rep?.routeId || '');
+      const matchesRoute = Boolean(repRouteId && (repRouteId === r1 || repRouteId === r2));
+      const proj = busSegmentLatLng.length >= 2 ? projectOnPolyline(lat, lng, busSegmentLatLng) : null;
+      const nearCorridor = Boolean(proj && proj.distToLine <= 240);
+
+      if (!matchesRoute && !nearCorridor) continue;
+
+      const distToUser =
+        userPosition && Number.isFinite(userPosition.lat) && Number.isFinite(userPosition.lng)
+          ? Math.round(haversineM(userPosition.lat, userPosition.lng, lat, lng))
+          : null;
+
+      out.push({
+        id,
+        type: rep.type || 'otro',
+        label: rep.label || 'Alerta en el corredor',
+        description: rep.description || '',
+        color: rep.color || '#FFC21A',
+        routeName: rep.routeName || '',
+        lat,
+        lng,
+        distToUser,
+        distToLine: proj ? Math.round(proj.distToLine) : 0,
+      });
+    }
+
+    out.sort((a, b) => (a.distToUser ?? a.distToLine) - (b.distToUser ?? b.distToLine));
+    return out;
+  }, [activeReports, navigationOption, busSegmentLatLng, userPosition, dismissedAlertIds]);
+
+  const primaryCorridorAlert = corridorAlerts[0] || null;
+
+  useEffect(() => {
+    if (!primaryCorridorAlert) return;
+    if (phase !== PHASE.WAITING_FOR_BUS && phase !== PHASE.RIDING_BUS) return;
+    const highPriorityTypes = new Set(['desvio', 'inundacion', 'accidente', 'cancelada']);
+    if (!highPriorityTypes.has(primaryCorridorAlert.type)) return;
+    if (announcedAlertIdsRef.current.has(primaryCorridorAlert.id)) return;
+    announcedAlertIdsRef.current.add(primaryCorridorAlert.id);
+
+    if (soundEnabledRef.current) {
+      speak(
+        `${primaryCorridorAlert.label} reportado más adelante en tu ruta.`,
+        { clipKey: 'corridor_alert' }
+      );
+    }
+  }, [primaryCorridorAlert, phase]);
+
   const fareFormatted = formatCop(
     navigationOption?.isTransfer
       ? navigationOption?.route?.fare || getEffectiveRouteFare(navigationOption?.route)
@@ -1162,6 +1415,7 @@ export default function LiveNavigation({
   );
 
   const triggerPrimaryAction = () => {
+    requestCompassPermission();
     if (config.actionType === 'arrivedStop') handleConfirmArrivedAtStop();
     else if (config.actionType === 'board') handleConfirmBoarded();
     else if (config.actionType === 'alight') handleConfirmAlighted();
@@ -1221,7 +1475,7 @@ export default function LiveNavigation({
         pointerEvents: 'none',
       }}
     >
-      {/* Banner superior interactivo estilo Google Maps + Señalética v4 */}
+      {/* Banner superior interactivo estilo Waze / Google Maps + Señalética v4 */}
       <div
         style={{
           position: 'fixed',
@@ -1240,28 +1494,29 @@ export default function LiveNavigation({
           transition={{ type: 'spring', stiffness: 360, damping: 28 }}
           className={`rq-sheet ${config.pulse ? 'animate-pulse-border' : ''}`}
           style={{
-            borderRadius: 14,
+            borderRadius: 15,
             border: `1.5px solid ${config.borderColor}`,
-            borderLeft: `5px solid ${config.color}`,
             overflow: 'hidden',
+            boxShadow: 'var(--shadow-lg)',
           }}
         >
-          <div style={{ padding: '10px 12px' }}>
+          {/* Cabecera semántica de alto contraste (Gantry Waze/Google Maps) */}
+          <div style={{ padding: '10px 12px', background: config.gantryBg, color: config.gantryInk }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {/* Caja de ícono de maniobra real / fase */}
               <div
                 style={{
                   position: 'relative',
-                  width: 42,
-                  height: 42,
+                  width: 44,
+                  height: 44,
                   borderRadius: 11,
                   flexShrink: 0,
-                  background: config.bgColor,
-                  border: `1px solid color-mix(in srgb, ${config.color} 32%, var(--border-color))`,
+                  background: config.gantryWellBg,
+                  border: '1px solid rgba(255, 255, 255, 0.22)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: config.color,
+                  color: config.gantryInk,
                 }}
               >
                 {phase === PHASE.WAITING_FOR_BUS && (
@@ -1271,7 +1526,7 @@ export default function LiveNavigation({
                       position: 'absolute',
                       inset: 0,
                       borderRadius: 11,
-                      border: `2px solid ${config.color}`,
+                      border: `2px solid ${config.gantryInk}`,
                       pointerEvents: 'none',
                     }}
                   />
@@ -1307,8 +1562,9 @@ export default function LiveNavigation({
                       gap: 4,
                       fontSize: 9,
                       fontWeight: 700,
-                      letterSpacing: '0.06em',
-                      color: config.color,
+                      letterSpacing: '0.07em',
+                      color: config.gantryInk,
+                      opacity: 0.92,
                       textTransform: 'uppercase',
                     }}
                   >
@@ -1317,11 +1573,26 @@ export default function LiveNavigation({
                         width: 5,
                         height: 5,
                         borderRadius: '50%',
-                        background: 'var(--mangle)',
+                        background: phase === PHASE.WAITING_FOR_BUS ? '#FFC21A' : '#FFFFFF',
                       }}
                     />
                     {config.badge}
                   </span>
+                  {config.heroMetric && (
+                    <span
+                      className="tabular-nums font-mono"
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                        padding: '1px 6px',
+                        borderRadius: 5,
+                        background: 'rgba(0, 0, 0, 0.24)',
+                        color: config.gantryInk,
+                      }}
+                    >
+                      {config.heroMetric}
+                    </span>
+                  )}
                 </div>
 
                 <AnimatePresence mode="wait">
@@ -1335,11 +1606,14 @@ export default function LiveNavigation({
                     <p
                       className="font-display"
                       style={{
-                        fontSize: 14.5,
+                        fontSize: 15,
                         fontWeight: 700,
-                        color: 'var(--text-primary)',
+                        color: config.gantryInk,
                         margin: 0,
-                        lineHeight: 1.2,
+                        lineHeight: 1.18,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       {config.title}
@@ -1348,7 +1622,7 @@ export default function LiveNavigation({
                       style={{
                         fontSize: 11.5,
                         fontWeight: 600,
-                        color: 'var(--text-secondary)',
+                        color: config.gantrySubInk,
                         margin: '2px 0 0',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -1361,26 +1635,8 @@ export default function LiveNavigation({
                 </AnimatePresence>
               </div>
 
-              {/* Lectura numérica heroica + botones Voz y Pasos */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                {config.heroMetric && (
-                  <div
-                    className="tabular-nums"
-                    style={{
-                      padding: '4px 8px',
-                      borderRadius: 8,
-                      background: 'var(--bg-card)',
-                      border: '1px solid var(--border-color)',
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      color: config.color,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {config.heroMetric}
-                  </div>
-                )}
-
+              {/* Botones compactos Pasos y Voz */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
                 <button
                   type="button"
                   onClick={() => {
@@ -1390,12 +1646,18 @@ export default function LiveNavigation({
                   aria-label="Ver pasos del recorrido"
                   aria-expanded={stepsOpen}
                   title="Ver pasos e indicaciones"
-                  className="rq-icon-btn rq-pressable"
+                  className="rq-pressable"
                   style={{
                     width: 32,
                     height: 32,
-                    color: stepsOpen ? 'var(--fare-fg)' : 'var(--text-primary)',
-                    borderColor: stepsOpen ? 'var(--brand)' : 'var(--border-color)',
+                    borderRadius: 9,
+                    background: stepsOpen ? '#FFFFFF' : 'rgba(255, 255, 255, 0.16)',
+                    border: '1px solid rgba(255, 255, 255, 0.22)',
+                    color: stepsOpen ? '#14171C' : config.gantryInk,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
                   }}
                 >
                   {stepsOpen ? <ChevronUp size={15} /> : <ListOrdered size={15} />}
@@ -1405,33 +1667,82 @@ export default function LiveNavigation({
                   type="button"
                   onClick={toggleSound}
                   aria-label={soundEnabled ? 'Silenciar voz y alertas' : 'Activar voz y alertas'}
-                  className="rq-icon-btn rq-pressable"
+                  className="rq-pressable"
                   style={{
                     width: 32,
                     height: 32,
-                    color: soundEnabled ? 'var(--fare-fg)' : 'var(--text-muted)',
+                    borderRadius: 9,
+                    background: 'rgba(255, 255, 255, 0.16)',
+                    border: '1px solid rgba(255, 255, 255, 0.22)',
+                    color: soundEnabled ? (phase === PHASE.WAITING_FOR_BUS ? '#FFC21A' : '#FFFFFF') : 'rgba(255, 255, 255, 0.52)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
                   }}
                 >
                   {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
                 </button>
               </div>
             </div>
+          </div>
 
-            {config.nextLine && (
-              <div
-                style={{
-                  marginTop: 7,
-                  paddingTop: 6,
-                  borderTop: '1px solid var(--border-color)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                }}
-              >
+          {/* Franja secundaria: Señal viva de brújula relativa ("Gira a tu derecha · 17 m") o Luego */}
+          {(orientationCue || config.nextLine) && (
+            <div
+              style={{
+                padding: '7px 12px',
+                background: 'var(--bg-card)',
+                borderTop: '1px solid var(--border-color)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              {orientationCue ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
+                  <span
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: '50%',
+                      flexShrink: 0,
+                      background: `var(--${orientationCue.tone}-soft)`,
+                      color: orientationCue.tone === 'brand' ? 'var(--fare-fg)' : `var(--${orientationCue.tone})`,
+                      border: `1px solid color-mix(in srgb, var(--${orientationCue.tone}) 38%, transparent)`,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <ArrowUp
+                      size={13}
+                      style={{
+                        transform: `rotate(${orientationCue.arrowDeg}deg)`,
+                        transition: 'transform 0.1s linear',
+                      }}
+                    />
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: orientationCue.aligned ? 'var(--mangle)' : 'var(--text-primary)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {orientationCue.label}
+                    {orientationCue.distMetric ? ` · ${orientationCue.distMetric}` : ''}
+                  </span>
+                </div>
+              ) : (
                 <span
                   style={{
                     fontSize: 11,
+                    fontWeight: 600,
                     color: 'var(--text-secondary)',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -1440,32 +1751,32 @@ export default function LiveNavigation({
                 >
                   {config.nextLine}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    fxTap();
-                    setStepsOpen((v) => !v);
-                  }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    color: 'var(--caribe)',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 2,
-                    flexShrink: 0,
-                  }}
-                >
-                  <span>{stepsOpen ? 'Ocultar' : 'Pasos'}</span>
-                  {stepsOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-                </button>
-              </div>
-            )}
-          </div>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  fxTap();
+                  setStepsOpen((v) => !v);
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: 'var(--caribe)',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 2,
+                  flexShrink: 0,
+                }}
+              >
+                <span>{stepsOpen ? 'Ocultar' : 'Pasos'}</span>
+                {stepsOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              </button>
+            </div>
+          )}
 
           {/* Cajón interactivo de pasos paso a paso */}
           <AnimatePresence initial={false}>
@@ -1589,11 +1900,151 @@ export default function LiveNavigation({
                       </button>
                     );
                   })}
+
+                  {/* Selector de Voz Colombiana Natural */}
+                  <div
+                    style={{
+                      marginTop: 4,
+                      paddingTop: 7,
+                      borderTop: '1px solid var(--border-color)',
+                    }}
+                  >
+                    <div className="rq-section-label" style={{ padding: '0 2px 5px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span>Voz de navegación colombiana</span>
+                      <Volume2 size={11} color="var(--brand)" />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 5 }}>
+                      {VOICE_OPTIONS.map((v) => {
+                        const active = voiceProfile === v.id;
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={() => {
+                              fxTap();
+                              const selected = setVoiceProfile(v.id);
+                              setVoiceProfileState(selected);
+                              setSoundEnabled(true);
+                              playVoiceSample(selected);
+                            }}
+                            className="rq-pressable"
+                            style={{
+                              padding: '6px 7px',
+                              borderRadius: 8,
+                              textAlign: 'left',
+                              background: active ? 'var(--brand-soft)' : 'var(--bg-card)',
+                              border: active ? '1px solid var(--brand)' : '1px solid var(--border-color)',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <div style={{ fontSize: 11.5, fontWeight: 700, color: active ? 'var(--fare-fg)' : 'var(--text-primary)' }}>
+                              {v.name}
+                            </div>
+                            <div style={{ fontSize: 9.5, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {v.subtitle}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </Motion.div>
             )}
           </AnimatePresence>
         </Motion.div>
+
+        {/* Píldora interactiva Waze de novedades sobre el corredor del bus */}
+        <AnimatePresence>
+          {primaryCorridorAlert && phase !== PHASE.ARRIVED && (
+            <Motion.div
+              key={primaryCorridorAlert.id}
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18 }}
+              className="rq-sheet"
+              style={{
+                marginTop: 7,
+                padding: '7px 10px',
+                borderRadius: 11,
+                border: `1px solid color-mix(in srgb, ${primaryCorridorAlert.color} 45%, var(--border-color))`,
+                borderLeft: `4px solid ${primaryCorridorAlert.color}`,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  fxTap();
+                  onFocusStep?.({
+                    lat: primaryCorridorAlert.lat,
+                    lng: primaryCorridorAlert.lng,
+                    label: primaryCorridorAlert.label,
+                    subtitle: primaryCorridorAlert.description || primaryCorridorAlert.routeName || '',
+                    _t: Date.now(),
+                  });
+                }}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+              >
+                <span
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 7,
+                    flexShrink: 0,
+                    background: `color-mix(in srgb, ${primaryCorridorAlert.color} 16%, var(--bg-card))`,
+                    color: primaryCorridorAlert.color,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AlertTriangle size={13} />
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {primaryCorridorAlert.label}{primaryCorridorAlert.distToUser != null ? ` · ${formatMetricMeters(primaryCorridorAlert.distToUser)}` : ''}
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {primaryCorridorAlert.description || 'Novedad reportada cerca de tu recorrido'}
+                  </div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  fxTap();
+                  setDismissedAlertIds((prev) => new Set(prev).add(primaryCorridorAlert.id));
+                }}
+                aria-label="Ocultar aviso de ruta"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  padding: 3,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <X size={13} />
+              </button>
+            </Motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Cockpit Inferior G1 (Pista Viva + Acciones en 1 Fila) */}
@@ -1619,7 +2070,7 @@ export default function LiveNavigation({
         >
           <div className="sheet-handle" style={{ marginBottom: 7 }} />
 
-          {/* Fila 1: Placa + Nombre de ruta + Cronómetro + Tarifa legible */}
+          {/* Fila 1: Placa + Nombre de ruta + ETA Waze + Tarifa legible */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 8 }}>
             <span className="transit-code flex-shrink-0" style={{ '--route-color': routeColor }}>
               {navigationOption?.route?.codigo || routeName}
@@ -1630,49 +2081,54 @@ export default function LiveNavigation({
               </span>
             )}
 
-            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
+            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
               <span className="tabular-nums" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--fare-fg)' }}>
                 {fareFormatted}
               </span>
               <div
+                title={`En viaje: ${formatTime(elapsedSeconds)}`}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 4,
                   padding: '3px 7px',
-                  borderRadius: 6,
+                  borderRadius: 7,
                   background: 'var(--bg-card)',
                   border: '1px solid var(--border-color)',
                 }}
               >
-                <Clock size={10} style={{ color: 'var(--text-muted)' }} />
-                <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>
-                  {formatTime(elapsedSeconds)}
+                <Clock size={10} style={{ color: 'var(--mangle)' }} />
+                <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {phase === PHASE.ARRIVED ? formatTime(elapsedSeconds) : `~${etaInfo.remainingMin}m · ${etaInfo.clock}`}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Fila 2: Pista Viva de 3 etapas */}
+          {/* Fila 2: Pista Viva de 3 tarjetas separadas (cero colisión en móvil 360px) */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: '1fr 1.25fr 1fr',
-              gap: 6,
-              padding: '6px 8px',
-              borderRadius: 9,
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border-color)',
-              marginBottom: 8,
+              gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr)',
+              gap: 7,
+              marginBottom: 9,
             }}
           >
             {/* Etapa 1: Subir */}
-            <div style={{ opacity: stageIdx === 0 ? 1 : 0.72 }}>
+            <div
+              style={{
+                padding: '6px 8px',
+                borderRadius: 9,
+                background: 'var(--bg-card)',
+                border: stageIdx === 0 ? '1px solid color-mix(in srgb, var(--caribe) 45%, var(--border-color))' : '1px solid var(--border-color)',
+                opacity: stageIdx === 0 ? 1 : 0.72,
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginBottom: 4 }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: 'var(--caribe)' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: 'var(--caribe)', whiteSpace: 'nowrap' }}>
                   <Footprints size={10} /> Subir
                 </span>
-                <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-primary)' }}>
+                <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
                   {boardChipDist != null ? formatMetricMeters(boardChipDist) : '?'}
                 </span>
               </div>
@@ -1686,12 +2142,20 @@ export default function LiveNavigation({
             </div>
 
             {/* Etapa 2: Bus */}
-            <div style={{ opacity: stageIdx === 1 ? 1 : 0.72 }}>
+            <div
+              style={{
+                padding: '6px 8px',
+                borderRadius: 9,
+                background: 'var(--bg-card)',
+                border: stageIdx === 1 ? `1px solid color-mix(in srgb, ${routeColor} 50%, var(--border-color))` : '1px solid var(--border-color)',
+                opacity: stageIdx === 1 ? 1 : 0.72,
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginBottom: 4 }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: routeColor }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: routeColor, whiteSpace: 'nowrap' }}>
                   <Bus size={10} /> En bus
                 </span>
-                <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-primary)' }}>
+                <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
                   ~{navigationOption?.busMinutes || '?'}m
                 </span>
               </div>
@@ -1709,12 +2173,20 @@ export default function LiveNavigation({
             </div>
 
             {/* Etapa 3: Destino */}
-            <div style={{ opacity: stageIdx >= 2 ? 1 : 0.68 }}>
+            <div
+              style={{
+                padding: '6px 8px',
+                borderRadius: 9,
+                background: 'var(--bg-card)',
+                border: stageIdx >= 2 ? '1px solid color-mix(in srgb, var(--carnaval) 45%, var(--border-color))' : '1px solid var(--border-color)',
+                opacity: stageIdx >= 2 ? 1 : 0.68,
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginBottom: 4 }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: stageIdx >= 3 ? 'var(--mangle)' : 'var(--carnaval)' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: stageIdx >= 3 ? 'var(--mangle)' : 'var(--carnaval)', whiteSpace: 'nowrap' }}>
                   <MapPin size={10} /> Llegada
                 </span>
-                <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-primary)' }}>
+                <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
                   {destChipDist != null && destChipDist < 50 ? 'Directo' : formatMetricMeters(destChipDist) || '?'}
                 </span>
               </div>

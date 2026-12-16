@@ -22,6 +22,7 @@ const API_BASE = import.meta.env.VITE_API_URL || (isNativeApp() ? 'https://ruta-
 
 const OFFLINE_ROUTES_KEY = 'rutaquilla_offline_routes_v1';
 const OFFLINE_GEOM_KEY = 'rutaquilla_offline_geoms_v1';
+const OFFLINE_TRANSMETRO_KEY = 'rutaquilla_offline_transmetro_v1';
 
 function getAnonSessionId() {
   if (isAnalyticsOptedOut()) return '';
@@ -64,7 +65,7 @@ function readJsonStorage(key, fallback) {
 function writeJsonStorage(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
-  } catch {}
+  } catch { /* ignore storage quota */ }
 }
 
 function saveOfflineRouteGeom(id, routeData) {
@@ -226,6 +227,12 @@ async function apiRequest(endpoint, options = {}, retries = 3, timeoutMs = 10000
 
 // ---- Rutas ----
 export const routesAPI = {
+  /** Catálogo cacheado instantáneo (stale-while-revalidate) */
+  getCachedAll: () => {
+    const cached = readJsonStorage(OFFLINE_ROUTES_KEY, null);
+    return Array.isArray(cached) && cached.length > 0 ? cached : null;
+  },
+
   /** Obtener todas las rutas (con respaldo offline para Android/conexión intermitente) */
   getAll: async (filters = {}) => {
     const cleanFilters = Object.fromEntries(
@@ -425,8 +432,28 @@ export const mapsAPI = {
   getPOIs: ({ south, west, north, east }) =>
     apiRequest(`/maps/pois?south=${south}&west=${west}&north=${north}&east=${east}`, {}, 1),
 
-  /** Catálogo oficial de paraderos de Transmetro (datos.gov.co) */
-  getTransmetroStops: () => apiRequest('/maps/transmetro-stops', {}, 2),
+  /** Paraderos Transmetro cacheados localmente */
+  getCachedTransmetroStops: () => {
+    const cached = readJsonStorage(OFFLINE_TRANSMETRO_KEY, null);
+    return Array.isArray(cached) && cached.length > 0 ? cached : null;
+  },
+
+  /** Catálogo oficial de paraderos de Transmetro (datos.gov.co con caché local) */
+  getTransmetroStops: async () => {
+    try {
+      const res = await apiRequest('/maps/transmetro-stops', {}, 2);
+      if (Array.isArray(res?.data) && res.data.length > 0) {
+        writeJsonStorage(OFFLINE_TRANSMETRO_KEY, res.data);
+      }
+      return res;
+    } catch (err) {
+      const cached = readJsonStorage(OFFLINE_TRANSMETRO_KEY, null);
+      if (Array.isArray(cached) && cached.length > 0) {
+        return { success: true, data: cached, offline: true };
+      }
+      throw err;
+    }
+  },
 
   /** Capa opcional de seguridad vial: semáforos y fotodetección (datos.gov.co) */
   getRoadSafety: () => apiRequest('/maps/road-safety', {}, 1),
@@ -450,8 +477,14 @@ export const mapsAPI = {
     return apiRequest('/maps/heartbeat', { method: 'POST', body: '{}' }, 1, 5000);
   },
 
-  /** URL de audio MP3 con voz neuronal colombiana (Salomé) */
-  getTtsUrl: (text) => `${API_BASE}/maps/tts?text=${encodeURIComponent(String(text || '').trim())}`,
+  /** URL de audio MP3 con voz neuronal colombiana seleccionable */
+  getTtsUrl: (text, voiceId = 'ximena') => {
+    const q = new URLSearchParams({
+      text: String(text || '').trim(),
+      voice: String(voiceId || 'ximena').trim(),
+    });
+    return `${API_BASE}/maps/tts?${q.toString()}`;
+  },
 
   /** Registrar evento anónimo de conversión (donaciones, Instagram, APK) */
   trackEvent: (event) => {

@@ -19,6 +19,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
+import { motion as Motion } from 'motion/react';
 import { MapPin, Search, X, Loader2, Navigation } from 'lucide-react';
 import { reverseGeocode, isCoordinateString } from '../services/routingService';
 
@@ -116,18 +117,27 @@ export default function MapQuickBar({
 
   return (
     <div
-      className="animate-slide-up rq-sheet"
       style={{
         position: 'fixed',
         bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
         left: '50%',
-        translate: '-50% 0',
+        transform: 'translateX(-50%)',
         zIndex: 1200,
         width: 'calc(100% - 20px)',
         maxWidth: 420,
-        overflow: 'hidden',
+        pointerEvents: 'none',
       }}
     >
+      <Motion.div
+        initial={{ opacity: 0, y: 20, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+        className="rq-sheet"
+        style={{
+          pointerEvents: 'auto',
+          overflow: 'hidden',
+        }}
+      >
       <div className="sheet-handle" />
 
       <div style={{ padding: '4px 12px 11px', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -251,8 +261,9 @@ export default function MapQuickBar({
               </>
             )}
           </button>
-        )}
+          )}
       </div>
+      </Motion.div>
     </div>
   );
 }

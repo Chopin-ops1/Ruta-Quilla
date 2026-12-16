@@ -72,13 +72,15 @@ public class LocationCaptureService extends Service {
         public final float accuracy;
         public final long timestamp;
         public final float speed;
+        public final float bearing;
 
-        public CapturedPoint(double lat, double lng, float accuracy, long timestamp, float speed) {
+        public CapturedPoint(double lat, double lng, float accuracy, long timestamp, float speed, float bearing) {
             this.lat = lat;
             this.lng = lng;
             this.accuracy = accuracy;
             this.timestamp = timestamp;
             this.speed = speed;
+            this.bearing = bearing;
         }
     }
 
@@ -181,6 +183,7 @@ public class LocationCaptureService extends Service {
                         tts.setLanguage(new Locale("es"));
                     }
 
+                    tts.setSpeechRate(1.04f);
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         try {
                             Voice bestVoice = null;
@@ -195,7 +198,7 @@ public class LocationCaptureService extends Service {
                                     if ("CO".equalsIgnoreCase(vLoc.getCountry())) score += 100;
                                     else if ("MX".equalsIgnoreCase(vLoc.getCountry()) || "US".equalsIgnoreCase(vLoc.getCountry())) score += 40;
                                     if (!v.isNetworkConnectionRequired()) score += 20;
-                                    if (name.contains("female") || name.contains("salome") || name.contains("sfg") || name.contains("es-co")) score += 30;
+                                    if (name.contains("ximena") || name.contains("salome") || name.contains("female") || name.contains("sfg") || name.contains("es-co")) score += 30;
                                     if (score > bestScore) {
                                         bestScore = score;
                                         bestVoice = v;
@@ -632,7 +635,8 @@ public class LocationCaptureService extends Service {
                     location.getLongitude(),
                     location.hasAccuracy() ? location.getAccuracy() : 20f,
                     location.getTime() > 0 ? location.getTime() : System.currentTimeMillis(),
-                    location.hasSpeed() ? location.getSpeed() : -1f
+                    location.hasSpeed() ? location.getSpeed() : -1f,
+                    location.hasBearing() ? location.getBearing() : -1f
                 );
 
                 if (!MODE_NAVIGATION.equals(mode)) {

@@ -6,6 +6,10 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.location.LocationManager;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
@@ -15,6 +19,9 @@ import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import android.view.Display;
+import android.view.Surface;
+import android.view.WindowManager;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
@@ -55,13 +62,27 @@ import me.rutaquilla.app.R;
         )
     }
 )
-public class NativeLocationPlugin extends Plugin {
+public class NativeLocationPlugin extends Plugin implements SensorEventListener {
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private final List<String> pendingSpeech = new ArrayList<>();
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
+
+    // Hardware compass state (tilt-compensated orientation for Modo GO)
+    private SensorManager sensorManager;
+    private boolean compassRegistered = false;
+    private boolean usingFallbackFusion = false;
+    private final float[] rotationMatrix = new float[9];
+    private final float[] accelReading = new float[3];
+    private final float[] magnetReading = new float[3];
+    private boolean hasAccel = false;
+    private boolean hasMagnet = false;
+    private double smoothedHeading = Double.NaN;
+    private double lastEmittedHeading = Double.NaN;
+    private long lastCompassEmitMs = 0L;
+    private int lastCompassAccuracy = SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM;
 
     private boolean isLocationServiceEnabled() {
         LocationManager lm = (LocationManager) getContext().getSystemService(Context.LOCATION_SERVICE);
@@ -92,6 +113,7 @@ public class NativeLocationPlugin extends Plugin {
                         tts.setLanguage(new Locale("es"));
                     }
 
+                    tts.setSpeechRate(1.04f);
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         try {
                             Voice bestVoice = null;
@@ -106,7 +128,7 @@ public class NativeLocationPlugin extends Plugin {
                                     if ("CO".equalsIgnoreCase(vLoc.getCountry())) score += 100;
                                     else if ("MX".equalsIgnoreCase(vLoc.getCountry()) || "US".equalsIgnoreCase(vLoc.getCountry())) score += 40;
                                     if (!v.isNetworkConnectionRequired()) score += 20;
-                                    if (name.contains("female") || name.contains("salome") || name.contains("sfg") || name.contains("es-co")) score += 30;
+                                    if (name.contains("ximena") || name.contains("salome") || name.contains("female") || name.contains("sfg") || name.contains("es-co")) score += 30;
                                     if (score > bestScore) {
                                         bestScore = score;
                                         bestVoice = v;
@@ -273,6 +295,9 @@ public class NativeLocationPlugin extends Plugin {
             if (point.speed >= 0f) {
                 payload.put("speed", point.speed);
             }
+            if (point.bearing >= 0f) {
+                payload.put("bearing", point.bearing);
+            }
             notifyListeners("locationUpdate", payload);
         });
 
@@ -403,8 +428,193 @@ public class NativeLocationPlugin extends Plugin {
         call.resolve(res);
     }
 
+    @PluginMethod
+    public void startCompass(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            JSObject res = new JSObject();
+            res.put("started", false);
+            call.resolve(res);
+            return;
+        }
+        if (sensorManager == null) {
+            sensorManager = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
+        }
+        if (sensorManager == null) {
+            JSObject res = new JSObject();
+            res.put("started", false);
+            call.resolve(res);
+            return;
+        }
+
+        unregisterCompassSensors();
+        smoothedHeading = Double.NaN;
+        lastEmittedHeading = Double.NaN;
+        lastCompassEmitMs = 0L;
+        hasAccel = false;
+        hasMagnet = false;
+        usingFallbackFusion = false;
+
+        boolean started = false;
+        Sensor rotSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if (rotSensor == null) {
+            rotSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
+        }
+
+        if (rotSensor != null) {
+            started = sensorManager.registerListener(this, rotSensor, SensorManager.SENSOR_DELAY_UI);
+        }
+
+        if (!started) {
+            Sensor accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            Sensor mag = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+            if (accel != null && mag != null) {
+                boolean okA = sensorManager.registerListener(this, accel, SensorManager.SENSOR_DELAY_UI);
+                boolean okM = sensorManager.registerListener(this, mag, SensorManager.SENSOR_DELAY_UI);
+                started = okA && okM;
+                usingFallbackFusion = started;
+            }
+        }
+
+        compassRegistered = started;
+        JSObject res = new JSObject();
+        res.put("started", started);
+        res.put("fallbackFusion", usingFallbackFusion);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void stopCompass(PluginCall call) {
+        unregisterCompassSensors();
+        JSObject res = new JSObject();
+        res.put("stopped", true);
+        call.resolve(res);
+    }
+
+    private void unregisterCompassSensors() {
+        if (sensorManager != null && compassRegistered) {
+            try {
+                sensorManager.unregisterListener(this);
+            } catch (Exception ignored) {}
+        }
+        compassRegistered = false;
+        usingFallbackFusion = false;
+    }
+
+    private int getDisplayRotationSafe() {
+        try {
+            if (getActivity() != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Display d = getActivity().getDisplay();
+                    if (d != null) return d.getRotation();
+                } else {
+                    WindowManager wm = (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
+                    if (wm != null && wm.getDefaultDisplay() != null) {
+                        return wm.getDefaultDisplay().getRotation();
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return Surface.ROTATION_0;
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (!compassRegistered || event == null || event.sensor == null) return;
+
+        int type = event.sensor.getType();
+        boolean matrixReady = false;
+
+        if (type == Sensor.TYPE_ROTATION_VECTOR || type == Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR) {
+            try {
+                SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values);
+                matrixReady = true;
+            } catch (Exception ignored) {}
+        } else if (usingFallbackFusion && type == Sensor.TYPE_ACCELEROMETER) {
+            System.arraycopy(event.values, 0, accelReading, 0, Math.min(3, event.values.length));
+            hasAccel = true;
+            if (hasMagnet) {
+                matrixReady = SensorManager.getRotationMatrix(rotationMatrix, null, accelReading, magnetReading);
+            }
+        } else if (usingFallbackFusion && type == Sensor.TYPE_MAGNETIC_FIELD) {
+            System.arraycopy(event.values, 0, magnetReading, 0, Math.min(3, event.values.length));
+            hasMagnet = true;
+            if (hasAccel) {
+                matrixReady = SensorManager.getRotationMatrix(rotationMatrix, null, accelReading, magnetReading);
+            }
+        }
+
+        if (!matrixReady) return;
+
+        // Blended forward vector (screenTop + backCamera -Z) gives singularity-free tilt compensation
+        // from flat (0 deg) to upright walking posture (90 deg).
+        float east;
+        float north;
+        int rot = getDisplayRotationSafe();
+        switch (rot) {
+            case Surface.ROTATION_90:
+                east = rotationMatrix[0] - rotationMatrix[2];
+                north = rotationMatrix[3] - rotationMatrix[5];
+                break;
+            case Surface.ROTATION_180:
+                east = -rotationMatrix[1] - rotationMatrix[2];
+                north = -rotationMatrix[4] - rotationMatrix[5];
+                break;
+            case Surface.ROTATION_270:
+                east = -rotationMatrix[0] - rotationMatrix[2];
+                north = -rotationMatrix[3] - rotationMatrix[5];
+                break;
+            case Surface.ROTATION_0:
+            default:
+                east = rotationMatrix[1] - rotationMatrix[2];
+                north = rotationMatrix[4] - rotationMatrix[5];
+                break;
+        }
+
+        double mag = Math.hypot(east, north);
+        if (mag < 0.08) return;
+
+        double rawHeading = (Math.toDegrees(Math.atan2(east, north)) + 360.0) % 360.0;
+        long now = System.currentTimeMillis();
+        boolean isFirst = Double.isNaN(smoothedHeading);
+
+        if (isFirst) {
+            smoothedHeading = rawHeading;
+        } else {
+            double delta = ((rawHeading - smoothedHeading + 540.0) % 360.0) - 180.0;
+            smoothedHeading = (smoothedHeading + delta * 0.25 + 360.0) % 360.0;
+        }
+
+        double emitDiff = Double.isNaN(lastEmittedHeading)
+            ? 999.0
+            : Math.abs(((smoothedHeading - lastEmittedHeading + 540.0) % 360.0) - 180.0);
+        if (!isFirst && (now - lastCompassEmitMs < 45L || (emitDiff < 1.2 && now - lastCompassEmitMs < 250L))) {
+            return;
+        }
+        lastEmittedHeading = smoothedHeading;
+        lastCompassEmitMs = now;
+
+        JSObject payload = new JSObject();
+        payload.put("heading", Math.round(smoothedHeading * 10.0) / 10.0);
+        payload.put("accuracy", lastCompassAccuracy);
+        payload.put("timestamp", now);
+        notifyListeners("compassUpdate", payload);
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        if (sensor == null) return;
+        int t = sensor.getType();
+        if (t == Sensor.TYPE_ROTATION_VECTOR
+            || t == Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR
+            || t == Sensor.TYPE_MAGNETIC_FIELD) {
+            lastCompassAccuracy = accuracy;
+        }
+    }
+
     @Override
     protected void handleOnDestroy() {
+        unregisterCompassSensors();
         LocationCaptureService.setListener(null);
         if (tts != null) {
             try {

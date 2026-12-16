@@ -43,7 +43,6 @@ import {
   PlusCircle,
   Maximize2,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { CURATED_MAP_POIS } from '../data/barranquillaPlaces';
 import {
@@ -58,6 +57,13 @@ import {
   getCategoryMeta,
 } from '../map/poiLayers';
 import { getWalkingRoute, getMultiStopRoute } from '../services/routingService';
+import {
+  subscribeCompass,
+  requestCompassPermission,
+  computeBearingDeg,
+  shortestAngleDelta,
+  getLatestCompassHeading,
+} from '../services/compassService';
 import { escapeHtml, safeColor } from '../utils/sanitize';
 import { getEffectiveRouteFare, getTodayBarranquillaFare } from '../utils/colombiaFare';
 
@@ -184,12 +190,13 @@ function createOriginElement(showLabel = true) {
   return el;
 }
 
-function createDestinationElement(showLabel = true) {
+function createDestinationElement(showLabel = true, activeTarget = false) {
   const el = document.createElement('div');
   const pill = showLabel
     ? `<div class="rq-map-pill" style="position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);color:#E5484D;">Destino</div>`
     : '';
-  el.innerHTML = `<div style="position:relative;animation:marker-drop 0.25s cubic-bezier(0.2,0,0,1) forwards;">
+  const beaconClass = activeTarget ? ' rq-target-beacon' : '';
+  el.innerHTML = `<div class="${beaconClass.trim()}" style="position:relative;--beacon-color:#E5484D;animation:marker-drop 0.25s cubic-bezier(0.2,0,0,1) forwards;">
     <div style="width:14px;height:14px;background:#E5484D;border:2.5px solid #FFFFFF;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,0.34);display:flex;align-items:center;justify-content:center;transform:rotate(45deg);">
       <div style="width:4px;height:4px;background:#FFFFFF;border-radius:50%;transform:rotate(-45deg);"></div>
     </div>
@@ -198,16 +205,17 @@ function createDestinationElement(showLabel = true) {
   return el;
 }
 
-function createBoardAlightElement(color, label, { position = 'top', compact = false, hideLabel = false } = {}) {
+function createBoardAlightElement(color, label, { position = 'top', compact = false, hideLabel = false, activeTarget = false } = {}) {
   const safeBg = safeColor(color, '#FFC21A');
   const safeLabel = escapeHtml(label);
-  const size = compact ? 10 : 12;
+  const size = compact ? 10 : activeTarget ? 14 : 12;
   const posCss = position === 'bottom' ? 'top:calc(100% + 5px);' : 'bottom:calc(100% + 5px);';
   const pill = hideLabel
     ? ''
     : `<div class="rq-map-pill" style="position:absolute;${posCss}left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;"><span style="width:6px;height:6px;border-radius:50%;background:${safeBg};flex-shrink:0;"></span><span>${safeLabel}</span></div>`;
+  const beaconClass = activeTarget ? ' rq-target-beacon' : '';
   const el = document.createElement('div');
-  el.innerHTML = `<div style="position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+  el.innerHTML = `<div class="${beaconClass.trim()}" style="position:relative;--beacon-color:${safeBg};display:flex;align-items:center;justify-content:center;cursor:pointer;">
     <div style="width:${size}px;height:${size}px;border-radius:50%;background:${safeBg};border:2.5px solid #FFFFFF;box-shadow:0 0 0 2px rgba(20,23,28,0.16),0 2px 6px rgba(0,0,0,0.32);"></div>
     ${pill}
   </div>`;
@@ -244,15 +252,46 @@ function approxMeters(lat1, lng1, lat2, lng2) {
   return Math.hypot(dLat, dLng);
 }
 
-function computeBearingDeg(lat1, lng1, lat2, lng2) {
-  const phi1 = (Number(lat1) * Math.PI) / 180;
-  const phi2 = (Number(lat2) * Math.PI) / 180;
-  const dLon = ((Number(lng2) - Number(lng1)) * Math.PI) / 180;
-  const y = Math.sin(dLon) * Math.cos(phi2);
-  const x =
-    Math.cos(phi1) * Math.sin(phi2) -
-    Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
-  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+function isWalkingOrWaitingPhase(phaseName) {
+  return (
+    !phaseName ||
+    phaseName === 'WALKING_TO_BOARD' ||
+    phaseName === 'WAITING_FOR_BUS' ||
+    phaseName === 'WALKING_TO_DEST'
+  );
+}
+
+function findClosestPointOnLatLng(lat, lng, coordsLatLng) {
+  if (!Array.isArray(coordsLatLng) || coordsLatLng.length === 0) return null;
+  if (coordsLatLng.length === 1) {
+    return { lat: coordsLatLng[0][0], lng: coordsLatLng[0][1] };
+  }
+  const cosLat = Math.cos((lat * Math.PI) / 180) || 1;
+  let bestDistSq = Infinity;
+  let bestPt = { lat: coordsLatLng[0][0], lng: coordsLatLng[0][1] };
+  for (let i = 0; i < coordsLatLng.length - 1; i++) {
+    const a = coordsLatLng[i];
+    const b = coordsLatLng[i + 1];
+    const ax = (a[1] - lng) * cosLat;
+    const ay = a[0] - lat;
+    const bx = (b[1] - lng) * cosLat;
+    const by = b[0] - lat;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    const t = lenSq > 0 ? Math.max(0, Math.min(1, (-ax * dx - ay * dy) / lenSq)) : 0;
+    const px = ax + t * dx;
+    const py = ay + t * dy;
+    const dSq = px * px + py * py;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestPt = {
+        lat: a[0] + t * (b[0] - a[0]),
+        lng: a[1] + t * (b[1] - a[1]),
+      };
+    }
+  }
+  return bestPt;
 }
 
 function createUserElement(navMode = false) {
@@ -260,9 +299,9 @@ function createUserElement(navMode = false) {
   if (navMode) {
     el.innerHTML = `<div class="rq-nav-chevron-puck">
       <div class="rq-nav-chevron-halo"></div>
-      <div data-nav-heading-arrow="true" style="position:relative;width:30px;height:30px;display:flex;align-items:center;justify-content:center;transition:transform 0.25s ease-out;">
+      <div data-nav-heading-arrow="true" style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center;transition:transform 0.06s linear;will-change:transform;">
         <div class="rq-nav-chevron-cone"></div>
-        <div style="width:26px;height:26px;border-radius:50%;background:#3B8BF0;border:2.5px solid #FFFFFF;box-shadow:0 3px 10px rgba(0,0,0,0.42);display:flex;align-items:center;justify-content:center;">
+        <div style="width:28px;height:28px;border-radius:50%;background:#2471D6;border:2.5px solid #FFFFFF;box-shadow:0 3px 12px rgba(0,0,0,0.46);display:flex;align-items:center;justify-content:center;position:relative;z-index:2;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
             <polygon points="12 3 20 20 12 16 4 20 12 3" />
           </svg>
@@ -332,7 +371,6 @@ export default function MapComponent({
   onRequestGPS,
   onUseLocationAsOrigin,
 }) {
-  const { isPremium } = useAuth();
   const { isDark } = useTheme();
 
   const containerRef = useRef(null);
@@ -352,19 +390,24 @@ export default function MapComponent({
   const [routeDirectionFilter, setRouteDirectionFilter] = useState('all');
   const [locatingGPS, setLocatingGPS] = useState(false);
   const [followUser, setFollowUser] = useState(false);
-  const [navCameraMode, setNavCameraMode] = useState('follow3d');
+  const [navCameraMode, setNavCameraMode] = useState('compass3d');
   const [showOriginPrompt, setShowOriginPrompt] = useState(false);
   const [originSetting, setOriginSetting] = useState(false);
   const originPromptTimerRef = useRef(null);
   const locateLongPressTimerRef = useRef(null);
   const locateLongPressTriggeredRef = useRef(false);
   const followUserRef = useRef(false);
-  const navCameraModeRef = useRef('follow3d');
+  const navCameraModeRef = useRef('compass3d');
   const userDraggingRef = useRef(false);
+  const isProgrammaticMoveRef = useRef(false);
+  const cameraBusyUntilRef = useRef(0);
+  const lastCompassCamAtRef = useRef(0);
+  const deviceHeadingRef = useRef(null);
   const isLiveNavRef = useRef(isLiveNav);
   const liveNavPhaseRef = useRef(liveNavPhase);
   const liveNavStateRef = useRef(liveNavState);
   const prevUserPosRef = useRef(null);
+  const prevNavPhaseRef = useRef(liveNavPhase);
   const navHeadingRef = useRef(0);
   const wasLiveNavRef = useRef(false);
   const navMarkerModeRef = useRef(false);
@@ -485,7 +528,7 @@ export default function MapComponent({
             setSmoothedBusSegment(matched.coordinates);
             return;
           }
-        } catch (_) {
+        } catch {
           // fallback to raw
         }
       }
@@ -515,6 +558,8 @@ export default function MapComponent({
     riskZonesCenters: emptyFC(),
     navWalkBoard: emptyFC(),
     navWalkAlight: emptyFC(),
+    navUserConnector: emptyFC(),
+    navUserConnectorColor: '#3B8BF0',
     navBus: emptyFC(),
     navBus2: emptyFC(),
     busColor: '#06B6D4',
@@ -572,6 +617,33 @@ export default function MapComponent({
   }
   const navWalkBoardGeoJSON = lineFC(walkBoardLines);
   const navWalkAlightGeoJSON = lineFC(walkAlightLines);
+
+  const navUserConnectorColor = liveNavPhase === 'WALKING_TO_DEST' ? '#E5484D' : '#3B8BF0';
+  let navUserConnectorGeoJSON = emptyFC();
+  if (isLiveNav && userPosition && isWalkingOrWaitingPhase(liveNavPhase) && currentOption) {
+    const isDestPhase = liveNavPhase === 'WALKING_TO_DEST';
+    const refPoly = isDestPhase
+      ? (liveNavState?.walkCoords?.length >= 2 ? liveNavState.walkCoords : walkFromAlight)
+      : (liveNavState?.walkCoords?.length >= 2 ? liveNavState.walkCoords : walkToBoard);
+    let anchorPt = findClosestPointOnLatLng(userPosition.lat, userPosition.lng, refPoly);
+    if (!anchorPt) {
+      const tp = liveNavState?.targetPoint;
+      if (tp && Number.isFinite(tp.lat) && Number.isFinite(tp.lng)) {
+        anchorPt = tp;
+      }
+    }
+    if (anchorPt && Number.isFinite(anchorPt.lat) && Number.isFinite(anchorPt.lng)) {
+      const gapMeters = approxMeters(userPosition.lat, userPosition.lng, anchorPt.lat, anchorPt.lng);
+      if (gapMeters >= 6 && gapMeters <= 260) {
+        navUserConnectorGeoJSON = lineFC([
+          [
+            [userPosition.lng, userPosition.lat],
+            [anchorPt.lng, anchorPt.lat],
+          ],
+        ]);
+      }
+    }
+  }
 
   const navBusGeoJSON =
     navigationResult && currentOption && activeDisplayBusLatLng.length > 1
@@ -770,6 +842,8 @@ export default function MapComponent({
     riskZonesCenters: riskZonesCentersGeoJSON,
     navWalkBoard: navWalkBoardGeoJSON,
     navWalkAlight: navWalkAlightGeoJSON,
+    navUserConnector: navUserConnectorGeoJSON,
+    navUserConnectorColor,
     navBus: navBusGeoJSON,
     navBus2: navBus2GeoJSON,
     busColor,
@@ -785,9 +859,9 @@ export default function MapComponent({
   };
 
   const navZoomForPhase = (phaseName) => {
-    if (phaseName === 'RIDING_BUS' || phaseName === 'ALERT_ALIGHT') return 16.4;
-    if (phaseName === 'WAITING_FOR_BUS') return 17.2;
-    return 17.6;
+    if (phaseName === 'RIDING_BUS' || phaseName === 'ALERT_ALIGHT') return 16.6;
+    if (phaseName === 'WAITING_FOR_BUS') return 17.8;
+    return 18.1;
   };
 
   const syncUserPuckArrowRotation = useCallback((bearingDeg = null) => {
@@ -798,7 +872,11 @@ export default function MapComponent({
     const mapBearingNow =
       typeof bearingDeg === 'number' ? bearingDeg : (mapRef.current?.getBearing?.() ?? 0);
     const relDeg = (((navHeadingRef.current - mapBearingNow) % 360) + 360) % 360;
-    arrow.style.transform = `rotate(${relDeg}deg)`;
+    const prevRot = Number(arrow.dataset.rotDeg);
+    const baseRot = Number.isFinite(prevRot) ? prevRot : relDeg;
+    const nextRot = baseRot + shortestAngleDelta(baseRot, relDeg);
+    arrow.dataset.rotDeg = String(nextRot);
+    arrow.style.transform = `rotate(${nextRot}deg)`;
   }, []);
 
   const resolveNavBearing = useCallback((baseLat, baseLng, overrideHeading = null) => {
@@ -811,8 +889,22 @@ export default function MapComponent({
       return overrideHeading;
     }
 
+    const phaseNow = liveNavPhaseRef.current;
+    const walkingOrWaiting = isWalkingOrWaitingPhase(phaseNow);
+    const liveCompass =
+      deviceHeadingRef.current ?? getLatestCompassHeading();
+    if (walkingOrWaiting && typeof liveCompass === 'number' && Number.isFinite(liveCompass)) {
+      navHeadingRef.current = liveCompass;
+      return liveCompass;
+    }
+
     const pos = userPositionRef.current;
-    if (pos && typeof pos.heading === 'number' && Number.isFinite(pos.heading) && (pos.speed ?? 0) >= 0.6) {
+    if (
+      pos &&
+      typeof pos.heading === 'number' &&
+      Number.isFinite(pos.heading) &&
+      (pos.speed ?? 0) >= (walkingOrWaiting ? 0.6 : 1.2)
+    ) {
       navHeadingRef.current = pos.heading;
       return pos.heading;
     }
@@ -832,7 +924,6 @@ export default function MapComponent({
       }
     }
 
-    const phaseNow = liveNavPhaseRef.current;
     const stateNow = liveNavStateRef.current;
     const poly =
       phaseNow === 'WALKING_TO_BOARD'
@@ -890,7 +981,7 @@ export default function MapComponent({
     if (!map.hasImage('route-arrow')) {
       try {
         map.addImage('route-arrow', createArrowImageData(), { sdf: true });
-      } catch (_) {}
+      } catch { /* ignore */ }
     }
 
     // Register POI icon sprites for the current style when loaded
@@ -899,7 +990,7 @@ export default function MapComponent({
       if (!map.hasImage(id)) {
         try {
           map.addImage(id, imgData, { pixelRatio: 2 });
-        } catch (_) {}
+        } catch { /* ignore */ }
       }
     }
 
@@ -930,6 +1021,7 @@ export default function MapComponent({
     upsertSource('selected-route-stops', d.selectedStops || emptyFC());
     upsertSource('nav-walk-board', d.navWalkBoard);
     upsertSource('nav-walk-alight', d.navWalkAlight);
+    upsertSource('nav-user-connector', d.navUserConnector);
     upsertSource('nav-bus', d.navBus);
     upsertSource('nav-bus-2', d.navBus2);
     upsertSource('gps-track', d.gpsTrack);
@@ -1287,6 +1379,53 @@ export default function MapComponent({
       map.setPaintProperty('nav-walk-alight-dots', 'line-width', walkAlightWidth);
     }
 
+    // Conector en vivo desde la posición real del usuario hasta la ruta peatonal / parada
+    if (!map.getLayer('nav-user-connector-halo')) {
+      map.addLayer({
+        id: 'nav-user-connector-halo',
+        type: 'line',
+        source: 'nav-user-connector',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': d.navUserConnectorColor || '#3B8BF0',
+          'line-width': 7.5,
+          'line-opacity': 0.24,
+        },
+      });
+    } else {
+      map.setPaintProperty('nav-user-connector-halo', 'line-color', d.navUserConnectorColor || '#3B8BF0');
+    }
+
+    if (!map.getLayer('nav-user-connector-dots')) {
+      map.addLayer({
+        id: 'nav-user-connector-dots',
+        type: 'line',
+        source: 'nav-user-connector',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': d.navUserConnectorColor || '#3B8BF0',
+          'line-width': 4,
+          'line-opacity': 0.96,
+          'line-dasharray': [0.2, 1.45],
+        },
+      });
+    } else {
+      map.setPaintProperty('nav-user-connector-dots', 'line-color', d.navUserConnectorColor || '#3B8BF0');
+    }
+
+    // Suavizar edificios 3D en Modo GO caminando para no tapar el camino ni la flecha del usuario
+    const styleLayers = map.getStyle()?.layers || [];
+    const extrusionOpacity = d.isLiveNav
+      ? (isWalkingOrWaitingPhase(d.liveNavPhase) ? 0.42 : 0.56)
+      : 0.78;
+    for (const styleLayer of styleLayers) {
+      if (styleLayer.type === 'fill-extrusion') {
+        try {
+          map.setPaintProperty(styleLayer.id, 'fill-extrusion-opacity', extrusionOpacity);
+        } catch { /* ignore */ }
+      }
+    }
+
     // Navigation bus path (glow + core + directional arrows)
     if (!map.getLayer('nav-bus-glow')) {
       map.addLayer({
@@ -1467,19 +1606,24 @@ export default function MapComponent({
       setMapBearing(brg);
       syncUserPuckArrowRotation(brg);
     });
+    map.on('moveend', () => {
+      isProgrammaticMoveRef.current = false;
+      syncUserPuckArrowRotation();
+    });
     map.on('dragstart', (e) => {
       if (e?.originalEvent) {
+        isProgrammaticMoveRef.current = false;
         userDraggingRef.current = true;
         setFollowUser(false);
       }
     });
     map.on('rotatestart', (e) => {
-      if (e?.originalEvent) {
+      if (e?.originalEvent && !isProgrammaticMoveRef.current) {
         setFollowUser(false);
       }
     });
     map.on('pitchstart', (e) => {
-      if (e?.originalEvent) {
+      if (e?.originalEvent && !isProgrammaticMoveRef.current) {
         setFollowUser(false);
       }
     });
@@ -1799,7 +1943,7 @@ export default function MapComponent({
       let rutas = [];
       try {
         rutas = typeof props.rutasJson === 'string' ? JSON.parse(props.rutasJson) : (props.rutasJson || []);
-      } catch (_) {
+      } catch {
         rutas = [];
       }
       openTransmetroStopPopup({ lng, lat, nombre: props.nombre, rutas });
@@ -2008,7 +2152,7 @@ export default function MapComponent({
           try {
             if (map.hasImage(id)) map.removeImage(id);
             map.addImage(id, imgData, { pixelRatio: 2 });
-          } catch (_) {}
+          } catch { /* ignore */ }
         }
         syncVectorLayers(map);
       }
@@ -2157,6 +2301,9 @@ export default function MapComponent({
           : `Camina ${escapeHtml(walkAlightDist)} m (~${escapeHtml(walkAlightMin)} min) hasta tu destino`;
       const closeToBoard = (currentOption.boardPoint?.walkDistance ?? 999) < 35;
       const closeToAlight = walkAlightDist < 35;
+      const boardBeacon = Boolean(isLiveNav) && (liveNavPhase === 'WALKING_TO_BOARD' || liveNavPhase === 'WAITING_FOR_BUS');
+      const alightBeacon = Boolean(isLiveNav) && (liveNavPhase === 'RIDING_BUS' || liveNavPhase === 'ALERT_ALIGHT');
+      const destBeacon = Boolean(isLiveNav) && liveNavPhase === 'WALKING_TO_DEST';
 
       addMarker(
         [navigationResult.origin.lng, navigationResult.origin.lat],
@@ -2165,12 +2312,12 @@ export default function MapComponent({
       );
       addMarker(
         [navigationResult.destination.lng, navigationResult.destination.lat],
-        createDestinationElement(!closeToAlight),
+        createDestinationElement(!closeToAlight, destBeacon),
         '<strong>Tu destino</strong>'
       );
       addMarker(
         currentOption.boardPoint.coordinates,
-        createBoardAlightElement(rColor, 'Subir', { position: 'top' }),
+        createBoardAlightElement(rColor, 'Subir', { position: 'top', activeTarget: boardBeacon }),
         `<div><strong>Aborda aquí</strong><div style="font-size:11px;color:var(--text-secondary);margin-top:4px">${rName} (${dirText})</div></div>`
       );
       if (currentOption.isTransfer && currentOption.transfer?.transferPoint?.length >= 2) {
@@ -2184,7 +2331,7 @@ export default function MapComponent({
       }
       addMarker(
         currentOption.alightPoint.coordinates,
-        createBoardAlightElement('#E5484D', closeToAlight ? 'Bajar · Destino' : 'Bajar', { position: 'bottom' }),
+        createBoardAlightElement('#E5484D', closeToAlight ? 'Bajar · Destino' : 'Bajar', { position: 'bottom', activeTarget: alightBeacon }),
         `<div><strong>Baja en este punto</strong><div style="font-size:11px;color:var(--text-secondary);margin-top:4px">${alightText}</div></div>`
       );
 
@@ -2202,7 +2349,7 @@ export default function MapComponent({
         }
       }
     }
-  }, [navigationResult, currentOption, previewOrigin, previewDestination, selectedRoute, routeDirectionFilter, walkFromAlight, walkFromAlightMeta]);
+  }, [navigationResult, currentOption, previewOrigin, previewDestination, selectedRoute, routeDirectionFilter, walkFromAlight, walkFromAlightMeta, isLiveNav, liveNavPhase]);
 
   // ---- Sync Incident Report Markers ----
   useEffect(() => {
@@ -2227,7 +2374,58 @@ export default function MapComponent({
     }
   }, [activeReports]);
 
-  // ---- Transición automática a Cámara 3D estilo Google Maps al entrar/salir de Modo GO ----
+  // ---- Suscripción a Brújula en vivo durante Modo GO (orientación 3D y cono de visión) ----
+  useEffect(() => {
+    if (!isLiveNav) {
+      deviceHeadingRef.current = null;
+      return undefined;
+    }
+
+    const unsubscribe = subscribeCompass((reading) => {
+      const heading = Number(reading?.heading);
+      if (!Number.isFinite(heading)) return;
+
+      deviceHeadingRef.current = heading;
+      const phaseNow = liveNavPhaseRef.current;
+      const walkingOrWaiting = isWalkingOrWaitingPhase(phaseNow);
+      const speedNow = userPositionRef.current?.speed ?? 0;
+
+      if (walkingOrWaiting || speedNow < 2.2) {
+        navHeadingRef.current = heading;
+      }
+      syncUserPuckArrowRotation();
+
+      const map = mapRef.current;
+      const nowMs = Date.now();
+      if (
+        map &&
+        isLiveNavRef.current &&
+        followUserRef.current &&
+        navCameraModeRef.current === 'compass3d' &&
+        !userDraggingRef.current &&
+        walkingOrWaiting &&
+        nowMs >= cameraBusyUntilRef.current
+      ) {
+        const curBearing = map.getBearing();
+        const delta = Math.abs(shortestAngleDelta(curBearing, heading));
+        if (delta >= 2.2 && nowMs - lastCompassCamAtRef.current >= 90) {
+          lastCompassCamAtRef.current = nowMs;
+          isProgrammaticMoveRef.current = true;
+          map.easeTo({
+            bearing: heading,
+            duration: 140,
+            easing: (t) => t,
+          });
+        }
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [isLiveNav, syncUserPuckArrowRotation]);
+
+  // ---- Transición automática a Cámara 3D estilo Waze / Google Maps al entrar/salir de Modo GO ----
   useEffect(() => {
     const map = mapRef.current;
     const entering = Boolean(isLiveNav) && !wasLiveNavRef.current;
@@ -2235,8 +2433,14 @@ export default function MapComponent({
     wasLiveNavRef.current = Boolean(isLiveNav);
 
     if (entering) {
+      requestCompassPermission();
+      const walkingOrWaiting = isWalkingOrWaitingPhase(liveNavPhase);
+      const startMode = walkingOrWaiting ? 'compass3d' : 'follow3d';
+      prevNavPhaseRef.current = liveNavPhase;
+      followUserRef.current = true;
+      navCameraModeRef.current = startMode;
       setFollowUser(true);
-      setNavCameraMode('follow3d');
+      setNavCameraMode(startMode);
       setIs3D(true);
       if (!map) return;
 
@@ -2251,13 +2455,15 @@ export default function MapComponent({
 
       if (Number.isFinite(anchorLat) && Number.isFinite(anchorLng)) {
         const bearing = resolveNavBearing(anchorLat, anchorLng);
+        isProgrammaticMoveRef.current = true;
+        cameraBusyUntilRef.current = Date.now() + 920;
         map.flyTo({
           center: [anchorLng, anchorLat],
           zoom: navZoomForPhase(liveNavPhase),
-          pitch: 54,
+          pitch: walkingOrWaiting ? 56 : 54,
           bearing,
-          padding: { top: 145, bottom: 185, left: 20, right: 20 },
-          duration: 950,
+          padding: { top: 155, bottom: 195, left: 20, right: 20 },
+          duration: 900,
         });
       }
     } else if (exiting) {
@@ -2265,10 +2471,14 @@ export default function MapComponent({
         navStepPopupRef.current.remove();
         navStepPopupRef.current = null;
       }
+      followUserRef.current = false;
+      navCameraModeRef.current = 'compass3d';
+      prevNavPhaseRef.current = null;
       setFollowUser(false);
-      setNavCameraMode('follow3d');
+      setNavCameraMode('compass3d');
       setIs3D(false);
       if (map && !navigationResult) {
+        isProgrammaticMoveRef.current = true;
         map.easeTo({
           pitch: 0,
           bearing: 0,
@@ -2279,12 +2489,26 @@ export default function MapComponent({
     }
   }, [isLiveNav, liveNavPhase, navigationResult, currentOption, resolveNavBearing]);
 
-  // ---- Adaptar cámara 3D si cambia de fase durante Modo GO ----
+  // ---- Adaptar cámara 3D automáticamente si cambia de fase durante Modo GO ----
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !isLiveNav || !followUser || navCameraMode !== 'follow3d' || userDraggingRef.current) {
+    const prevPhase = prevNavPhaseRef.current;
+    prevNavPhaseRef.current = liveNavPhase;
+    if (!map || !isLiveNav) return;
+
+    const wasWalk = isWalkingOrWaitingPhase(prevPhase);
+    const isNowWalk = isWalkingOrWaitingPhase(liveNavPhase);
+    let effectiveMode = navCameraModeRef.current;
+    if (effectiveMode !== 'overview' && wasWalk !== isNowWalk) {
+      effectiveMode = isNowWalk ? 'compass3d' : 'follow3d';
+      navCameraModeRef.current = effectiveMode;
+      setNavCameraMode(effectiveMode);
+    }
+
+    if (!followUser || effectiveMode === 'overview' || userDraggingRef.current) {
       return;
     }
+
     const anchorLat =
       userPositionRef.current?.lat ??
       liveNavState?.targetPoint?.lat ??
@@ -2296,13 +2520,15 @@ export default function MapComponent({
     if (!Number.isFinite(anchorLat) || !Number.isFinite(anchorLng)) return;
 
     const bearing = resolveNavBearing(anchorLat, anchorLng);
+    isProgrammaticMoveRef.current = true;
+    cameraBusyUntilRef.current = Date.now() + 720;
     map.easeTo({
       center: [anchorLng, anchorLat],
       zoom: navZoomForPhase(liveNavPhase),
-      pitch: 54,
+      pitch: isNowWalk ? 56 : 54,
       bearing,
-      padding: { top: 145, bottom: 185, left: 20, right: 20 },
-      duration: 750,
+      padding: { top: 155, bottom: 195, left: 20, right: 20 },
+      duration: 700,
     });
     syncUserPuckArrowRotation(bearing);
   }, [isLiveNav, liveNavPhase, liveNavState?.targetPoint, followUser, navCameraMode, navigationResult, resolveNavBearing, syncUserPuckArrowRotation]);
@@ -2314,11 +2540,13 @@ export default function MapComponent({
       return;
     }
     setFollowUser(false);
+    isProgrammaticMoveRef.current = true;
+    cameraBusyUntilRef.current = Date.now() + 720;
     map.flyTo({
       center: [navFocusPoint.lng, navFocusPoint.lat],
       zoom: 18,
       pitch: 42,
-      padding: { top: 140, bottom: 185, left: 20, right: 20 },
+      padding: { top: 150, bottom: 195, left: 20, right: 20 },
       duration: 700,
     });
 
@@ -2379,16 +2607,19 @@ export default function MapComponent({
 
     if (!hasFlewToUserRef.current) {
       hasFlewToUserRef.current = true;
-      if (isLiveNavRef.current && navCameraModeRef.current === 'follow3d') {
+      if (isLiveNavRef.current && navCameraModeRef.current !== 'overview') {
+        isProgrammaticMoveRef.current = true;
+        cameraBusyUntilRef.current = Date.now() + 980;
         map.flyTo({
           center: [userPosition.lng, userPosition.lat],
           zoom: navZoomForPhase(liveNavPhaseRef.current),
-          pitch: 54,
+          pitch: isWalkingOrWaitingPhase(liveNavPhaseRef.current) ? 56 : 54,
           bearing,
-          padding: { top: 145, bottom: 185, left: 20, right: 20 },
-          duration: 1100,
+          padding: { top: 155, bottom: 195, left: 20, right: 20 },
+          duration: 950,
         });
       } else {
+        isProgrammaticMoveRef.current = true;
         map.flyTo({
           center: [userPosition.lng, userPosition.lat],
           zoom: 15,
@@ -2397,17 +2628,20 @@ export default function MapComponent({
       }
     } else if (followUserRef.current && !userDraggingRef.current) {
       if (isLiveNavRef.current) {
-        if (navCameraModeRef.current === 'follow3d') {
+        if (navCameraModeRef.current !== 'overview') {
+          isProgrammaticMoveRef.current = true;
+          cameraBusyUntilRef.current = Date.now() + 620;
           map.easeTo({
             center: [userPosition.lng, userPosition.lat],
             zoom: Math.max(map.getZoom(), navZoomForPhase(liveNavPhaseRef.current)),
-            pitch: 54,
+            pitch: isWalkingOrWaitingPhase(liveNavPhaseRef.current) ? 56 : 54,
             bearing,
-            padding: { top: 145, bottom: 185, left: 20, right: 20 },
-            duration: 750,
+            padding: { top: 155, bottom: 195, left: 20, right: 20 },
+            duration: 600,
           });
         }
       } else {
+        isProgrammaticMoveRef.current = true;
         map.easeTo({
           center: [userPosition.lng, userPosition.lat],
           zoom: Math.max(map.getZoom(), 15),
@@ -2468,7 +2702,7 @@ export default function MapComponent({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !navigationResult?.origin || !navigationResult?.destination) return;
-    if (isLiveNav && followUserRef.current) return;
+    if (isLiveNav) return;
 
     const bounds = new maplibregl.LngLatBounds(
       [navigationResult.origin.lng, navigationResult.origin.lat],
@@ -2672,8 +2906,10 @@ export default function MapComponent({
     (currentOption?.busSegment || []).forEach((c) => bounds.extend([c[0], c[1]]));
     (currentOption?.transfer?.secondBusSegment || []).forEach((c) => bounds.extend([c[0], c[1]]));
 
+    isProgrammaticMoveRef.current = true;
+    cameraBusyUntilRef.current = Date.now() + 780;
     map.fitBounds(bounds, {
-      padding: { top: 135, bottom: 190, left: 48, right: 48 },
+      padding: { top: 150, bottom: 195, left: 48, right: 48 },
       pitch: 0,
       bearing: 0,
       maxZoom: 16.5,
@@ -2681,12 +2917,17 @@ export default function MapComponent({
     });
   }, [navigationResult, currentOption, walkToBoard, walkFromAlight]);
 
-  const handleRecenterNavCamera = async () => {
+  const handleRecenterNavCamera = async (overrideMode = null) => {
+    requestCompassPermission();
     if (navStepPopupRef.current) {
       navStepPopupRef.current.remove();
       navStepPopupRef.current = null;
     }
-    setNavCameraMode('follow3d');
+    const targetMode =
+      overrideMode || (isWalkingOrWaitingPhase(liveNavPhase) ? 'compass3d' : 'follow3d');
+    navCameraModeRef.current = targetMode;
+    followUserRef.current = true;
+    setNavCameraMode(targetMode);
     setFollowUser(true);
     setIs3D(true);
     const map = mapRef.current;
@@ -2694,21 +2935,32 @@ export default function MapComponent({
     const lat = pos?.lat ?? liveNavState?.targetPoint?.lat ?? navigationResult?.origin?.lat;
     const lng = pos?.lng ?? liveNavState?.targetPoint?.lng ?? navigationResult?.origin?.lng;
     if (map && Number.isFinite(lat) && Number.isFinite(lng)) {
-      const bearing = resolveNavBearing(lat, lng);
+      const bearing =
+        targetMode === 'compass3d'
+          ? (deviceHeadingRef.current ?? resolveNavBearing(lat, lng))
+          : resolveNavBearing(lat, lng);
+      isProgrammaticMoveRef.current = true;
+      cameraBusyUntilRef.current = Date.now() + 720;
       map.easeTo({
         center: [lng, lat],
         zoom: navZoomForPhase(liveNavPhase),
-        pitch: 54,
+        pitch: isWalkingOrWaitingPhase(liveNavPhase) ? 56 : 54,
         bearing,
-        padding: { top: 145, bottom: 185, left: 20, right: 20 },
-        duration: 750,
+        padding: { top: 155, bottom: 195, left: 20, right: 20 },
+        duration: 680,
       });
       syncUserPuckArrowRotation(bearing);
     }
   };
 
+  const handleToggleCompassMode = () => {
+    const nextMode = navCameraMode === 'compass3d' ? 'follow3d' : 'compass3d';
+    handleRecenterNavCamera(nextMode);
+  };
+
   const handleToggleNavCameraMode = () => {
-    if (navCameraMode === 'follow3d') {
+    if (navCameraMode !== 'overview') {
+      navCameraModeRef.current = 'overview';
       setNavCameraMode('overview');
       setIs3D(false);
       fitLiveNavOverview();
@@ -2870,7 +3122,8 @@ export default function MapComponent({
         </div>
       )}
 
-      {/* Custom map control dock (top-right) */}
+      {/* Custom map control dock (top-right — hidden on mobile during Modo GO to avoid banner collision) */}
+      {(!isLiveNav || !compactLocateFab) && (
       <div ref={layersPopoverRef}>
         <div className={`map-dock${isLiveNav ? ' live-nav-offset' : ''}`} role="group" aria-label="Controles del mapa">
           <button
@@ -3051,6 +3304,7 @@ export default function MapComponent({
           </div>
         )}
       </div>
+      )}
 
       {/* Floating selected-route legend & quick control bar */}
       {selectedRoute && !navigationResult && !pinMode && (
@@ -3200,16 +3454,41 @@ export default function MapComponent({
           }}
         >
           {isLiveNav && (
-            <button
-              type="button"
-              onClick={handleToggleNavCameraMode}
-              className="rq-nav-pill-btn"
-              style={{ pointerEvents: 'auto', height: 34, padding: '0 11px', fontSize: 11.5 }}
-              aria-label={navCameraMode === 'overview' ? 'Volver a vista 3D' : 'Ver ruta completa'}
-            >
-              <Maximize2 size={12} color="var(--brand)" />
-              <span>{navCameraMode === 'overview' ? 'Vista 3D' : 'Vista general'}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleToggleCompassMode}
+                className={`rq-nav-compass-badge${
+                  navCameraMode === 'compass3d' && followUser
+                    ? ' locked'
+                    : navCameraMode === 'follow3d' && followUser
+                    ? ' route-lock'
+                    : ''
+                }`}
+                style={{ pointerEvents: 'auto' }}
+                title="Alternar orientación por brújula o sentido de ruta"
+                aria-label="Cambiar modo de orientación de brújula"
+              >
+                <Compass
+                  size={14}
+                  style={{
+                    transform: `rotate(${-Math.round(mapBearing)}deg)`,
+                    transition: 'transform 0.08s linear',
+                  }}
+                />
+                <span>{navCameraMode === 'follow3d' ? 'En ruta' : 'Brújula'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleNavCameraMode}
+                className="rq-nav-pill-btn"
+                style={{ pointerEvents: 'auto', height: 34, padding: '0 11px', fontSize: 11.5 }}
+                aria-label={navCameraMode === 'overview' ? 'Volver a vista 3D' : 'Ver ruta completa'}
+              >
+                <Maximize2 size={12} color="var(--brand)" />
+                <span>{navCameraMode === 'overview' ? 'Vista 3D' : 'Vista general'}</span>
+              </button>
+            </>
           )}
           <button
             type="button"

@@ -3,16 +3,45 @@
  * RutaQuilla - Servicio de Voz Neuronal Colombiana
  * ============================================
  *
- * Sintetiza audio MP3 natural en español colombiano (es-CO-SalomeNeural)
- * con caché LRU en memoria y deduplicación de peticiones en vuelo.
+ * Sintetiza audio MP3 natural en español colombiano de alta calidad (96 kbps)
+ * con perfiles seleccionables (Ximena, Gonzalo, Salomé), caché LRU y deduplicación.
  */
 
 const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
 
-const VOICE_NAME = 'es-CO-SalomeNeural';
-const FORMAT = OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3;
+const DEFAULT_VOICE_ID = 'ximena';
+
+const VOICE_PROFILES = {
+  ximena: {
+    id: 'ximena',
+    voice: 'es-ES-XimenaNeural',
+    label: 'Ximena (Femenina · Natural)',
+    gender: 'female',
+    rate: '+4%',
+    pitch: '+0Hz',
+  },
+  gonzalo: {
+    id: 'gonzalo',
+    voice: 'es-CO-GonzaloNeural',
+    label: 'Gonzalo (Masculina · Natural)',
+    gender: 'male',
+    rate: '+2%',
+    pitch: '+0Hz',
+  },
+  salome: {
+    id: 'salome',
+    voice: 'es-CO-SalomeNeural',
+    label: 'Salomé (Femenina · Clásica)',
+    gender: 'female',
+    rate: '+3%',
+    pitch: '+0Hz',
+  },
+};
+
+const VOICE_NAME = VOICE_PROFILES[DEFAULT_VOICE_ID].voice;
+const FORMAT = OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3;
 const MAX_TEXT_LENGTH = 280;
-const MAX_CACHE = 200;
+const MAX_CACHE = 240;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const cache = new Map();
@@ -25,10 +54,24 @@ function sanitizeText(raw) {
     .slice(0, MAX_TEXT_LENGTH);
 }
 
-async function generateMp3Buffer(text) {
+function resolveVoiceProfile(rawId) {
+  const key = String(rawId || '').trim().toLowerCase();
+  if (key && Object.prototype.hasOwnProperty.call(VOICE_PROFILES, key)) {
+    return VOICE_PROFILES[key];
+  }
+  const byVoiceName = Object.values(VOICE_PROFILES).find(
+    (p) => p.voice.toLowerCase() === key
+  );
+  return byVoiceName || VOICE_PROFILES[DEFAULT_VOICE_ID];
+}
+
+async function generateMp3Buffer(text, profile) {
   const tts = new MsEdgeTTS();
-  await tts.setMetadata(VOICE_NAME, FORMAT);
-  const { audioStream } = tts.toStream(text);
+  await tts.setMetadata(profile.voice, FORMAT);
+  const { audioStream } = tts.toStream(text, {
+    rate: profile.rate,
+    pitch: profile.pitch,
+  });
   const chunks = [];
   for await (const chunk of audioStream) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
@@ -40,55 +83,60 @@ async function generateMp3Buffer(text) {
   return buffer;
 }
 
-async function synthesizeColombianVoice(rawText) {
+async function synthesizeColombianVoice(rawText, voiceId = DEFAULT_VOICE_ID) {
   const text = sanitizeText(rawText);
   if (!text) {
     throw new Error('Texto requerido para síntesis de voz');
   }
 
+  const profile = resolveVoiceProfile(voiceId);
+  const cacheKey = `${profile.id}::${text}`;
+
   const now = Date.now();
-  const cached = cache.get(text);
+  const cached = cache.get(cacheKey);
   if (cached) {
     if (now - cached.createdAt < CACHE_TTL_MS) {
-      // Refresh LRU position
-      cache.delete(text);
-      cache.set(text, cached);
+      cache.delete(cacheKey);
+      cache.set(cacheKey, cached);
       return cached.buffer;
     }
-    cache.delete(text);
+    cache.delete(cacheKey);
   }
 
-  if (inFlight.has(text)) {
-    return inFlight.get(text);
+  if (inFlight.has(cacheKey)) {
+    return inFlight.get(cacheKey);
   }
 
   const promise = (async () => {
     let buffer;
     try {
-      buffer = await generateMp3Buffer(text);
+      buffer = await generateMp3Buffer(text, profile);
     } catch {
-      // One retry on transient WebSocket/network failure
-      buffer = await generateMp3Buffer(text);
+      // Un reintento ante falla transitoria de WebSocket o red
+      buffer = await generateMp3Buffer(text, profile);
     }
 
     if (cache.size >= MAX_CACHE) {
       const oldestKey = cache.keys().next().value;
       cache.delete(oldestKey);
     }
-    cache.set(text, { buffer, createdAt: Date.now() });
+    cache.set(cacheKey, { buffer, createdAt: Date.now() });
     return buffer;
   })();
 
-  inFlight.set(text, promise);
+  inFlight.set(cacheKey, promise);
   try {
     return await promise;
   } finally {
-    inFlight.delete(text);
+    inFlight.delete(cacheKey);
   }
 }
 
 module.exports = {
   synthesizeColombianVoice,
   sanitizeText,
+  resolveVoiceProfile,
+  VOICE_PROFILES,
+  DEFAULT_VOICE_ID,
   VOICE_NAME,
 };

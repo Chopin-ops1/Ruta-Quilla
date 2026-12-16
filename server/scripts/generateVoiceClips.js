@@ -1,15 +1,18 @@
 /**
- * Genera los clips estáticos MP3 de la voz colombiana Salomé (es-CO-SalomeNeural)
- * en client/public/audio/voice/ para reproducción con 0 ms de latencia y sin red.
+ * Genera los clips estáticos MP3 de alta calidad (96 kbps) para las voces
+ * colombianas naturales de RutaQuilla:
+ * - ximena (default en /audio/voice/*.mp3)
+ * - gonzalo (/audio/voice/gonzalo/*.mp3)
+ * - salome (/audio/voice/salome/*.mp3)
  */
 
 const fs = require('fs');
 const path = require('path');
 const { synthesizeColombianVoice } = require('../services/ttsService');
 
-const OUT_DIR = path.resolve(__dirname, '..', '..', 'client', 'public', 'audio', 'voice');
+const BASE_OUT_DIR = path.resolve(__dirname, '..', '..', 'client', 'public', 'audio', 'voice');
 
-const CLIPS = {
+const BASE_CLIPS = {
   alight_1000: 'Tu parada está a un kilómetro. Ve preparándote.',
   alight_400: 'En 400 metros te bajas. Ve acercándote a la puerta.',
   alight_150: 'Solicita la parada ahora. Toca el timbre o avisa al conductor.',
@@ -22,16 +25,35 @@ const CLIPS = {
   turn_left: 'Gira a la izquierda.',
   turn_right: 'Gira a la derecha.',
   go_straight: 'Continúa recto.',
-  voice_test: 'Hola, soy Salomé, tu guía de voz colombiana en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.',
+  corridor_alert: 'Atención, hay una novedad reportada más adelante en tu ruta. Revisa el aviso en pantalla.',
 };
 
+const VOICE_TESTS = {
+  ximena: 'Hola, soy Ximena, tu guía de voz colombiana en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.',
+  gonzalo: 'Hola, soy Gonzalo, tu guía de voz colombiana en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.',
+  salome: 'Hola, soy Salomé, tu guía de voz colombiana en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.',
+};
+
+const TARGET_PROFILES = [
+  { id: 'ximena', dir: BASE_OUT_DIR },
+  { id: 'gonzalo', dir: path.join(BASE_OUT_DIR, 'gonzalo') },
+  { id: 'salome', dir: path.join(BASE_OUT_DIR, 'salome') },
+];
+
 async function main() {
-  fs.mkdirSync(OUT_DIR, { recursive: true });
-  for (const [key, text] of Object.entries(CLIPS)) {
-    const filePath = path.join(OUT_DIR, `${key}.mp3`);
-    const buf = await synthesizeColombianVoice(text);
-    fs.writeFileSync(filePath, buf);
-    console.log(`Generated ${key}.mp3 (${buf.length} bytes)`);
+  for (const profile of TARGET_PROFILES) {
+    fs.mkdirSync(profile.dir, { recursive: true });
+    const clips = {
+      ...BASE_CLIPS,
+      voice_test: VOICE_TESTS[profile.id],
+    };
+
+    for (const [key, text] of Object.entries(clips)) {
+      const filePath = path.join(profile.dir, `${key}.mp3`);
+      const buf = await synthesizeColombianVoice(text, profile.id);
+      fs.writeFileSync(filePath, buf);
+      console.log(`[${profile.id}] Generated ${key}.mp3 (${buf.length} bytes)`);
+    }
   }
 }
 

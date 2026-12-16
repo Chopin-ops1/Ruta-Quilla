@@ -135,7 +135,7 @@ export function formatDistance(meters) {
  * Útil para centrar el mapa en una ruta.
  * 
  * @param {Array} coordinates - Array de [lng, lat]
- * @returns {[number, number]} [lat, lng] para Leaflet
+ * @returns {[number, number]} [lat, lng] geográfico
  */
 export function getCenter(coordinates) {
   if (!coordinates || coordinates.length === 0) {

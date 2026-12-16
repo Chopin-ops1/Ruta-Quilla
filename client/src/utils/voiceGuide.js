@@ -1,13 +1,13 @@
 /**
  * ============================================
- * RutaQuilla - Guía de Voz Colombiana (Salomé) y Notificaciones
+ * RutaQuilla - Guía de Voz Colombiana Natural (Ximena, Gonzalo y Salomé)
  * ============================================
  *
  * Estrategia sin atrasos ("zero-lag"):
- * 1. Clips MP3 estáticos pregenerados de Salomé (es-CO-SalomeNeural) en /audio/voice/*.mp3 (0 ms).
- * 2. Caché en memoria de Blob URLs precargadas desde /api/maps/tts para giros y calles (0 ms).
- * 3. Si una frase dinámica no está precargada, intenta síntesis neuronal con timeout corto (1.8 s)
- *    y cae sin demora al motor nativo/sistema femenino en español.
+ * 1. Clips MP3 estáticos de alta calidad (96 kbps) empaquetados por perfil en /audio/voice/*.mp3 (0 ms).
+ * 2. Caché en memoria de Blob URLs precargadas desde /api/maps/tts?voice=... para giros y calles (0 ms).
+ * 3. Timeout optimizado (3.8 s) para evitar caídas prematuras a voz robótica en red móvil 4G,
+ *    con respaldo automático al motor nativo/sistema en español si no hay red.
  */
 
 import { registerPlugin } from '@capacitor/core';
@@ -16,7 +16,32 @@ import { mapsAPI } from '../services/api';
 
 const NativeLocation = registerPlugin('NativeLocation');
 const VOICE_ENABLED_KEY = 'rutaquilla_voice_enabled';
-const MAX_BLOB_CACHE = 60;
+const VOICE_PROFILE_KEY = 'rutaquilla_voice_profile';
+const DEFAULT_VOICE_PROFILE = 'ximena';
+const MAX_BLOB_CACHE = 72;
+
+export const VOICE_OPTIONS = [
+  {
+    id: 'ximena',
+    name: 'Ximena',
+    subtitle: 'Femenina · Natural CO',
+    gender: 'female',
+  },
+  {
+    id: 'gonzalo',
+    name: 'Gonzalo',
+    subtitle: 'Masculina · Natural CO',
+    gender: 'male',
+  },
+  {
+    id: 'salome',
+    name: 'Salomé',
+    subtitle: 'Femenina · Clásica CO',
+    gender: 'female',
+  },
+];
+
+const VALID_VOICE_IDS = new Set(VOICE_OPTIONS.map((v) => v.id));
 
 const STATIC_CLIPS = new Set([
   'alight_1000',
@@ -31,6 +56,7 @@ const STATIC_CLIPS = new Set([
   'turn_left',
   'turn_right',
   'go_straight',
+  'corridor_alert',
   'voice_test',
 ]);
 
@@ -40,6 +66,47 @@ const audioQueue = [];
 let currentAudio = null;
 let isPlaying = false;
 let queueGeneration = 0;
+
+export function getVoiceProfile() {
+  try {
+    const saved = String(localStorage.getItem(VOICE_PROFILE_KEY) || '').trim().toLowerCase();
+    return VALID_VOICE_IDS.has(saved) ? saved : DEFAULT_VOICE_PROFILE;
+  } catch {
+    return DEFAULT_VOICE_PROFILE;
+  }
+}
+
+function clearBlobCache() {
+  for (const url of blobCache.values()) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch { /* ignore */ }
+  }
+  blobCache.clear();
+  inFlightFetch.clear();
+}
+
+export function setVoiceProfile(profileId) {
+  const next = VALID_VOICE_IDS.has(String(profileId || '').trim().toLowerCase())
+    ? String(profileId).trim().toLowerCase()
+    : DEFAULT_VOICE_PROFILE;
+  const prev = getVoiceProfile();
+  try {
+    localStorage.setItem(VOICE_PROFILE_KEY, next);
+  } catch { /* ignore */ }
+  if (prev !== next) {
+    clearBlobCache();
+  }
+  return next;
+}
+
+export function getStaticClipUrl(clipKey, profileId = getVoiceProfile()) {
+  const profile = VALID_VOICE_IDS.has(profileId) ? profileId : DEFAULT_VOICE_PROFILE;
+  if (profile === 'ximena') {
+    return `/audio/voice/${clipKey}.mp3`;
+  }
+  return `/audio/voice/${profile}/${clipKey}.mp3`;
+}
 
 export function isVoiceEnabled() {
   try {
@@ -86,8 +153,13 @@ function pickSpanishVoice() {
   const esVoices = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith('es'));
   if (esVoices.length === 0) return null;
 
-  const femaleHints = ['salome', 'andrea', 'paulina', 'sabina', 'paloma', 'helena', 'monica', 'laura', 'google español'];
-  for (const hint of femaleHints) {
+  const profile = getVoiceProfile();
+  const hints =
+    profile === 'gonzalo'
+      ? ['gonzalo', 'alonso', 'jorge', 'tomas', 'alvaro', 'male']
+      : ['ximena', 'salome', 'andrea', 'paulina', 'sabina', 'paloma', 'monica', 'google español'];
+
+  for (const hint of hints) {
     const match = esVoices.find((v) => String(v.name || '').toLowerCase().includes(hint));
     if (match) return match;
   }
@@ -125,7 +197,7 @@ function playFallbackSpeech(text) {
       }
       const utterance = new SpeechSynthesisUtterance(String(text));
       utterance.lang = 'es-CO';
-      utterance.rate = 1.0;
+      utterance.rate = 1.02;
       const voice = pickSpanishVoice();
       if (voice) utterance.voice = voice;
       let done = false;
@@ -211,26 +283,29 @@ function normalizeTtsText(text) {
   return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 280);
 }
 
-async function fetchTtsBlob(rawText, timeoutMs = 4500) {
+async function fetchTtsBlob(rawText, timeoutMs = 4500, profileId = getVoiceProfile()) {
   const text = normalizeTtsText(rawText);
   if (!text) return null;
 
-  if (blobCache.has(text)) {
-    const cachedUrl = blobCache.get(text);
-    blobCache.delete(text);
-    blobCache.set(text, cachedUrl);
+  const profile = VALID_VOICE_IDS.has(profileId) ? profileId : DEFAULT_VOICE_PROFILE;
+  const cacheKey = `${profile}::${text}`;
+
+  if (blobCache.has(cacheKey)) {
+    const cachedUrl = blobCache.get(cacheKey);
+    blobCache.delete(cacheKey);
+    blobCache.set(cacheKey, cachedUrl);
     return cachedUrl;
   }
 
-  if (inFlightFetch.has(text)) {
-    return inFlightFetch.get(text);
+  if (inFlightFetch.has(cacheKey)) {
+    return inFlightFetch.get(cacheKey);
   }
 
   const promise = (async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(mapsAPI.getTtsUrl(text), { signal: controller.signal });
+      const res = await fetch(mapsAPI.getTtsUrl(text, profile), { signal: controller.signal });
       if (!res.ok) return null;
       const contentType = String(res.headers.get('content-type') || '').toLowerCase();
       if (!contentType.includes('audio')) return null;
@@ -249,7 +324,7 @@ async function fetchTtsBlob(rawText, timeoutMs = 4500) {
           } catch { /* ignore */ }
         }
       }
-      blobCache.set(text, objectUrl);
+      blobCache.set(cacheKey, objectUrl);
       return objectUrl;
     } catch {
       return null;
@@ -258,24 +333,26 @@ async function fetchTtsBlob(rawText, timeoutMs = 4500) {
     }
   })();
 
-  inFlightFetch.set(text, promise);
+  inFlightFetch.set(cacheKey, promise);
   try {
     return await promise;
   } finally {
-    inFlightFetch.delete(text);
+    inFlightFetch.delete(cacheKey);
   }
 }
 
 export function prefetchSpeech(texts) {
   if (!Array.isArray(texts) || !isVoiceEnabled()) return;
+  const profile = getVoiceProfile();
   const unique = [];
   const seen = new Set();
   for (const raw of texts) {
     const clean = normalizeTtsText(raw);
-    if (!clean || seen.has(clean) || blobCache.has(clean)) continue;
-    seen.add(clean);
+    const cacheKey = `${profile}::${clean}`;
+    if (!clean || seen.has(cacheKey) || blobCache.has(cacheKey)) continue;
+    seen.add(cacheKey);
     unique.push(clean);
-    if (unique.length >= 12) break;
+    if (unique.length >= 16) break;
   }
   if (unique.length === 0) return;
 
@@ -283,7 +360,7 @@ export function prefetchSpeech(texts) {
   const worker = async () => {
     while (cursor < unique.length) {
       const idx = cursor++;
-      await fetchTtsBlob(unique[idx], 6000);
+      await fetchTtsBlob(unique[idx], 6500, profile);
     }
   };
 
@@ -293,19 +370,20 @@ export function prefetchSpeech(texts) {
   }
 }
 
-export function speak(text, { interrupt = false, clipKey = null } = {}) {
+export function speak(text, { interrupt = false, clipKey = null, voiceProfile = null } = {}) {
   if (!isVoiceEnabled()) return;
   if (interrupt) {
     stopAllAudio();
   }
 
+  const profile = VALID_VOICE_IDS.has(voiceProfile) ? voiceProfile : getVoiceProfile();
   const cleanText = normalizeTtsText(text);
 
-  // Prioridad 1 (0 ms): clip estático de Salomé empaquetado en la app
+  // Prioridad 1 (0 ms): clip estático de voz natural empaquetado en la app
   if (clipKey && STATIC_CLIPS.has(clipKey)) {
     enqueueItem({
       type: 'url',
-      url: `/audio/voice/${clipKey}.mp3`,
+      url: getStaticClipUrl(clipKey, profile),
       fallbackText: cleanText,
     });
     return;
@@ -313,16 +391,18 @@ export function speak(text, { interrupt = false, clipKey = null } = {}) {
 
   if (!cleanText) return;
 
+  const cacheKey = `${profile}::${cleanText}`;
+
   // Prioridad 2 (0 ms): MP3 neuronal precargado en Blob cache
-  if (blobCache.has(cleanText)) {
-    const cachedUrl = blobCache.get(cleanText);
+  if (blobCache.has(cacheKey)) {
+    const cachedUrl = blobCache.get(cacheKey);
     enqueueItem({ type: 'url', url: cachedUrl, fallbackText: cleanText });
     return;
   }
 
-  // Prioridad 3: síntesis neuronal en vivo (máx 1.8 s) o respaldo inmediato
+  // Prioridad 3: síntesis neuronal en vivo (timeout 3.8 s para redes móviles) o respaldo inmediato
   const gen = queueGeneration;
-  fetchTtsBlob(cleanText, 1800)
+  fetchTtsBlob(cleanText, 3800, profile)
     .then((url) => {
       if (gen !== queueGeneration || !isVoiceEnabled()) return;
       if (url) {
@@ -337,10 +417,13 @@ export function speak(text, { interrupt = false, clipKey = null } = {}) {
     });
 }
 
-export function playVoiceSample() {
+export function playVoiceSample(profileId = null) {
+  const chosen = profileId ? setVoiceProfile(profileId) : getVoiceProfile();
+  setVoiceEnabled(true);
+  const label = VOICE_OPTIONS.find((v) => v.id === chosen)?.name || 'Ximena';
   speak(
-    'Hola, soy Salomé, tu guía de voz colombiana en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.',
-    { interrupt: true, clipKey: 'voice_test' }
+    `Hola, soy ${label}, tu guía de voz colombiana en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.`,
+    { interrupt: true, clipKey: 'voice_test', voiceProfile: chosen }
   );
 }
 
@@ -401,7 +484,7 @@ export function requestNavAlertPermission() {
   // Desbloquea reproducción HTML5 Audio en navegadores móviles dentro del gesto de usuario
   try {
     if (typeof Audio !== 'undefined') {
-      const unlockAudio = new Audio('/audio/voice/voice_test.mp3');
+      const unlockAudio = new Audio(getStaticClipUrl('voice_test'));
       unlockAudio.volume = 0;
       const p = unlockAudio.play();
       if (p && typeof p.then === 'function') {
