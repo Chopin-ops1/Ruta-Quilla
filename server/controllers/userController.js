@@ -105,7 +105,7 @@ async function register(req, res) {
 
     const { name, email, password, website, formToken, turnstileToken, acceptedLegal } = req.body || {};
 
-    if (acceptedLegal === false) {
+    if (acceptedLegal !== true) {
       return res.status(400).json({
         success: false,
         code: 'CONSENT_REQUIRED',
@@ -269,6 +269,10 @@ async function register(req, res) {
               role: existingUser.role,
               isPremium: existingUser.isPremium,
               contributions: existingUser.contributions,
+              avatar: existingUser.avatar || '',
+              xp: existingUser.xp || 0,
+              level: existingUser.level || 1,
+              authProvider: existingUser.authProvider || 'local',
             },
             token,
           },
@@ -341,6 +345,10 @@ async function register(req, res) {
           role: user.role,
           isPremium: user.isPremium,
           contributions: user.contributions,
+          avatar: user.avatar || '',
+          xp: user.xp || 0,
+          level: user.level || 1,
+          authProvider: user.authProvider || 'local',
         },
         token,
       },
@@ -452,6 +460,10 @@ async function verifyEmail(req, res) {
           role: user.role,
           isPremium: user.isPremium,
           contributions: user.contributions,
+          avatar: user.avatar || '',
+          xp: user.xp || 0,
+          level: user.level || 1,
+          authProvider: user.authProvider || 'local',
         },
         token,
       },
@@ -694,6 +706,10 @@ async function login(req, res) {
           role: user.role,
           isPremium: user.isPremium,
           contributions: user.contributions,
+          avatar: user.avatar || '',
+          xp: user.xp || 0,
+          level: user.level || 1,
+          authProvider: user.authProvider || 'local',
         },
         token,
       },
@@ -721,6 +737,10 @@ async function getProfile(req, res) {
         role: req.user.role,
         isPremium: req.user.isPremium,
         contributions: req.user.contributions,
+        avatar: req.user.avatar || '',
+        xp: req.user.xp || 0,
+        level: req.user.level || 1,
+        authProvider: req.user.authProvider || 'local',
         createdAt: req.user.createdAt,
       },
     });
@@ -1030,6 +1050,10 @@ async function verifyLogin2FA(req, res) {
           role: user.role,
           isPremium: user.isPremium,
           contributions: user.contributions,
+          avatar: user.avatar || '',
+          xp: user.xp || 0,
+          level: user.level || 1,
+          authProvider: user.authProvider || 'local',
         },
         token,
       },
@@ -1224,9 +1248,17 @@ async function deleteOwnAccount(req, res) {
       return res.status(401).json({ success: false, message: 'Sesión no válida' });
     }
 
-    const user = await User.findById(userId).select('+password');
+    const user = await User.findById(userId).select('+password +failedLoginAttempts +lockUntil');
     if (!user) {
       return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+    }
+
+    if (user.lockUntil && user.lockUntil > new Date()) {
+      return res.status(429).json({
+        success: false,
+        code: 'ACCOUNT_LOCKED',
+        message: 'Cuenta bloqueada temporalmente por intentos fallidos. Intenta de nuevo en unos minutos.',
+      });
     }
 
     if (user.role === 'admin') {
@@ -1244,7 +1276,7 @@ async function deleteOwnAccount(req, res) {
       });
     }
 
-    if (user.authProvider === 'local') {
+    if (user.authProvider !== 'google' && Boolean(user.password)) {
       if (typeof password !== 'string' || !password) {
         return res.status(400).json({
           success: false,
@@ -1253,6 +1285,19 @@ async function deleteOwnAccount(req, res) {
       }
       const matches = await user.comparePassword(password);
       if (!matches) {
+        const nextAttempts = (user.failedLoginAttempts || 0) + 1;
+        if (nextAttempts >= 5) {
+          await User.updateOne(
+            { _id: user._id },
+            { $set: { failedLoginAttempts: 0, lockUntil: new Date(Date.now() + 15 * 60 * 1000) } }
+          );
+          logAuthEvent('DELETE_ACCOUNT_LOCKOUT', user.email, req.ip, false);
+        } else {
+          await User.updateOne(
+            { _id: user._id },
+            { $set: { failedLoginAttempts: nextAttempts } }
+          );
+        }
         return res.status(401).json({
           success: false,
           message: 'Contraseña incorrecta.',

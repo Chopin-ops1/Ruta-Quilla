@@ -2,6 +2,7 @@
  * RutaQuilla - Marketing & Instagram Automation Routes
  */
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const router = express.Router();
 const {
   getPostSlideMedia,
@@ -19,13 +20,29 @@ const {
 const { verifyToken, requireAdmin } = require('../middleware/authMiddleware');
 const { validateObjectId, noStoreHeaders } = require('../middleware/security');
 
+const marketingMediaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: { success: false, message: 'Límite de generación multimedia alcanzado. Intenta más tarde.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const zapierFeedLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 45,
+  message: { success: false, message: 'Límite de consultas de feed alcanzado.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Público: video MP4 automático para Reels e imagen JPEG renderizada del slide
-router.get('/media/:id/video.mp4', validateObjectId, getPostReelVideo);
-router.get('/media/:id/:slideIdx.jpg', validateObjectId, getPostSlideMedia);
+router.get('/media/:id/video.mp4', marketingMediaLimiter, validateObjectId, getPostReelVideo);
+router.get('/media/:id/:slideIdx.jpg', marketingMediaLimiter, validateObjectId, getPostSlideMedia);
 
 // Pull endpoint protegido por zapierFeedSecret (para Zapier Schedule / Webhooks)
-router.get('/zapier/next-due', noStoreHeaders, getZapierNextDue);
-router.post('/zapier/mark-published', noStoreHeaders, markZapierPublished);
+router.get('/zapier/next-due', zapierFeedLimiter, noStoreHeaders, getZapierNextDue);
+router.post('/zapier/mark-published', zapierFeedLimiter, noStoreHeaders, markZapierPublished);
 
 // Rutas exclusivas de Admin
 router.use(verifyToken, requireAdmin, noStoreHeaders);

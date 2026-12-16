@@ -20,6 +20,10 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -28,7 +32,21 @@ public class NativeUpdaterPlugin extends Plugin {
 
     private static final String UPDATE_DIR = "updates";
     private static final String APK_FILENAME = "RutaQuilla-update.apk";
+    private static final long MAX_APK_BYTES = 50L * 1024L * 1024L;
+    private static final Set<String> ALLOWED_UPDATE_HOSTS = new HashSet<>(Arrays.asList(
+        "rutaquilla.me",
+        "www.rutaquilla.me",
+        "app.rutaquilla.me"
+    ));
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+    private boolean isAllowedUpdateUrl(URL url) {
+        if (url == null) return false;
+        if (!"https".equalsIgnoreCase(url.getProtocol())) return false;
+        String host = url.getHost();
+        if (host == null) return false;
+        return ALLOWED_UPDATE_HOSTS.contains(host.toLowerCase(Locale.ROOT));
+    }
 
     private File getApkFile() {
         File dir = new File(getContext().getCacheDir(), UPDATE_DIR);
@@ -110,11 +128,16 @@ public class NativeUpdaterPlugin extends Plugin {
     @PluginMethod
     public void downloadAndInstallUpdate(PluginCall call) {
         String rawUrl = call.getString("url", "");
-        if (rawUrl == null || !rawUrl.trim().startsWith("https://")) {
+        final String targetUrl = rawUrl != null ? rawUrl.trim() : "";
+        try {
+            if (targetUrl.isEmpty() || !isAllowedUpdateUrl(new URL(targetUrl))) {
+                call.reject("Enlace de actualización no válido o fuera del dominio oficial.");
+                return;
+            }
+        } catch (Exception e) {
             call.reject("Enlace de actualización no válido.");
             return;
         }
-        final String targetUrl = rawUrl.trim();
 
         executor.execute(() -> {
             HttpURLConnection conn = null;
@@ -133,8 +156,12 @@ public class NativeUpdaterPlugin extends Plugin {
 
                 String currentUrl = targetUrl;
                 int redirects = 0;
+                boolean connected = false;
                 while (redirects < 5) {
                     URL url = new URL(currentUrl);
+                    if (!isAllowedUpdateUrl(url)) {
+                        throw new IllegalStateException("Origen de descarga no autorizado.");
+                    }
                     conn = (HttpURLConnection) url.openConnection();
                     conn.setConnectTimeout(15000);
                     conn.setReadTimeout(30000);
@@ -147,24 +174,32 @@ public class NativeUpdaterPlugin extends Plugin {
                         || code == 308) {
                         String location = conn.getHeaderField("Location");
                         conn.disconnect();
-                        if (location == null || !location.startsWith("https://")) {
+                        if (location == null || location.trim().isEmpty()) {
                             throw new IllegalStateException("Redirección de descarga no segura.");
                         }
-                        currentUrl = location;
+                        URL nextUrl = new URL(url, location.trim());
+                        if (!isAllowedUpdateUrl(nextUrl)) {
+                            throw new IllegalStateException("Redirección de descarga fuera del dominio oficial.");
+                        }
+                        currentUrl = nextUrl.toString();
                         redirects++;
                         continue;
                     }
                     if (code < 200 || code >= 300) {
                         throw new IllegalStateException("Servidor respondió con estado " + code);
                     }
+                    connected = true;
                     break;
                 }
 
-                if (conn == null) {
-                    throw new IllegalStateException("No se pudo conectar al servidor.");
+                if (!connected || conn == null) {
+                    throw new IllegalStateException("No se pudo conectar al servidor tras redirecciones.");
                 }
 
                 long totalBytes = conn.getContentLengthLong();
+                if (totalBytes > MAX_APK_BYTES) {
+                    throw new IllegalStateException("El archivo excede el tamaño máximo permitido.");
+                }
                 long downloadedBytes = 0;
                 int lastPercent = -1;
 
@@ -173,8 +208,11 @@ public class NativeUpdaterPlugin extends Plugin {
                     byte[] buffer = new byte[16 * 1024];
                     int read;
                     while ((read = in.read(buffer)) != -1) {
-                        out.write(buffer, 0, read);
                         downloadedBytes += read;
+                        if (downloadedBytes > MAX_APK_BYTES) {
+                            throw new IllegalStateException("El archivo excede el tamaño máximo permitido.");
+                        }
+                        out.write(buffer, 0, read);
                         int percent = totalBytes > 0
                             ? (int) Math.min(99, (downloadedBytes * 100L) / totalBytes)
                             : 0;

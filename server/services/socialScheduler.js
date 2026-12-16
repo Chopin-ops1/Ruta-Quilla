@@ -43,18 +43,32 @@ function buildPostPayload(post, cfg) {
   };
 }
 
+function isAllowedZapierWebhookUrl(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || '').trim());
+    return (
+      parsed.protocol === 'https:' &&
+      parsed.hostname.toLowerCase() === 'hooks.zapier.com' &&
+      parsed.pathname.startsWith('/hooks/')
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Envía una publicación al Webhook de Zapier configurado.
  */
 async function publishPostViaZapier(post, cfg) {
   const hookUrl = String(cfg?.marketing?.zapierWebhookUrl || '').trim();
-  if (!/^https:\/\//i.test(hookUrl)) {
-    throw new Error('No hay URL HTTPS de Zapier Webhook configurada');
+  if (!isAllowedZapierWebhookUrl(hookUrl)) {
+    throw new Error('No hay URL HTTPS oficial de Zapier Webhook (hooks.zapier.com) configurada');
   }
 
   const payload = buildPostPayload(post, cfg);
   await axios.post(hookUrl, payload, {
     timeout: 12000,
+    maxRedirects: 0,
     headers: { 'Content-Type': 'application/json' },
   });
 
@@ -76,7 +90,7 @@ async function checkAndPublishDuePosts() {
   runningCheck = true;
   try {
     const cfg = await getSystemConfig();
-    if (!cfg?.marketing?.enabled || !/^https:\/\//i.test(String(cfg?.marketing?.zapierWebhookUrl || ''))) {
+    if (!cfg?.marketing?.enabled || !isAllowedZapierWebhookUrl(cfg?.marketing?.zapierWebhookUrl)) {
       return { checked: true, published: 0 };
     }
 

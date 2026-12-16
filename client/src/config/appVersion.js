@@ -4,29 +4,29 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.5.1';
-export const LOCAL_ANDROID_VERSION_CODE = 20;
+export const LOCAL_APP_VERSION = '2.5.2';
+export const LOCAL_ANDROID_VERSION_CODE = 21;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.5.1 ya está disponible',
-  summary: 'Mayor control sobre tu privacidad y datos personales, nuevas políticas transparentes y mejoras de accesibilidad en Web y Android.',
+  title: 'RutaQuilla 2.5.2 ya está disponible',
+  summary: 'Búsquedas de ruta más estables en redes móviles compartidas, actualizador Android más ligero y mejoras en la gestión de tu cuenta.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
   publishedAt: '2026-12-15',
   highlights: [
     {
-      category: 'Privacidad',
-      text: 'Ahora puedes eliminar tu cuenta directamente desde tu perfil y elegir si deseas usar solo almacenamiento esencial.',
+      category: 'Rutas',
+      text: 'Búsquedas de buses más estables y fluidas cuando navegas desde redes móviles o Wi-Fi compartidos.',
     },
     {
-      category: 'Transparencia',
-      text: 'Nueva pestaña de Cookies y políticas actualizadas de uso, seguridad vial y reembolsos en Web y app Android.',
+      category: 'Android',
+      text: 'Actualizador interno más ligero y rápido para recibir nuevas versiones de la app.',
     },
     {
-      category: 'Accesibilidad',
-      text: 'Formularios y ventanas más cómodos de navegar con teclado y lectores de pantalla en todos los tamaños.',
+      category: 'Tu cuenta',
+      text: 'Gestión de perfil y cierre de cuenta más consistente tanto con Google como con correo y contraseña.',
     },
   ],
 };

@@ -183,27 +183,65 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.5.1',
-  androidVersionCode: 20,
-  title: 'RutaQuilla 2.5.1 ya está disponible',
-  summary: 'Mayor control sobre tu privacidad y datos personales, nuevas políticas transparentes y mejoras de accesibilidad en Web y Android.',
+  versionName: '2.5.2',
+  androidVersionCode: 21,
+  title: 'RutaQuilla 2.5.2 ya está disponible',
+  summary: 'Búsquedas de ruta más estables en redes móviles compartidas, actualizador Android más ligero y mejoras en la gestión de tu cuenta.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-15',
   highlights: [
     {
-      category: 'Privacidad',
-      text: 'Ahora puedes eliminar tu cuenta directamente desde tu perfil y elegir si deseas usar solo almacenamiento esencial.',
+      category: 'Rutas',
+      text: 'Búsquedas de buses más estables y fluidas cuando navegas desde redes móviles o Wi-Fi compartidos.',
     },
     {
-      category: 'Transparencia',
-      text: 'Nueva pestaña de Cookies y políticas actualizadas de uso, seguridad vial y reembolsos en Web y app Android.',
+      category: 'Android',
+      text: 'Actualizador interno más ligero y rápido para recibir nuevas versiones de la app.',
     },
     {
-      category: 'Accesibilidad',
-      text: 'Formularios y ventanas más cómodos de navegar con teclado y lectores de pantalla en todos los tamaños.',
+      category: 'Tu cuenta',
+      text: 'Gestión de perfil y cierre de cuenta más consistente tanto con Google como con correo y contraseña.',
     },
   ],
 };
+
+const ALLOWED_APK_HOSTS = new Set(['rutaquilla.me', 'www.rutaquilla.me', 'app.rutaquilla.me']);
+
+function sanitizeApkDownloadUrl(rawUrl) {
+  const candidate = String(rawUrl || '').trim();
+  if (!candidate) return DEFAULT_APP_RELEASE.downloadUrl;
+  try {
+    const parsed = new URL(candidate);
+    if (
+      parsed.protocol === 'https:' &&
+      ALLOWED_APK_HOSTS.has(parsed.hostname.toLowerCase()) &&
+      parsed.pathname.toLowerCase().endsWith('.apk')
+    ) {
+      return parsed.toString().slice(0, 240);
+    }
+  } catch {
+    // URL inválida
+  }
+  return DEFAULT_APP_RELEASE.downloadUrl;
+}
+
+function sanitizeZapierWebhookUrl(rawUrl) {
+  const candidate = String(rawUrl || '').trim();
+  if (!candidate) return '';
+  try {
+    const parsed = new URL(candidate);
+    if (
+      parsed.protocol === 'https:' &&
+      parsed.hostname.toLowerCase() === 'hooks.zapier.com' &&
+      parsed.pathname.startsWith('/hooks/')
+    ) {
+      return parsed.toString().slice(0, 300);
+    }
+  } catch {
+    // URL inválida
+  }
+  return '';
+}
 
 function normalizeAppRelease(raw) {
   if (!raw || typeof raw !== 'object') {
@@ -235,7 +273,7 @@ function normalizeAppRelease(raw) {
     androidVersionCode: Math.max(1, Math.round(rawCode)),
     title: String(raw.title || DEFAULT_APP_RELEASE.title).trim().slice(0, 90) || DEFAULT_APP_RELEASE.title,
     summary: String(raw.summary || DEFAULT_APP_RELEASE.summary).trim().slice(0, 220) || DEFAULT_APP_RELEASE.summary,
-    downloadUrl: String(raw.downloadUrl || DEFAULT_APP_RELEASE.downloadUrl).trim().slice(0, 240) || DEFAULT_APP_RELEASE.downloadUrl,
+    downloadUrl: sanitizeApkDownloadUrl(raw.downloadUrl),
     publishedAt: String(raw.publishedAt || DEFAULT_APP_RELEASE.publishedAt).trim().slice(0, 24) || DEFAULT_APP_RELEASE.publishedAt,
     highlights: cleanHighlights.length > 0
       ? cleanHighlights
@@ -315,8 +353,7 @@ function normalizeMarketing(raw, existingSecret = '') {
   const m = raw && typeof raw === 'object' ? raw : {};
   const rawBase = String(m.publicBaseUrl || 'https://ruta-quilla2.onrender.com').trim().replace(/\/+$/, '').slice(0, 220);
   const safeBase = /^https?:\/\//i.test(rawBase) ? rawBase : 'https://ruta-quilla2.onrender.com';
-  const rawHook = String(m.zapierWebhookUrl || '').trim().slice(0, 300);
-  const safeHook = /^https:\/\//i.test(rawHook) ? rawHook : '';
+  const safeHook = sanitizeZapierWebhookUrl(m.zapierWebhookUrl);
   const rawHour = Number(m.publishHourColombia);
   const safeHour = Number.isFinite(rawHour) ? Math.max(0, Math.min(23, Math.round(rawHour))) : 10;
   const secret = String(m.zapierFeedSecret || existingSecret || '').trim().slice(0, 80);
@@ -472,9 +509,7 @@ async function updateSystemConfig(patch = {}, adminEmail = '') {
         : DEFAULT_APP_RELEASE.androidVersionCode,
       title: String(ar.title || DEFAULT_APP_RELEASE.title).trim().slice(0, 90) || DEFAULT_APP_RELEASE.title,
       summary: String(ar.summary || DEFAULT_APP_RELEASE.summary).trim().slice(0, 220) || DEFAULT_APP_RELEASE.summary,
-      downloadUrl: /^https?:\/\//i.test(String(ar.downloadUrl || '').trim())
-        ? String(ar.downloadUrl).trim().slice(0, 240)
-        : DEFAULT_APP_RELEASE.downloadUrl,
+      downloadUrl: sanitizeApkDownloadUrl(ar.downloadUrl),
       publishedAt: String(ar.publishedAt || new Date().toISOString().slice(0, 10)).trim().slice(0, 24),
       highlights: cleanedHighlights.length > 0 ? cleanedHighlights : DEFAULT_APP_RELEASE.highlights,
     };
@@ -518,4 +553,6 @@ module.exports = {
   updateSystemConfig,
   invalidateSystemConfigCache,
   normalizeDailyReminder,
+  sanitizeApkDownloadUrl,
+  sanitizeZapierWebhookUrl,
 };

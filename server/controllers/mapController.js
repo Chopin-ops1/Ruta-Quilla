@@ -1045,7 +1045,6 @@ async function getPublicConfig(req, res) {
         botShieldEnabled: cfg.botShieldEnabled,
         strictEmailValidation: cfg.strictEmailValidation,
         requireEmailVerification: cfg.requireEmailVerification,
-        adminLogin2FA: cfg.adminLogin2FA,
         turnstileEnabled: cfg.turnstileEnabled,
         turnstileSiteKey: cfg.turnstileSiteKey || (process.env.TURNSTILE_SITE_KEY || '').trim(),
         googleClientId: (process.env.GOOGLE_CLIENT_ID || cfg.googleClientId || '').trim(),

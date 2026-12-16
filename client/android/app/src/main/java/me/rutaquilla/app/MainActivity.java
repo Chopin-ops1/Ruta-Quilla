@@ -29,8 +29,8 @@ public class MainActivity extends BridgeActivity {
             WebSettings settings = webView.getSettings();
             settings.setJavaScriptEnabled(true);
             settings.setDomStorageEnabled(true);
-            settings.setAllowFileAccess(true);
-            settings.setAllowContentAccess(true);
+            settings.setAllowFileAccess(false);
+            settings.setAllowContentAccess(false);
             settings.setGeolocationEnabled(true);
         }
     }

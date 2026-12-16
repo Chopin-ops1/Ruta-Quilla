@@ -65,9 +65,9 @@ app.use(helmet({
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: isProduction
-        ? ["'self'", 'https://challenges.cloudflare.com']
-        : ["'self'", "'unsafe-inline'", "'unsafe-eval'", 'https://challenges.cloudflare.com'],
-      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        ? ["'self'", 'https://challenges.cloudflare.com', 'https://accounts.google.com']
+        : ["'self'", "'unsafe-inline'", "'unsafe-eval'", 'https://challenges.cloudflare.com', 'https://accounts.google.com'],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://accounts.google.com'],
       imgSrc: [
         "'self'", 'data:', 'blob:',
         '*.openstreetmap.org',
@@ -78,7 +78,10 @@ app.use(helmet({
         '*.googleapis.com',
         '*.gstatic.com',
         '*.google.com',
+        'https://*.googleusercontent.com',
+        'https://*.onrender.com',
       ],
+      mediaSrc: ["'self'", 'blob:', 'data:', 'https://*.onrender.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'https://tiles.openfreemap.org'],
       workerSrc: ["'self'", 'blob:'],
       childSrc: ["'self'", 'blob:'],
@@ -87,19 +90,25 @@ app.use(helmet({
         'blob:',
         'data:',
         'https://challenges.cloudflare.com',
+        'https://accounts.google.com',
         'https://tiles.openfreemap.org',
         'https://photon.komoot.io',
         'https://nominatim.openstreetmap.org',
         'https://geocode.arcgis.com',
         'https://router.project-osrm.org',
         'https://routing.openstreetmap.de',
+        'https://valhalla1.openstreetmap.de',
         'https://overpass-api.de',
         'https://basemaps.cartocdn.com',
         'https://maps.googleapis.com',
         'https://roads.googleapis.com',
         'https://places.googleapis.com',
+        'https://*.onrender.com',
+        'https://rutaquilla.me',
+        'https://app.rutaquilla.me',
       ],
-      frameSrc: ['https://challenges.cloudflare.com'],
+      frameSrc: ['https://challenges.cloudflare.com', 'https://accounts.google.com'],
+      frameAncestors: ["'none'"],
       objectSrc: ["'none'"],
     },
   },
@@ -180,7 +189,8 @@ const limiter = rateLimit({
       urlPath === '/api/maps/reverse' ||
       urlPath === '/api/maps/pois' ||
       urlPath === '/api/maps/transmetro-stops' ||
-      urlPath === '/api/maps/road-safety'
+      urlPath === '/api/maps/road-safety' ||
+      urlPath === '/api/routes/navigate'
     );
   },
 });
@@ -234,6 +244,7 @@ app.use('/api/users/verify-2fa', authLimiter);
 app.use('/api/users/reset-password', authLimiter);
 app.use('/api/users/resend-code', resendLimiter);
 app.use('/api/users/forgot-password', resendLimiter);
+app.use('/api/users/me', authLimiter);
 app.use('/api/users/form-token', geocodeLimiter);
 app.use('/api/routes/capture', captureLimiter);
 app.use('/api/maps/public-config', geocodeLimiter);
@@ -243,7 +254,6 @@ app.use('/api/maps/pois', geocodeLimiter);
 app.use('/api/maps/transmetro-stops', geocodeLimiter);
 app.use('/api/maps/road-safety', geocodeLimiter);
 app.use('/api/admin', adminWriteLimiter);
-app.use('/api/routes', adminWriteLimiter);
 app.use('/api/', limiter);
 
 // Parsear JSON con límite de tamaño

@@ -255,7 +255,7 @@ const BADGE_DEFINITIONS = [
 /**
  * Hook pre-save: Sincronizar isPremium y recalcular nivel desde XP.
  */
-userSchema.pre('save', async function(next) {
+userSchema.pre('save', async function() {
   // Sincronizar isPremium con el rol
   this.isPremium = this.role === 'premium' || this.role === 'admin';
 
@@ -267,15 +267,10 @@ userSchema.pre('save', async function(next) {
   this.level = newLevel;
 
   // Solo hashear si la contraseña existe y fue modificada
-  if (!this.password || !this.isModified('password')) return next();
-  
-  try {
-    const salt = await bcrypt.genSalt(12);
-    this.password = await bcrypt.hash(this.password, salt);
-    next();
-  } catch (error) {
-    next(error);
-  }
+  if (!this.password || !this.isModified('password')) return;
+
+  const salt = await bcrypt.genSalt(12);
+  this.password = await bcrypt.hash(this.password, salt);
 });
 
 /**

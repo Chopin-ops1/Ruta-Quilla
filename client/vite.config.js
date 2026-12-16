@@ -2,9 +2,43 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+function rutaquillaCspPlugin() {
+  return {
+    name: 'rutaquilla-csp-meta',
+    apply: 'build',
+    transformIndexHtml(html) {
+      const isAndroidBuild = process.env.VITE_BUILD_TARGET === 'android';
+      const scriptSrc = isAndroidBuild
+        ? "'self' 'unsafe-inline' https://challenges.cloudflare.com https://accounts.google.com"
+        : "'self' https://challenges.cloudflare.com https://accounts.google.com";
+
+      const csp = [
+        "default-src 'self'",
+        `script-src ${scriptSrc}`,
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
+        "font-src 'self' data: https://fonts.gstatic.com https://tiles.openfreemap.org",
+        "img-src 'self' data: blob: *.openstreetmap.org *.tile.openstreetmap.org tiles.stadiamaps.com https://tiles.openfreemap.org *.cartocdn.com *.googleapis.com *.gstatic.com *.google.com https://*.googleusercontent.com https://*.onrender.com",
+        "media-src 'self' blob: data: https://*.onrender.com",
+        "worker-src 'self' blob:",
+        "child-src 'self' blob:",
+        "connect-src 'self' blob: data: https://challenges.cloudflare.com https://accounts.google.com https://tiles.openfreemap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://geocode.arcgis.com https://router.project-osrm.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://overpass-api.de https://basemaps.cartocdn.com https://maps.googleapis.com https://roads.googleapis.com https://places.googleapis.com https://*.onrender.com https://rutaquilla.me https://app.rutaquilla.me",
+        "frame-src https://challenges.cloudflare.com https://accounts.google.com",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ].join('; ');
+
+      return html.replace(
+        '<meta charset="UTF-8" />',
+        `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`
+      );
+    },
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), rutaquillaCspPlugin()],
   // Load .env from the root directory (parent of client/)
   envDir: '..',
   server: {
