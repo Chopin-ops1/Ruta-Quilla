@@ -3,16 +3,21 @@
  * RutaQuilla - Páginas Legales (Colombia)
  * ============================================
  *
- * Modal fullscreen con Política de Privacidad / Tratamiento de Datos
- * y Términos y Condiciones conforme a la legislación colombiana vigente:
+ * Modal fullscreen con Política de Privacidad, Términos / Reembolsos
+ * y Política de Cookies y Almacenamiento Local conforme a la legislación
+ * colombiana vigente:
  * - Constitución Política de Colombia (Art. 15 y 20)
  * - Ley 1581 de 2012 y Decreto 1377 de 2013 (Decreto Único 1074 de 2015)
  * - Ley 1266 de 2008, Ley 1273 de 2009, Ley 2300 de 2023
- * - Ley 1480 de 2011 (Estatuto del Consumidor), Ley 527 de 1999 y Ley 23 de 1982
+ * - Ley 1480 de 2011 (Estatuto del Consumidor, Retracto y Reversión)
+ * - Ley 527 de 1999, Ley 23 de 1982, Decisión Andina 351/486 y Ley 769 de 2002
  * - Google API Services User Data Policy (Limited Use)
  */
 
-import { X, Shield, FileText } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { X, Shield, FileText, Cookie, Check } from 'lucide-react';
+import { isAnalyticsOptedOut, setStorageConsent } from '../utils/privacyConsent';
+import { fxTap } from '../utils/soundAndHaptics';
 
 function PrivacyContent() {
   return (
@@ -29,12 +34,14 @@ function PrivacyContent() {
             alignItems: 'center',
             justifyContent: 'center',
             color: 'var(--caribe)',
+            flexShrink: 0,
           }}
         >
           <Shield size={20} />
         </div>
         <div>
           <h2
+            id="rq-legal-modal-title"
             className="font-display"
             style={{
               fontSize: 20,
@@ -47,7 +54,7 @@ function PrivacyContent() {
             Política de Privacidad y Tratamiento de Datos
           </h2>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
-            Última actualización: 29 de noviembre de 2026 · Barranquilla, Colombia
+            Última actualización: 15 de diciembre de 2026 · Barranquilla, Colombia
           </p>
         </div>
       </div>
@@ -55,13 +62,13 @@ function PrivacyContent() {
       <Section title="1. Responsable del Tratamiento y Canales de Atención">
         <p>
           <strong>RutaQuilla</strong> (<span style={{ color: 'var(--caribe)' }}>https://rutaquilla.me</span>)
-          es una plataforma ciudadana independiente (sitio web, PWA y aplicación móvil oficial Android) para la consulta
-          de rutas de transporte público colectivo en Barranquilla y su área metropolitana.
+          es una iniciativa tecnológica ciudadana e independiente (web, PWA y aplicación oficial Android) para consultar
+          rutas de transporte público en Barranquilla y su área metropolitana.
         </p>
         <p>
-          El responsable del tratamiento de los datos personales es el equipo titular del proyecto RutaQuilla, con
-          domicilio en Barranquilla, Atlántico, Colombia. Correo oficial para consultas, reclamos, ejercicio de derechos
-          de Habeas Data y asuntos de privacidad:{' '}
+          El responsable del tratamiento de datos personales es el proyecto titular <strong>RutaQuilla</strong>, con
+          domicilio en Barranquilla, Atlántico, Colombia. Canal oficial exclusivo para consultas, reclamos (PQRS),
+          derechos de Habeas Data y asuntos legales:{' '}
           <strong style={{ color: 'var(--caribe)' }}>privacidad@rutaquilla.me</strong>.
         </p>
       </Section>
@@ -71,80 +78,68 @@ function PrivacyContent() {
         <ul>
           <li><strong>Artículo 15 de la Constitución Política de Colombia:</strong> derecho fundamental a la intimidad y al Habeas Data.</li>
           <li><strong>Ley Estatutaria 1581 de 2012</strong> y sus decretos reglamentarios (<strong>Decreto 1377 de 2013</strong> compilado en el <strong>Decreto Único 1074 de 2015</strong>): Régimen General de Protección de Datos Personales bajo vigilancia de la Superintendencia de Industria y Comercio (<strong>SIC</strong>).</li>
-          <li><strong>Ley 1266 de 2008:</strong> principios generales de administración de datos personales.</li>
+          <li><strong>Ley 1266 de 2008:</strong> principios generales de administración y veracidad de datos.</li>
           <li><strong>Ley 1273 de 2009:</strong> protección de la información y prevención de delitos informáticos.</li>
-          <li><strong>Ley 2300 de 2023 («Dejen de fregar»):</strong> respeto a los canales y horarios de contacto autorizados por el usuario.</li>
+          <li><strong>Ley 2300 de 2023 («Dejen de fregar»):</strong> respeto estricto a los canales autorizados de contacto sin envíos comerciales no solicitados.</li>
         </ul>
       </Section>
 
-      <Section title="3. Datos Personales que Recopilamos">
-        <p>Aplicamos el principio de minimización de datos y solo tratamos la información estrictamente necesaria:</p>
+      <Section title="3. Datos Personales que Recopilamos (Minimización)">
+        <p>Aplicamos el principio de minimización de datos y solicitamos únicamente lo indispensable:</p>
         <ul>
           <li>
-            <strong>Registro tradicional:</strong> nombre completo, correo electrónico y contraseña almacenada mediante hash criptográfico irreversible (<strong>bcrypt</strong>).
+            <strong>Registro tradicional:</strong> nombre, correo electrónico, contraseña almacenada mediante hash criptográfico irreversible (<strong>bcrypt</strong>) y registro de fecha/versión de aceptación de estas políticas (Art. 8 Decreto 1377 de 2013).
           </li>
           <li>
-            <strong>Inicio de sesión con Google (OAuth 2.0):</strong> al optar por ingresar con Google solicitamos únicamente los alcances básicos (<code>openid</code>, <code>userinfo.email</code>, <code>userinfo.profile</code>) para obtener nombre, correo verificado y foto de perfil opcional. RutaQuilla cumple con la <strong>Google API Services User Data Policy (Limited Use)</strong> y no vende ni usa estos datos para publicidad.
+            <strong>Inicio de sesión con Google (OAuth 2.0):</strong> solicitamos únicamente los alcances básicos (<code>openid</code>, <code>userinfo.email</code>, <code>userinfo.profile</code>) para nombre, correo verificado y foto opcional. RutaQuilla cumple la <strong>Google API Services User Data Policy (Limited Use)</strong> y jamás vende ni usa estos datos para publicidad.
           </li>
           <li>
-            <strong>Ubicación geográfica (GPS):</strong> la app web y Android solicitan permiso de ubicación únicamente cuando presionas <em>Mi Ubicación</em>, buscas rutas desde tu posición actual o activas voluntariamente la <em>Captura GPS</em> de una ruta (incluyendo segundo plano en Android solo mientras dure la grabación activa iniciada por ti). Las coordenadas de consulta puntual no se almacenan en tu historial personal.
+            <strong>Ubicación geográfica (GPS):</strong> la app web y Android acceden a tu ubicación solo cuando presionas <em>Mi Ubicación</em>, buscas rutas desde tu punto actual o activas voluntariamente una <em>Captura GPS</em> (en Android incluye segundo plano únicamente mientras dure la grabación iniciada por ti). Las búsquedas puntuales no se guardan como historial personal.
           </li>
           <li>
-            <strong>Aportes comunitarios:</strong> reportes de desvíos/incidentes en vivo, zonas de riesgo marcadas en el mapa, trazados GPS enviados a revisión, publicaciones y respuestas en el foro ciudadano y puntaje Quilla XP.
+            <strong>Aportes comunitarios:</strong> reportes de incidencias, zonas de riesgo, recorridos GPS enviados a revisión, mensajes en el foro ciudadano y puntaje Quilla XP.
           </li>
           <li>
-            <strong>Datos técnicos y de seguridad:</strong> dirección IP, encabezados de navegador/dispositivo y tokens anti-bot para prevenir ataques automatizados, spam y abuso de la plataforma.
+            <strong>Seguridad y métricas anónimas:</strong> dirección IP temporal para protección anti-bot/anti-DDoS (Cloudflare Turnstile y limitación de tasa) y métricas técnicas anónimas de disponibilidad (sin perfiles publicitarios y desactivables desde la pestaña <em>Cookies y Datos</em>).
           </li>
         </ul>
       </Section>
 
-      <Section title="4. Finalidades del Tratamiento y Autorización">
-        <p>Al registrarte o aceptar el aviso correspondiente, autorizas de manera previa, expresa e informada el tratamiento de tus datos para:</p>
+      <Section title="4. Finalidades del Tratamiento y Proveedores Tecnológicos">
+        <p>Al registrarte o aceptar el aviso correspondiente, autorizas el tratamiento de tus datos para:</p>
         <ul>
-          <li>Autenticar tu cuenta, enviar códigos OTP de verificación o recuperación de contraseña y proteger la sesión mediante JWT.</li>
-          <li>Calcular rutas de bus, mostrar paraderos cercanos y ofrecer navegación guiada paso a paso.</li>
-          <li>Publicar y moderar reportes viales, zonas de riesgo comunitarias y participación en el foro ciudadano.</li>
-          <li>Garantizar la seguridad informática, prevención de fraude, registro de auditoría administrativa y cumplimiento legal.</li>
-          <li>Enviar notificaciones operativas estrictamente necesarias del servicio (sin envíos publicitarios no solicitados, conforme a la Ley 2300 de 2023).</li>
+          <li>Autenticar tu cuenta, enviar códigos OTP de verificación o recuperación y proteger sesiones con JWT.</li>
+          <li>Calcular rutas de bus/Transmetro, geocodificar direcciones y brindar guía paso a paso con voz.</li>
+          <li>Moderar reportes viales, zonas de riesgo y publicaciones del foro ciudadano.</li>
+          <li>Prevenir fraudes, bots y abuso de la infraestructura.</li>
         </ul>
+        <p>
+          Conforme al <strong>Artículo 26 de la Ley 1581 de 2012</strong>, operamos sobre proveedores con estándares
+          internacionales de seguridad (MongoDB Atlas, Render, Zoho Mail/Brevo/Resend, Google OAuth, Cloudflare Turnstile,
+          OpenStreetMap/OpenFreeMap/CARTO, Photon/Nominatim/OSRM, datos.gov.co y Ko-fi para aportes voluntarios),
+          cuyos servidores pueden ubicarse fuera de Colombia bajo controles de confidencialidad.
+        </p>
       </Section>
 
       <Section title="5. Menores de Edad (Artículo 7, Ley 1581 de 2012)">
         <p>
-          El uso de cuentas registradas está dirigido a personas mayores de <strong>14 años</strong>. Si un menor de 18
-          años crea una cuenta o participa en funciones comunitarias, deberá contar con la autorización y supervisión de
-          sus padres o representantes legales, quienes podrán solicitar en cualquier momento la supresión de los datos del menor.
+          El registro de cuentas está dirigido a personas mayores de <strong>14 años</strong>. Si un menor de 18 años
+          crea una cuenta o participa en aportes comunitarios, debe contar con autorización y supervisión de sus padres
+          o representantes legales, quienes pueden solicitar en cualquier momento la supresión inmediata de la cuenta.
         </p>
       </Section>
 
-      <Section title="6. Derechos del Titular (ARCO) y Plazos Legales de PQR">
-        <p>Como titular de datos personales en Colombia tienes derecho a <strong>Conocer, Actualizar, Rectificar y Suprimir</strong> tus datos, así como a <strong>revocar la autorización</strong> otorgada (salvo deber legal o contractual de conservación) y presentar quejas ante la <strong>Superintendencia de Industria y Comercio (SIC)</strong> tras agotar el reclamo directo.</p>
-        <ul>
-          <li><strong>Canal de atención:</strong> escribe a <strong style={{ color: 'var(--caribe)' }}>privacidad@rutaquilla.me</strong> desde tu correo registrado con el asunto <em>«Solicitud Habeas Data — RutaQuilla»</em>.</li>
-          <li><strong>Consultas (Art. 14 Ley 1581):</strong> serán atendidas en un máximo de <strong>diez (10) días hábiles</strong> (prorrogables por 5 días hábiles adicionales informando los motivos).</li>
-          <li><strong>Reclamos de rectificación o supresión (Art. 15 Ley 1581):</strong> serán resueltos en un máximo de <strong>quince (15) días hábiles</strong> (prorrogables por 8 días hábiles adicionales previa notificación).</li>
-        </ul>
-      </Section>
-
-      <Section title="7. Seguridad de la Información y Almacenamiento Local">
-        <ul>
-          <li>Comunicaciones cifradas de extremo a extremo en tránsito mediante <strong>HTTPS/TLS</strong> y cabeceras de protección (Helmet).</li>
-          <li>Contraseñas cifradas con bcrypt, códigos OTP almacenados en hash SHA-256, tokens JWT con control de revocación y limitación de tasa (rate limiting).</li>
-          <li>Uso de <code>localStorage</code> y caché local (PWA/Android) exclusivamente para sesión, tema visual, consentimiento, búsquedas gratuitas y respaldo offline de rutas consultadas. No utilizamos cookies publicitarias ni rastreadores de terceros.</li>
-        </ul>
-      </Section>
-
-      <Section title="8. Transferencia Internacional y Vigencia">
+      <Section title="6. Derechos ARCO, Eliminación Directa y Plazos PQR">
         <p>
-          Conforme al <strong>Artículo 26 de la Ley 1581 de 2012</strong>, la infraestructura técnica de RutaQuilla opera sobre
-          proveedores de nube con estándares internacionales de seguridad (MongoDB Atlas, Render y Zoho Mail), cuyos
-          servidores pueden ubicarse fuera de Colombia bajo cláusulas y controles adecuados de confidencialidad.
+          Tienes derecho a <strong>Conocer, Actualizar, Rectificar y Suprimir</strong> tus datos, revocar la autorización
+          y acudir ante la <strong>Superintendencia de Industria y Comercio (SIC)</strong> tras agotar el reclamo directo:
         </p>
-        <p>
-          Tus datos personales permanecerán almacenados mientras mantengas una cuenta activa o mientras sean necesarios
-          para la finalidad autorizada. Esta política rige desde el <strong>29 de noviembre de 2026</strong> y cualquier
-          cambio sustancial será informado oportunamente en la plataforma.
-        </p>
+        <ul>
+          <li><strong>Supresión inmediata desde la app:</strong> si tienes cuenta activa puedes eliminarla directamente en <strong>Menú de usuario → Eliminar mi cuenta</strong> (se borran tus datos personales y se anonimizan tus aportes comunitarios).</li>
+          <li><strong>Canal de atención PQR:</strong> escribe a <strong style={{ color: 'var(--caribe)' }}>privacidad@rutaquilla.me</strong> con el asunto <em>«Solicitud Habeas Data — RutaQuilla»</em>.</li>
+          <li><strong>Consultas (Art. 14 Ley 1581):</strong> respuesta en máximo <strong>10 días hábiles</strong> (prorrogables 5 días hábiles).</li>
+          <li><strong>Reclamos de corrección o supresión (Art. 15 Ley 1581):</strong> respuesta en máximo <strong>15 días hábiles</strong> (prorrogables 8 días hábiles).</li>
+        </ul>
       </Section>
     </div>
   );
@@ -165,12 +160,14 @@ function TermsContent() {
             alignItems: 'center',
             justifyContent: 'center',
             color: 'var(--brand)',
+            flexShrink: 0,
           }}
         >
           <FileText size={20} />
         </div>
         <div>
           <h2
+            id="rq-legal-modal-title"
             className="font-display"
             style={{
               fontSize: 20,
@@ -180,85 +177,210 @@ function TermsContent() {
               letterSpacing: '-0.02em',
             }}
           >
-            Términos y Condiciones de Uso
+            Términos, Condiciones y Reembolsos
           </h2>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
-            Última actualización: 29 de noviembre de 2026 · Barranquilla, Colombia
+            Última actualización: 15 de diciembre de 2026 · Barranquilla, Colombia
           </p>
         </div>
       </div>
 
       <Section title="1. Objeto, Aceptación y Validez Electrónica">
         <p>
-          Al acceder y usar <strong>RutaQuilla</strong> (sitio web, PWA y aplicación Android oficial), aceptas estos
-          Términos y Condiciones y la Política de Privacidad. De conformidad con la <strong>Ley 527 de 1999</strong>
-          (Comercio Electrónico y Mensajes de Datos de Colombia), la aceptación electrónica de estos términos y el
-          registro en la plataforma tienen plena validez jurídica.
+          Al utilizar <strong>RutaQuilla</strong> (sitio web, PWA y aplicación Android oficial), aceptas estos Términos y
+          la Política de Privacidad. Conforme a la <strong>Ley 527 de 1999</strong> (Comercio Electrónico y Mensajes de
+          Datos de Colombia), la aceptación electrónica y el registro tienen plena validez jurídica.
         </p>
       </Section>
 
-      <Section title="2. Independencia Institucional y Alcance Informativo">
+      <Section title="2. Independencia Institucional y Marcas de Terceros">
         <p>
-          RutaQuilla es una herramienta tecnológica ciudadana e independiente. <strong>No representa, sustituye ni tiene
-          vínculo oficial</strong> con la Alcaldía Distrital de Barranquilla, el Área Metropolitana de Barranquilla
-          (AMBQ), Transmetro S.A.S. ni las empresas operadoras de transporte público colectivo.
+          RutaQuilla es una herramienta ciudadana independiente. <strong>No representa, sustituye ni tiene afiliación
+          oficial</strong> con la Alcaldía Distrital de Barranquilla, el Área Metropolitana (AMBQ), Transmetro S.A.S. ni
+          las empresas operadoras de buses. Las denominaciones de empresas y rutas se mencionan de forma exclusivamente
+          informativa para orientar al pasajero (Decisión Andina 486).
         </p>
         <ul>
-          <li>Los trazados, frecuencias, paraderos y tiempos estimados tienen carácter exclusivamente <strong>informativo y referencial</strong>.</li>
-          <li>Las tarifas mostradas (incluyendo la tarifa urbana de referencia lunes a sábado de $3.700 COP y domingos/festivos de $3.800 COP) se calculan según el calendario oficial colombiano y pueden estar sujetas a variaciones operativas o decretos tarifarios vigentes.</li>
+          <li>Los recorridos, frecuencias, paraderos y tiempos estimados son <strong>referenciales</strong> y pueden variar por tráfico, desvíos u operación de cada empresa.</li>
+          <li>Las tarifas mostradas (incluyendo tarifa urbana ordinaria de referencia lunes a sábado de $3.700 COP y domingos/festivos de $3.800 COP) se calculan según el calendario colombiano y pueden ajustarse por decretos oficiales.</li>
         </ul>
       </Section>
 
-      <Section title="3. Zonas de Riesgo, Reportes en Vivo y Foro Comunitario">
+      <Section title="3. Seguridad Vial y Uso Responsable (Ley 769 de 2002)">
         <p>
-          RutaQuilla habilita herramientas colaborativas para que la comunidad comparta reportes de movilidad, arroyos,
-          obras o zonas de precaución en Barranquilla y publique consultas en el foro ciudadano:
+          La guía paso a paso y alertas de voz están diseñadas exclusivamente para <strong>pasajeros y peatones</strong>.
+          Conforme al Código Nacional de Tránsito (<strong>Ley 769 de 2002</strong>), queda prohibido manipular la
+          aplicación mientras se conduce cualquier vehículo. En desplazamientos peatonales, verifica siempre semáforos,
+          andenes y señalización física.
         </p>
+      </Section>
+
+      <Section title="4. Zonas de Riesgo, Reportes y Foro Comunitario">
         <ul>
-          <li>El contenido publicado por los usuarios es de naturaleza <strong>preventiva y referencial</strong>; cada pasajero conserva la responsabilidad exclusiva sobre sus decisiones de desplazamiento y seguridad personal.</li>
-          <li>Está estrictamente prohibido publicar información deliberadamente falsa, contenido difamatorio, datos personales de terceros, lenguaje ofensivo, spam o acusaciones sin fundamento (bajo responsabilidad civil y penal conforme al Código Penal Colombiano).</li>
-          <li>RutaQuilla podrá verificar, ocultar o eliminar cualquier zona de riesgo, reporte o publicación, así como suspender cuentas que incumplan estas reglas.</li>
+          <li>Los reportes viales, zonas de riesgo y mensajes del foro son aportes preventivos publicados por usuarios; RutaQuilla no garantiza su exactitud absoluta ni asume responsabilidad por decisiones de desplazamiento.</li>
+          <li>Está prohibido publicar información falsa, difamatoria, datos personales de terceros, acusaciones sin sustento o spam (Ley 1273 de 2009 y Código Penal Colombiano). RutaQuilla puede moderar o retirar contenidos y suspender cuentas infractoras.</li>
+          <li>La aplicación Android oficial (<code>RutaQuilla.apk</code>) se distribuye únicamente desde <strong>https://rutaquilla.me</strong>.</li>
         </ul>
       </Section>
 
-      <Section title="4. Cuentas de Usuario, Uso Aceptable y App Android">
+      <Section title="5. Donaciones Voluntarias, Reembolsos y Retracto (Ley 1480 de 2011)">
+        <p>
+          El servicio base de consulta de rutas en RutaQuilla es gratuito. Respecto a aportes económicos:
+        </p>
         <ul>
-          <li>El usuario puede explorar rutas con un límite de búsquedas gratuitas sin registro o crear una cuenta gratuita (correo o Google OAuth) para acceso ilimitado.</li>
-          <li>Queda prohibido el uso de bots, scraping masivo, ingeniería inversa maliciosa o ataques de denegación de servicio (sancionados por la <strong>Ley 1273 de 2009</strong>).</li>
-          <li>La aplicación oficial Android (<code>RutaQuilla.apk</code>) se distribuye únicamente desde <strong>https://rutaquilla.me</strong>. No garantizamos la integridad de copias descargadas desde sitios de terceros.</li>
+          <li>
+            <strong>Donaciones voluntarias (Ko-fi / Bre-B / transferencias):</strong> constituyen aportes libres,
+            espontáneos y <strong>no reembolsables</strong> destinados a cubrir servidores, mapas y dominio. No configuran
+            compraventa ni contrato de transporte bajo la <strong>Ley 1480 de 2011</strong>, ni generan certificados
+            tributarios de donación ante la DIAN. Cualquier disputa técnica de pago con tarjeta o PayPal en Ko-fi se
+            tramita además según las políticas de dicha pasarela.
+          </li>
+          <li>
+            <strong>Eventuales suscripciones o funciones pagas directas (ej. Quilla-Pass):</strong> cuando se adquieran
+            por medios electrónicos directos dentro de Colombia, aplican el <strong>derecho de retracto</strong> dentro
+            de los <strong>cinco (5) días hábiles</strong> siguientes a la compra (Art. 47 Ley 1480 de 2011) y la{' '}
+            <strong>reversión del pago</strong> en casos de fraude, operación no solicitada o incumplimiento (Art. 51 Ley
+            1480 / Decreto 587 de 2016), solicitándolos a{' '}
+            <strong style={{ color: 'var(--caribe)' }}>privacidad@rutaquilla.me</strong>.
+          </li>
         </ul>
       </Section>
 
-      <Section title="5. Donaciones Voluntarias (Ley 1480 de 2011)">
+      <Section title="6. Propiedad Intelectual, Fuentes Abiertas y Jurisdicción">
         <p>
-          RutaQuilla puede habilitar canales de <strong>apoyo o donación voluntaria</strong> para contribuir al
-          sostenimiento técnico del proyecto (servidores, dominio y mantenimiento):
+          El software, diseño y marca están protegidos por la <strong>Ley 23 de 1982</strong> y la{' '}
+          <strong>Decisión Andina 351 de 1993</strong>. La cartografía y geocodificación usan datos abiertos de{' '}
+          <strong>OpenStreetMap</strong> (ODbL) y conjuntos públicos de <strong>datos.gov.co</strong>.
         </p>
+        <p>
+          El servicio se ofrece «tal como está». Estos Términos se rigen por las leyes de la{' '}
+          <strong>República de Colombia</strong> y cualquier controversia se someterá a los jueces competentes de{' '}
+          <strong>Barranquilla, Atlántico</strong>. Contacto:{' '}
+          <strong style={{ color: 'var(--caribe)' }}>privacidad@rutaquilla.me</strong>.
+        </p>
+      </Section>
+    </div>
+  );
+}
+
+function CookiesContent() {
+  const [analyticsEnabled, setAnalyticsEnabled] = useState(() => !isAnalyticsOptedOut());
+
+  const handleToggleAnalytics = () => {
+    fxTap();
+    const nextEnabled = !analyticsEnabled;
+    setStorageConsent(nextEnabled ? 'all' : 'essential');
+    setAnalyticsEnabled(nextEnabled);
+  };
+
+  return (
+    <div className="rq-legal-prose" style={{ lineHeight: 1.75, color: 'var(--text-secondary)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
+        <div
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: 12,
+            background: 'rgba(16, 185, 129, 0.14)',
+            border: '1px solid rgba(16, 185, 129, 0.3)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'var(--mangle)',
+            flexShrink: 0,
+          }}
+        >
+          <Cookie size={20} />
+        </div>
+        <div>
+          <h2
+            id="rq-legal-modal-title"
+            className="font-display"
+            style={{
+              fontSize: 20,
+              fontWeight: 800,
+              color: 'var(--text-primary)',
+              margin: 0,
+              letterSpacing: '-0.02em',
+            }}
+          >
+            Política de Cookies y Almacenamiento Local
+          </h2>
+          <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+            Última actualización: 15 de diciembre de 2026 · Transparencia y control del usuario
+          </p>
+        </div>
+      </div>
+
+      <Section title="1. ¿Usamos cookies publicitarias?">
+        <p>
+          <strong>No.</strong> RutaQuilla no utiliza cookies de publicidad comportamental, remarketing ni rastreadores de
+          redes sociales o anuncios de terceros. Utilizamos almacenamiento local del navegador (<code>localStorage</code> y
+          caché PWA) únicamente para operar la plataforma y medir de forma anónima la estabilidad del servicio.
+        </p>
+      </Section>
+
+      <Section title="2. Almacenamiento Esencial (Siempre Activo)">
         <ul>
-          <li>Toda donación es <strong>libre, espontánea y no reembolsable</strong>, y no constituye una compraventa de bienes ni prestación onerosa de servicio de transporte bajo la <strong>Ley 1480 de 2011</strong> (Estatuto del Consumidor).</li>
-          <li>Los aportes realizados no otorgan participación societaria ni generan certificados tributarios de donación ante la DIAN, salvo indicación expresa y formal en contrario.</li>
+          <li><code>rutaquilla_token</code>: sesión JWT cifrada para mantener tu cuenta abierta.</li>
+          <li><code>rutaquilla_theme</code> y <code>rutaquilla_sound_muted</code>: tema claro/oscuro y preferencia de audio/voz.</li>
+          <li><code>rutaquilla_favorites</code> y <code>rutaquilla_offline_*</code>: rutas favoritas y respaldo offline en conexiones 3G/4G.</li>
+          <li><code>rutaquilla_cookies_accepted</code>, <code>rutaquilla_onboarding_v1</code> y <code>rutaquilla_daily_prompt_v2</code>: recordar si ya viste el aviso de almacenamiento, el tutorial o el recordatorio diario.</li>
+          <li><strong>Seguridad anti-bot (Cloudflare Turnstile):</strong> cuando está activo en formularios de acceso, Cloudflare puede usar cookies técnicas estrictamente necesarias para distinguir tráfico humano de bots.</li>
         </ul>
       </Section>
 
-      <Section title="6. Propiedad Intelectual y Fuentes Abiertas">
+      <Section title="3. Métricas Anónimas de Uso (Opcional)">
         <p>
-          El software, diseño visual, marcas y contenido original de RutaQuilla están protegidos por la{' '}
-          <strong>Ley 23 de 1982</strong>, la <strong>Decisión Andina 351 de 1993</strong> y demás normas aplicables.
-          Los mapas base e información geográfica abierta utilizan datos de <strong>OpenStreetMap</strong> (licencia
-          ODbL) y conjuntos públicos del portal oficial <strong>datos.gov.co</strong> del Estado Colombiano.
+          Si aceptas las métricas anónimas, generamos un identificador aleatorio temporal en tu dispositivo
+          (<code>rq_anon_sid</code>) sin nombre, correo ni historial personal, para conocer cuántas personas usan la
+          plataforma en vivo, qué rutas se consultan más y detectar fallos de rendimiento.
         </p>
-      </Section>
 
-      <Section title="7. Limitación de Responsabilidad y Jurisdicción">
-        <p>
-          El servicio se ofrece «tal como está» y «según disponibilidad». RutaQuilla no será responsable por pérdidas,
-          retrasos, cambios de recorrido de los buses o daños indirectos derivados del uso o imposibilidad de uso de la plataforma.
-        </p>
-        <p>
-          Estos Términos se rigen por las leyes de la <strong>República de Colombia</strong>. Toda controversia se
-          someterá a los jueces y autoridades competentes de la ciudad de <strong>Barranquilla, Atlántico</strong>.
-          Contacto: <strong style={{ color: 'var(--caribe)' }}>privacidad@rutaquilla.me</strong>.
-        </p>
+        <div
+          style={{
+            marginTop: 12,
+            padding: '12px 14px',
+            borderRadius: 12,
+            background: 'var(--bg-surface)',
+            border: '1px solid var(--border-color)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ minWidth: 200, flex: 1 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
+              Métricas anónimas de uso y presencia
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+              {analyticsEnabled
+                ? 'Activadas: nos ayudan a medir cobertura de rutas y estabilidad.'
+                : 'Desactivadas: solo se usa almacenamiento estrictamente esencial.'}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleAnalytics}
+            role="switch"
+            aria-checked={analyticsEnabled}
+            className="rq-chip rq-pressable"
+            style={{
+              padding: '6px 12px',
+              fontSize: 11.5,
+              fontWeight: 700,
+              background: analyticsEnabled ? 'var(--mangle-soft)' : 'var(--bg-card)',
+              color: analyticsEnabled ? 'var(--mangle)' : 'var(--text-secondary)',
+              borderColor: analyticsEnabled ? 'var(--mangle)' : 'var(--border-color)',
+            }}
+          >
+            {analyticsEnabled && <Check size={12} />}
+            {analyticsEnabled ? 'Activadas' : 'Solo esenciales'}
+          </button>
+        </div>
       </Section>
     </div>
   );
@@ -294,8 +416,24 @@ function Section({ title, children }) {
 export default function LegalPages({ page, onClose, onNavigate }) {
   const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-[3000] flex items-center justify-center md:p-4">
+    <div
+      className="fixed inset-0 z-[3000] flex items-center justify-center md:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rq-legal-modal-title"
+    >
       <div
         className="absolute inset-0"
         onClick={onClose}
@@ -307,9 +445,9 @@ export default function LegalPages({ page, onClose, onNavigate }) {
       />
 
       <div
-        className="relative w-full h-full md:h-auto md:max-h-[85vh] animate-slide-up"
+        className="relative w-full h-full md:h-auto md:max-h-[86vh] animate-slide-up"
         style={{
-          maxWidth: 700,
+          maxWidth: 740,
           borderRadius: isDesktop ? 18 : 0,
           background: 'var(--bg-card)',
           border: isDesktop ? '1px solid var(--border-color)' : 'none',
@@ -319,76 +457,80 @@ export default function LegalPages({ page, onClose, onNavigate }) {
           overflow: 'hidden',
         }}
       >
+        {/* Barra tricolor de señalética */}
+        <div style={{ display: 'flex', height: 3, flexShrink: 0 }}>
+          <div style={{ width: '46%', background: 'var(--brand)' }} />
+          <div style={{ width: '28%', background: 'var(--mangle)' }} />
+          <div style={{ width: '26%', background: 'var(--caribe)' }} />
+        </div>
+
         <div
           style={{
-            padding: '14px 20px',
+            padding: '12px 16px',
+            paddingTop: isDesktop ? 12 : 'max(12px, env(safe-area-inset-top, 0px))',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 8,
             borderBottom: '1px solid var(--border-color)',
             background: 'var(--bg-surface)',
             flexShrink: 0,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div
-              style={{
-                display: 'flex',
-                background: 'var(--bg-card)',
-                borderRadius: 10,
-                padding: 3,
-                border: '1px solid var(--border-color)',
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => onNavigate('privacy')}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: 7,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  border: 'none',
-                  cursor: 'pointer',
-                  background: page === 'privacy' ? 'var(--plate-bg)' : 'transparent',
-                  color: page === 'privacy' ? 'var(--plate-fg)' : 'var(--text-muted)',
-                  transition: 'all 0.15s',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 5,
-                }}
-              >
-                <Shield size={12} /> Privacidad
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('terms')}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: 7,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  border: 'none',
-                  cursor: 'pointer',
-                  background: page === 'terms' ? 'var(--plate-bg)' : 'transparent',
-                  color: page === 'terms' ? 'var(--plate-fg)' : 'var(--text-muted)',
-                  transition: 'all 0.15s',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 5,
-                }}
-              >
-                <FileText size={12} /> Términos
-              </button>
-            </div>
+          <div
+            role="tablist"
+            aria-label="Documentos legales"
+            style={{
+              display: 'flex',
+              background: 'var(--bg-card)',
+              borderRadius: 10,
+              padding: 3,
+              border: '1px solid var(--border-color)',
+              overflowX: 'auto',
+            }}
+          >
+            {[
+              { id: 'privacy', label: 'Privacidad', icon: Shield },
+              { id: 'terms', label: 'Términos', icon: FileText },
+              { id: 'cookies', label: 'Cookies', icon: Cookie },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = page === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onNavigate(tab.id)}
+                  style={{
+                    padding: '6px 11px',
+                    borderRadius: 7,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    border: 'none',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    background: active ? 'var(--plate-bg)' : 'transparent',
+                    color: active ? 'var(--plate-fg)' : 'var(--text-muted)',
+                    transition: 'all 0.15s',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <Icon size={12} /> {tab.label}
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="rq-icon-btn"
+            className="rq-icon-btn flex-shrink-0"
             style={{ width: 32, height: 32 }}
-            aria-label="Cerrar"
+            aria-label="Cerrar documentos legales"
           >
             <X size={15} />
           </button>
@@ -398,12 +540,19 @@ export default function LegalPages({ page, onClose, onNavigate }) {
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: '24px 26px',
+            padding: '22px 22px',
+            paddingBottom: isDesktop ? 24 : 'max(24px, env(safe-area-inset-bottom, 0px))',
             scrollbarWidth: 'thin',
             scrollbarColor: 'var(--border-color) transparent',
           }}
         >
-          {page === 'privacy' ? <PrivacyContent /> : <TermsContent />}
+          {page === 'privacy' ? (
+            <PrivacyContent />
+          ) : page === 'cookies' ? (
+            <CookiesContent />
+          ) : (
+            <TermsContent />
+          )}
         </div>
       </div>
     </div>

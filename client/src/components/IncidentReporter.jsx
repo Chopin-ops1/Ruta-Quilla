@@ -440,7 +440,7 @@ export default function IncidentReporter({
 
             <p style={{ fontSize: 10.5, color: 'var(--text-muted)', textAlign: 'center', margin: '8px 0 0', lineHeight: 1.4 }}>
               <Clock size={10} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-              Los reportes se muestran por 1 hora. La comunidad puede confirmarlos o descartarlos.
+              Los reportes son aportes comunitarios referenciales visibles por 1 hora. Evita incluir datos personales o acusaciones contra terceros.
             </p>
           </div>
         </div>

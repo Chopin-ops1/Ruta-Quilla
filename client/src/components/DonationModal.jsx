@@ -102,6 +102,17 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
   const [showQr, setShowQr] = useState(false);
   const [selectedTierId, setSelectedTierId] = useState('pass');
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   const hasServer = Boolean(donationConfig && typeof donationConfig === 'object');
   const cfg = {
     ...DEFAULT_DONATION,

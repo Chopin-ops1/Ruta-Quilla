@@ -27,6 +27,7 @@ import {
   Heart,
   MoreHorizontal,
   Compass,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -75,6 +76,7 @@ export default function Header({
   onOpenDonation,
   donationEnabled = true,
   onStartTutorial,
+  onDeleteAccount,
 }) {
   const { user, isAuthenticated, isPremium, logout, remainingFreeSearches, maxFreeSearches, publicConfig } = useAuth();
   const { isDark, toggleTheme } = useTheme();
@@ -969,13 +971,28 @@ export default function Header({
                       setShowUserMenu(false);
                       onOpenDonation();
                     }}
-                    style={{ ...menuRowStyle, color: 'var(--mangle)', fontWeight: 600, borderBottom: 'none' }}
+                    style={{ ...menuRowStyle, color: 'var(--mangle)', fontWeight: 600 }}
                   >
                     <Heart size={14} /> Apoyar el proyecto
                   </button>
                 )}
 
+                {user?.role !== 'admin' && onDeleteAccount && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowUserMenu(false);
+                      onDeleteAccount();
+                    }}
+                    style={{ ...menuRowStyle, color: 'var(--text-muted)', borderBottom: 'none' }}
+                  >
+                    <Trash2 size={14} /> Eliminar mi cuenta
+                  </button>
+                )}
+
                 <button
+                  type="button"
                   onClick={() => {
                     logout();
                     setShowUserMenu(false);

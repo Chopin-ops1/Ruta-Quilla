@@ -7,7 +7,7 @@
  * y accesos directos a la guía Android, legalidad y donaciones.
  */
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   X,
   HelpCircle,
@@ -64,6 +64,17 @@ function FaqModalContent({
   const [category, setCategory] = useState('all');
   const [openId, setOpenId] = useState('buscar-ruta');
   const todayFare = getTodayBarranquillaFare();
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const items = useMemo(
     () => [

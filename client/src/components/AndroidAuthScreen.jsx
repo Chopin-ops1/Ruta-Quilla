@@ -350,6 +350,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
           website: honeypotWebsite,
           formToken: currentFormToken,
           turnstileToken,
+          acceptedLegal: acceptedTerms,
         });
         if (result?.data?.requiresVerification) {
           setTwoFactorStep(false);
@@ -963,6 +964,9 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                     <label className="flex items-start gap-2.5 cursor-pointer select-none">
                       <button
                         type="button"
+                        role="checkbox"
+                        aria-checked={acceptedTerms}
+                        aria-label="Acepto la Política de Privacidad y los Términos y Condiciones"
                         onClick={() => setAcceptedTerms((v) => !v)}
                         style={{
                           background: 'none',

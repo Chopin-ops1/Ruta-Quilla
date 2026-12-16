@@ -431,6 +431,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         website: honeypotWebsite,
         formToken: currentFormToken,
         turnstileToken,
+        acceptedLegal: acceptedTerms,
       };
       if (mode === 'login') {
         if (publicConfig?.turnstileEnabled && publicConfig?.turnstileSiteKey && !turnstileToken) {
@@ -1173,38 +1174,50 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
 
           {/* Legal checkbox (only for register) */}
           {mode === 'register' && (
-            <div
+            <label
+              htmlFor="rq-register-legal-consent"
               style={{
-                marginTop: 12, display: 'flex', alignItems: 'flex-start', gap: 10,
+                marginTop: 12,
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 10,
                 cursor: 'pointer',
               }}
-              onClick={() => setAcceptedTerms(!acceptedTerms)}
             >
-              <div style={{ flexShrink: 0, marginTop: 1 }}>
+              <input
+                id="rq-register-legal-consent"
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="sr-only"
+              />
+              <span style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true">
                 {acceptedTerms ? (
                   <CheckSquare size={18} color="var(--brand)" />
                 ) : (
                   <Square size={18} color="var(--text-muted)" />
                 )}
-              </div>
-              <p style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45, margin: 0 }}>
+              </span>
+              <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45, margin: 0 }}>
                 Acepto la{' '}
-                <span
-                  style={{ color: 'var(--caribe)', cursor: 'pointer', textDecoration: 'underline' }}
-                  onClick={(e) => { e.stopPropagation(); onShowLegal?.('privacy'); }}
+                <button
+                  type="button"
+                  style={{ background: 'none', border: 'none', padding: 0, color: 'var(--caribe)', cursor: 'pointer', textDecoration: 'underline', fontSize: 11.5, fontWeight: 600 }}
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); onShowLegal?.('privacy'); }}
                 >
                   Política de Privacidad
-                </span>{' '}
+                </button>{' '}
                 y los{' '}
-                <span
-                  style={{ color: 'var(--caribe)', cursor: 'pointer', textDecoration: 'underline' }}
-                  onClick={(e) => { e.stopPropagation(); onShowLegal?.('terms'); }}
+                <button
+                  type="button"
+                  style={{ background: 'none', border: 'none', padding: 0, color: 'var(--caribe)', cursor: 'pointer', textDecoration: 'underline', fontSize: 11.5, fontWeight: 600 }}
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); onShowLegal?.('terms'); }}
                 >
                   Términos y Condiciones
-                </span>{' '}
+                </button>{' '}
                 de RutaQuilla conforme a la Ley 1581 de 2012.
-              </p>
-            </div>
+              </span>
+            </label>
           )}
 
           {/* Verificación de seguridad opcional (Login y Registro) */}

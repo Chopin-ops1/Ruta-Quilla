@@ -16,14 +16,15 @@
  * En desarrollo, usamos '/api' que el proxy de Vite redirige a localhost:5000.
  */
 import { isNativeApp } from '../utils/platform';
+import { ANON_SESSION_KEY, isAnalyticsOptedOut } from '../utils/privacyConsent';
 
 const API_BASE = import.meta.env.VITE_API_URL || (isNativeApp() ? 'https://ruta-quilla2.onrender.com/api' : '/api');
 
 const OFFLINE_ROUTES_KEY = 'rutaquilla_offline_routes_v1';
 const OFFLINE_GEOM_KEY = 'rutaquilla_offline_geoms_v1';
-const ANON_SESSION_KEY = 'rq_anon_sid';
 
 function getAnonSessionId() {
+  if (isAnalyticsOptedOut()) return '';
   try {
     let sid = localStorage.getItem(ANON_SESSION_KEY);
     if (sid && /^[a-zA-Z0-9_-]{8,64}$/.test(sid)) return sid;
@@ -397,6 +398,13 @@ export const usersAPI = {
       method: 'PATCH',
       body: JSON.stringify({ userId, role }),
     }),
+
+  /** Eliminar cuenta propia (Derecho de supresión - Ley 1581/2012) */
+  deleteAccount: (data) =>
+    apiRequest('/users/me', {
+      method: 'DELETE',
+      body: JSON.stringify(data || {}),
+    }, 1),
 };
 
 // ---- Mapas ----
@@ -437,18 +445,22 @@ export const mapsAPI = {
   getPublicConfig: () => apiRequest(`/maps/public-config?_t=${Date.now()}`, { cache: 'no-store' }, 1),
 
   /** Pulso ligero de presencia en vivo */
-  sendHeartbeat: () =>
-    apiRequest('/maps/heartbeat', { method: 'POST', body: '{}' }, 1, 5000),
+  sendHeartbeat: () => {
+    if (isAnalyticsOptedOut()) return Promise.resolve({ success: true, skipped: true });
+    return apiRequest('/maps/heartbeat', { method: 'POST', body: '{}' }, 1, 5000);
+  },
 
   /** URL de audio MP3 con voz neuronal colombiana (Salomé) */
   getTtsUrl: (text) => `${API_BASE}/maps/tts?text=${encodeURIComponent(String(text || '').trim())}`,
 
   /** Registrar evento anónimo de conversión (donaciones, Instagram, APK) */
-  trackEvent: (event) =>
-    apiRequest('/maps/telemetry-event', {
+  trackEvent: (event) => {
+    if (isAnalyticsOptedOut()) return Promise.resolve(null);
+    return apiRequest('/maps/telemetry-event', {
       method: 'POST',
       body: JSON.stringify({ event }),
-    }).catch(() => null),
+    }).catch(() => null);
+  },
 };
 
 // ---- Health ----

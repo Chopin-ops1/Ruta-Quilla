@@ -17,7 +17,14 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/UserModel');
+const Report = require('../models/ReportModel');
+const CapturedRoute = require('../models/CapturedRouteModel');
+const CompositeRoute = require('../models/CompositeRouteModel');
+const ForumPost = require('../models/ForumPostModel');
+const RiskZone = require('../models/RiskZoneModel');
 const { getSystemConfig } = require('../models/SystemConfigModel');
+
+const LEGAL_POLICY_VERSION = '2026-12-15';
 const { logAdminAction } = require('../models/AdminLogModel');
 const { generateVerificationCode, sendVerificationEmail, sendPasswordResetEmail, sendAdminLoginOtpEmail, verifyConnection, isEmailDeliveryReady } = require('../services/emailService');
 const {
@@ -96,7 +103,15 @@ async function register(req, res) {
       });
     }
 
-    const { name, email, password, website, formToken, turnstileToken } = req.body || {};
+    const { name, email, password, website, formToken, turnstileToken, acceptedLegal } = req.body || {};
+
+    if (acceptedLegal === false) {
+      return res.status(400).json({
+        success: false,
+        code: 'CONSENT_REQUIRED',
+        message: 'Debes aceptar la Política de Privacidad y los Términos de Uso para registrarte.',
+      });
+    }
 
     if (sysConfig.botShieldEnabled && typeof website === 'string' && website.trim().length > 0) {
       logAuthEvent('BOT_HONEYPOT_BLOCKED', String(email || 'unknown'), req.ip, false);
@@ -199,6 +214,11 @@ async function register(req, res) {
           existingUser.verificationCode = hashVerificationCode(code);
           existingUser.verificationCodeExpiry = new Date(Date.now() + 15 * 60 * 1000); // 15 min
           existingUser.verificationAttempts = 0;
+          existingUser.legalConsent = {
+            accepted: true,
+            version: LEGAL_POLICY_VERSION,
+            acceptedAt: new Date(),
+          };
           await existingUser.save();
           if (!turnstileActive && sysConfig.botShieldEnabled) {
             consumeFormTokenNonce(formToken);
@@ -223,6 +243,11 @@ async function register(req, res) {
         existingUser.verificationCode = undefined;
         existingUser.verificationCodeExpiry = undefined;
         existingUser.verificationAttempts = 0;
+        existingUser.legalConsent = {
+          accepted: true,
+          version: LEGAL_POLICY_VERSION,
+          acceptedAt: new Date(),
+        };
         await existingUser.save();
         if (!turnstileActive && sysConfig.botShieldEnabled) {
           consumeFormTokenNonce(formToken);
@@ -271,6 +296,11 @@ async function register(req, res) {
       verificationCode: mustVerify ? hashVerificationCode(code) : undefined,
       verificationCodeExpiry: mustVerify ? new Date(Date.now() + 15 * 60 * 1000) : undefined,
       verificationAttempts: 0,
+      legalConsent: {
+        accepted: true,
+        version: LEGAL_POLICY_VERSION,
+        acceptedAt: new Date(),
+      },
     });
 
     await user.save();
@@ -1116,6 +1146,11 @@ async function googleAuth(req, res) {
         authProvider: 'google',
         avatar: pictureUrl,
         isVerified: true,
+        legalConsent: {
+          accepted: true,
+          version: LEGAL_POLICY_VERSION,
+          acceptedAt: new Date(),
+        },
       });
     }
 
@@ -1177,6 +1212,110 @@ async function googleAuth(req, res) {
   }
 }
 
+/**
+ * DELETE /api/users/me
+ * Permite al titular suprimir su cuenta y anonimizar su nombre en aportes comunitarios
+ * (Derecho de Supresión / Habeas Data, Art. 15 Ley 1581 de 2012).
+ */
+async function deleteOwnAccount(req, res) {
+  try {
+    const userId = req.user?._id;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Sesión no válida' });
+    }
+
+    const user = await User.findById(userId).select('+password');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+    }
+
+    if (user.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Las cuentas de administración deben gestionarse directamente en base de datos.',
+      });
+    }
+
+    const { confirmText = '', password = '' } = req.body || {};
+    if (String(confirmText).trim().toUpperCase() !== 'ELIMINAR') {
+      return res.status(400).json({
+        success: false,
+        message: 'Escribe ELIMINAR para confirmar la supresión definitiva de tu cuenta.',
+      });
+    }
+
+    if (user.authProvider === 'local') {
+      if (typeof password !== 'string' || !password) {
+        return res.status(400).json({
+          success: false,
+          message: 'Ingresa tu contraseña actual para confirmar la eliminación.',
+        });
+      }
+      const matches = await user.comparePassword(password);
+      if (!matches) {
+        return res.status(401).json({
+          success: false,
+          message: 'Contraseña incorrecta.',
+        });
+      }
+    }
+
+    await Promise.all([
+      Report.updateMany(
+        { userId: user._id },
+        { $set: { userName: 'Usuario eliminado' }, $pull: { confirmedBy: user._id } }
+      ),
+      Report.updateMany(
+        { confirmedBy: user._id },
+        { $pull: { confirmedBy: user._id } }
+      ),
+      CapturedRoute.updateMany(
+        { userId: user._id },
+        { $set: { userName: 'Usuario eliminado' } }
+      ),
+      CompositeRoute.updateMany(
+        { 'segments.userId': user._id },
+        { $set: { 'segments.$[elem].userName': 'Usuario eliminado' } },
+        { arrayFilters: [{ 'elem.userId': user._id }] }
+      ),
+      ForumPost.updateMany(
+        { authorId: user._id },
+        { $set: { authorName: 'Usuario eliminado', authorAvatar: '' } }
+      ),
+      ForumPost.updateMany(
+        { 'replies.authorId': user._id },
+        { $set: { 'replies.$[elem].authorName': 'Usuario eliminado', 'replies.$[elem].authorAvatar': '' } },
+        { arrayFilters: [{ 'elem.authorId': user._id }] }
+      ),
+      RiskZone.updateMany(
+        { createdBy: user._id },
+        { $set: { createdByName: 'Usuario eliminado' } }
+      ),
+    ]);
+
+    await User.findByIdAndDelete(user._id);
+
+    await logAdminAction({
+      req,
+      action: 'USER_SELF_DELETE',
+      category: 'user',
+      summary: 'Cuenta eliminada por solicitud directa del titular (Ley 1581/2012)',
+      adminEmailOverride: 'self-service',
+    });
+
+    return res.json({
+      success: true,
+      message: 'Tu cuenta y datos personales han sido eliminados definitivamente.',
+    });
+  } catch (error) {
+    console.error('Error eliminando cuenta propia:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'No pudimos completar la eliminación de la cuenta. Intenta más tarde.',
+    });
+  }
+}
+
 module.exports = {
   getFormToken,
   register,
@@ -1189,4 +1328,5 @@ module.exports = {
   upgradeToPremium,
   forgotPassword,
   resetPassword,
+  deleteOwnAccount,
 };

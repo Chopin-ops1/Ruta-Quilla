@@ -118,6 +118,18 @@ export default function DailyCommunityModal({
   }, [isOpen, onVisibilityChange]);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
+
+  useEffect(() => {
     if (cfg.enabled === false || blocked || isOpen) return;
     if (!canShowToday(maxShows)) return;
 

@@ -118,6 +118,11 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  legalConsent: {
+    accepted: { type: Boolean, default: false },
+    version: { type: String, default: '', trim: true, maxlength: 24 },
+    acceptedAt: { type: Date, default: null },
+  },
   verificationCode: {
     type: String,
     select: false, // No exponer en queries normales

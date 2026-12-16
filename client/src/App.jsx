@@ -56,6 +56,7 @@ import RiskZoneModal from './components/RiskZoneModal';
 import FaqModal from './components/FaqModal';
 import DonationModal from './components/DonationModal';
 import DailyCommunityModal from './components/DailyCommunityModal';
+import AccountDeleteModal from './components/AccountDeleteModal';
 import OnboardingTour from './components/OnboardingTour';
 import {
   hasCompletedOnboarding,
@@ -125,6 +126,7 @@ export default function App() {
   const [dailyReminderOpen, setDailyReminderOpen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [requestedSidebarTab, setRequestedSidebarTab] = useState(null);
+  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
 
   // ---- Contextual route report trigger ----
   const [reportTrigger, setReportTrigger] = useState(null);
@@ -945,6 +947,7 @@ export default function App() {
         setShowOnboarding(false);
         return;
       }
+      if (showDeleteAccount) { setShowDeleteAccount(false); return; }
       if (showLegal) { setShowLegal(null); return; }
       if (showRiskZoneModal) { setShowRiskZoneModal(false); return; }
       if (showFaq) { setShowFaq(false); return; }
@@ -965,7 +968,7 @@ export default function App() {
       backSub.then((h) => h.remove()).catch(() => {});
     };
   }, [
-    nativeApp, showOnboarding, showLegal, showRiskZoneModal, showFaq, showDonation, showLogin, showCommunity,
+    nativeApp, showOnboarding, showDeleteAccount, showLegal, showRiskZoneModal, showFaq, showDonation, showLogin, showCommunity,
     selectedReport, showCaptureConfig, liveNavOption, pinMode, isDesktop, menuOpen,
     navigationResult, selectedRoute, handleCloseLogin, handleCancelLiveNav,
     handleClearNavigation, handleClearSelectedRoute,
@@ -1079,6 +1082,7 @@ export default function App() {
         onOpenDonation={() => setShowDonation(true)}
         donationEnabled={publicConfig?.donation?.enabled !== false}
         onStartTutorial={handleStartTutorial}
+        onDeleteAccount={() => setShowDeleteAccount(true)}
       />
 
       <div className="flex-1 flex relative overflow-hidden" style={{ marginTop: 56 }}>
@@ -1340,7 +1344,16 @@ export default function App() {
         />
       )}
 
-      <StorageNotice onShowPrivacy={() => setShowLegal('privacy')} />
+      <StorageNotice
+        blocked={Boolean(showOnboarding || showLogin || showLegal || showDeleteAccount)}
+        onShowPrivacy={() => setShowLegal('privacy')}
+        onShowCookies={() => setShowLegal('cookies')}
+      />
+
+      <AccountDeleteModal
+        isOpen={showDeleteAccount}
+        onClose={() => setShowDeleteAccount(false)}
+      />
 
       <AndroidAppInviteBanner
         blocked={Boolean(

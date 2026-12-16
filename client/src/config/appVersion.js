@@ -4,29 +4,29 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.5.0';
-export const LOCAL_ANDROID_VERSION_CODE = 19;
+export const LOCAL_APP_VERSION = '2.5.1';
+export const LOCAL_ANDROID_VERSION_CODE = 20;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.5.0 ya está disponible',
-  summary: 'Recomendaciones de buses más inteligentes para caminar menos, transbordos automáticos y búsqueda exacta de direcciones en el mapa.',
+  title: 'RutaQuilla 2.5.1 ya está disponible',
+  summary: 'Mayor control sobre tu privacidad y datos personales, nuevas políticas transparentes y mejoras de accesibilidad en Web y Android.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-12-14',
+  publishedAt: '2026-12-15',
   highlights: [
     {
-      category: 'Mejores rutas',
-      text: 'Recomendaciones más inteligentes que priorizan caminar menos y llegar antes, mostrando solo las opciones realmente útiles.',
+      category: 'Privacidad',
+      text: 'Ahora puedes eliminar tu cuenta directamente desde tu perfil y elegir si deseas usar solo almacenamiento esencial.',
     },
     {
-      category: 'Transbordos',
-      text: 'Transbordos sugeridos cuando ningún bus directo te deja cerca, indicando dónde bajarte y qué segundo bus tomar.',
+      category: 'Transparencia',
+      text: 'Nueva pestaña de Cookies y políticas actualizadas de uso, seguridad vial y reembolsos en Web y app Android.',
     },
     {
-      category: 'Direcciones exactas',
-      text: 'Ahora puedes buscar direcciones específicas (como "Calle 84 #46-20" o "Cra 53 #76-50") y ubicarlas directo en el mapa.',
+      category: 'Accesibilidad',
+      text: 'Formularios y ventanas más cómodos de navegar con teclado y lectores de pantalla en todos los tamaños.',
     },
   ],
 };

@@ -15,6 +15,7 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef } f
 import { App as CapacitorApp } from '@capacitor/app';
 import { usersAPI, mapsAPI, setToken, removeToken } from '../services/api';
 import { isNativeApp } from '../utils/platform';
+import { isAnalyticsOptedOut } from '../utils/privacyConsent';
 
 const AuthContext = createContext(null);
 
@@ -92,6 +93,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const sendPulse = () => {
+      if (isAnalyticsOptedOut()) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       mapsAPI.sendHeartbeat().catch(() => {});
     };
@@ -274,6 +276,15 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  /**
+   * Eliminar cuenta del titular (Derecho de Supresión / Ley 1581).
+   */
+  const deleteAccount = useCallback(async (payload) => {
+    const response = await usersAPI.deleteAccount(payload);
+    logout();
+    return response;
+  }, [logout]);
+
   const maxFreeSearches = Number.isFinite(Number(publicConfig?.maxFreeSearches))
     ? Number(publicConfig.maxFreeSearches)
     : DEFAULT_FREE_SEARCHES;
@@ -319,6 +330,7 @@ export function AuthProvider({ children }) {
     loginWithGoogle,
     logout,
     upgradeToPremium,
+    deleteAccount,
     clearError: () => setError(null),
     // Freemium
     canNavigate,

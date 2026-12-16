@@ -4,7 +4,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
-const { getFormToken, register, verifyEmail, verifyLogin2FA, resendCode, login, googleAuth, getProfile, upgradeToPremium, forgotPassword, resetPassword } = require('../controllers/userController');
+const { getFormToken, register, verifyEmail, verifyLogin2FA, resendCode, login, googleAuth, getProfile, upgradeToPremium, forgotPassword, resetPassword, deleteOwnAccount } = require('../controllers/userController');
 const { verifyToken, requireAdmin } = require('../middleware/authMiddleware');
 
 const registerLimiter = rateLimit({
@@ -48,6 +48,9 @@ router.post('/google', googleAuth);
 
 // GET /api/users/profile - Perfil del usuario autenticado (protegido)
 router.get('/profile', verifyToken, getProfile);
+
+// DELETE /api/users/me - Eliminación definitiva de cuenta por el titular (Ley 1581/2012)
+router.delete('/me', verifyToken, deleteOwnAccount);
 
 // PATCH /api/users/upgrade - Actualizar a premium (solo admin puede otorgar)
 router.patch('/upgrade', verifyToken, requireAdmin, upgradeToPremium);

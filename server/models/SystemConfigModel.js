@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.5.0', trim: true },
-      androidVersionCode: { type: Number, default: 19 },
-      title: { type: String, default: 'RutaQuilla 2.5.0 ya está disponible', trim: true },
+      versionName: { type: String, default: '2.5.1', trim: true },
+      androidVersionCode: { type: Number, default: 20 },
+      title: { type: String, default: 'RutaQuilla 2.5.1 ya está disponible', trim: true },
       summary: {
         type: String,
-        default: 'Recomendaciones de buses más inteligentes para caminar menos, transbordos automáticos y búsqueda exacta de direcciones en el mapa.',
+        default: 'Mayor control sobre tu privacidad y datos personales, nuevas políticas transparentes y mejoras de accesibilidad en Web y Android.',
         trim: true,
       },
       downloadUrl: {
@@ -100,7 +100,7 @@ const SystemConfigSchema = new mongoose.Schema(
         default: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-14', trim: true },
+      publishedAt: { type: String, default: '2026-12-15', trim: true },
       highlights: {
         type: [
           {
@@ -183,24 +183,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.5.0',
-  androidVersionCode: 19,
-  title: 'RutaQuilla 2.5.0 ya está disponible',
-  summary: 'Recomendaciones de buses más inteligentes para caminar menos, transbordos automáticos y búsqueda exacta de direcciones en el mapa.',
+  versionName: '2.5.1',
+  androidVersionCode: 20,
+  title: 'RutaQuilla 2.5.1 ya está disponible',
+  summary: 'Mayor control sobre tu privacidad y datos personales, nuevas políticas transparentes y mejoras de accesibilidad en Web y Android.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
-  publishedAt: '2026-12-14',
+  publishedAt: '2026-12-15',
   highlights: [
     {
-      category: 'Mejores rutas',
-      text: 'Recomendaciones más inteligentes que priorizan caminar menos y llegar antes, mostrando solo las opciones realmente útiles.',
+      category: 'Privacidad',
+      text: 'Ahora puedes eliminar tu cuenta directamente desde tu perfil y elegir si deseas usar solo almacenamiento esencial.',
     },
     {
-      category: 'Transbordos',
-      text: 'Transbordos sugeridos cuando ningún bus directo te deja cerca, indicando dónde bajarte y qué segundo bus tomar.',
+      category: 'Transparencia',
+      text: 'Nueva pestaña de Cookies y políticas actualizadas de uso, seguridad vial y reembolsos en Web y app Android.',
     },
     {
-      category: 'Direcciones exactas',
-      text: 'Ahora puedes buscar direcciones específicas (como "Calle 84 #46-20" o "Cra 53 #76-50") y ubicarlas directo en el mapa.',
+      category: 'Accesibilidad',
+      text: 'Formularios y ventanas más cómodos de navegar con teclado y lectores de pantalla en todos los tamaños.',
     },
   ],
 };
