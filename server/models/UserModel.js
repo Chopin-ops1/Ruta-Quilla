@@ -108,10 +108,45 @@ const userSchema = new mongoose.Schema({
     default: 0,
     min: 0,
   },
-  // Avatar o foto de perfil (URL)
+  // Avatar o foto de perfil (URL, preset:<id> o Data URL WebP/JPEG comprimido)
   avatar: {
     type: String,
     default: '',
+  },
+  // Foto original sincronizada desde Google OAuth (para poder restaurarla)
+  googleAvatar: {
+    type: String,
+    default: '',
+  },
+  // Personalización pública del pasajero
+  nameColor: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 20,
+  },
+  avatarFrame: {
+    type: String,
+    enum: ['none', 'gold', 'caribe', 'mangle', 'carnaval', 'aurora'],
+    default: 'none',
+  },
+  bio: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 140,
+  },
+  favoriteSector: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 60,
+  },
+  profileTitle: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 40,
   },
   // ---- Email Verification ----
   isVerified: {

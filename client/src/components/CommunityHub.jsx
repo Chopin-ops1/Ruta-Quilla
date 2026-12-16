@@ -24,16 +24,20 @@ import {
   Loader2,
   Flame,
   Clock,
+  MapPin,
+  Award,
+  Star,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { communityAPI } from '../services/api';
 import { fxTap } from '../utils/soundAndHaptics';
-import { FORUM_CATEGORIES } from './community/communityMeta';
+import { FORUM_CATEGORIES, formatRelativeTime } from './community/communityMeta';
 import ForumPostCard from './community/ForumPostCard';
 import ForumThreadDetail from './community/ForumThreadDetail';
 import CreateForumPostModal from './community/CreateForumPostModal';
 import { RankingTab, FeedTab, ProfileTab } from './community/CommunityTabs';
+import { UserAvatar, StyledUserName } from './UserAvatar';
 
 export default function CommunityHub({
   isOpen,
@@ -41,6 +45,9 @@ export default function CommunityHub({
   routes = [],
   onSelectRouteFromForum,
   onRequireLogin,
+  initialPostId = null,
+  onClearInitialPost,
+  onOpenProfile,
 }) {
   const { user, isAuthenticated, isAdmin } = useAuth();
   const toast = useToast();
@@ -55,6 +62,7 @@ export default function CommunityHub({
   // Estado del Foro
   const [posts, setPosts] = useState([]);
   const [forumCategory, setForumCategory] = useState('all');
+  const [forumFilter, setForumFilter] = useState('all'); // 'all' | 'unanswered' | 'mine'
   const [forumSearchInput, setForumSearchInput] = useState('');
   const [forumSearchQuery, setForumSearchQuery] = useState('');
   const [forumSort, setForumSort] = useState('recent');
@@ -67,7 +75,12 @@ export default function CommunityHub({
   const [activePost, setActivePost] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [replyText, setReplyText] = useState('');
+  const [replyTarget, setReplyTarget] = useState(null);
   const [replySending, setReplySending] = useState(false);
+
+  // Perfil público modal ligero
+  const [viewingUserProfile, setViewingUserProfile] = useState(null);
+  const [viewingUserLoading, setViewingUserLoading] = useState(false);
 
   // Modal de crear publicación
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -115,6 +128,7 @@ export default function CommunityHub({
       try {
         const res = await communityAPI.getForumPosts({
           category: forumCategory,
+          filter: forumFilter,
           q: forumSearchQuery,
           sort: forumSort,
           page: pageNum,
@@ -132,7 +146,7 @@ export default function CommunityHub({
         setForumLoadingMore(false);
       }
     },
-    [forumCategory, forumSearchQuery, forumSort, toast]
+    [forumCategory, forumFilter, forumSearchQuery, forumSort, toast]
   );
 
   useEffect(() => {
@@ -142,9 +156,37 @@ export default function CommunityHub({
     loadCommunityMeta();
     return () => {
       setActivePost(null);
+      setReplyTarget(null);
+      setViewingUserProfile(null);
       setShowCreateModal(false);
     };
   }, [isOpen, loadCommunityMeta]);
+
+  useEffect(() => {
+    if (!isOpen || !initialPostId) return;
+    let cancelled = false;
+    setTab('forum');
+    setDetailLoading(true);
+    setReplyText('');
+    setReplyTarget(null);
+    communityAPI
+      .getForumPost(initialPostId)
+      .then((res) => {
+        if (!cancelled && res?.data) {
+          setActivePost(res.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          setDetailLoading(false);
+          onClearInitialPost?.();
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, initialPostId, onClearInitialPost]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -157,6 +199,7 @@ export default function CommunityHub({
     setActivePost(post);
     setDetailLoading(true);
     setReplyText('');
+    setReplyTarget(null);
     try {
       const res = await communityAPI.getForumPost(post._id);
       if (res?.data) {
@@ -167,6 +210,26 @@ export default function CommunityHub({
       setActivePost(null);
     } finally {
       setDetailLoading(false);
+    }
+  };
+
+  const handleOpenUserProfile = async (targetUserId) => {
+    if (!targetUserId) return;
+    fxTap();
+    setViewingUserLoading(true);
+    setViewingUserProfile({ _id: targetUserId });
+    try {
+      const res = await communityAPI.getPublicProfile(targetUserId);
+      if (res?.data) {
+        setViewingUserProfile(res.data);
+      } else {
+        setViewingUserProfile(null);
+      }
+    } catch {
+      toast.error('No se pudo cargar el perfil del pasajero');
+      setViewingUserProfile(null);
+    } finally {
+      setViewingUserLoading(false);
     }
   };
 
@@ -235,7 +298,7 @@ export default function CommunityHub({
 
     setReplySending(true);
     try {
-      const res = await communityAPI.replyForumPost(activePost._id, clean);
+      const res = await communityAPI.replyForumPost(activePost._id, clean, replyTarget?._id || null);
       if (res?.data) {
         setActivePost(res.data);
         syncPostInList({
@@ -244,12 +307,57 @@ export default function CommunityHub({
         });
       }
       setReplyText('');
+      setReplyTarget(null);
       toast.success('Respuesta publicada (+5 XP)');
       loadCommunityMeta();
     } catch (err) {
       toast.error(err?.message || 'No se pudo enviar tu respuesta');
     } finally {
       setReplySending(false);
+    }
+  };
+
+  const handleToggleReplyUpvote = async (postId, replyId) => {
+    if (!isAuthenticated) {
+      toast.info('Inicia sesión para votar respuestas útiles');
+      onRequireLogin?.();
+      return;
+    }
+    fxTap();
+    try {
+      const res = await communityAPI.toggleReplyUpvote(postId, replyId);
+      if (res?.data) {
+        setActivePost((prev) => {
+          if (!prev || prev._id !== postId) return prev;
+          return {
+            ...prev,
+            replies: (prev.replies || []).map((r) =>
+              r._id === replyId
+                ? { ...r, upvoteCount: res.data.upvoteCount, hasUpvoted: res.data.hasUpvoted }
+                : r
+            ),
+          };
+        });
+      }
+    } catch (err) {
+      toast.error(err?.message || 'No se pudo votar esta respuesta');
+    }
+  };
+
+  const handleToggleVerifiedReply = async (postId, replyId) => {
+    fxTap();
+    try {
+      const res = await communityAPI.toggleVerifiedReply(postId, replyId);
+      if (res?.data) {
+        syncPostInList({
+          _id: postId,
+          verifiedReplyId: res.data.verifiedReplyId,
+          isResolved: res.data.isResolved,
+        });
+        toast.success(res.data.verifiedReplyId ? 'Respuesta marcada como verificada' : 'Verificación removida');
+      }
+    } catch (err) {
+      toast.error(err?.message || 'No se pudo actualizar la verificación');
     }
   };
 
@@ -622,6 +730,38 @@ export default function CommunityHub({
                 </div>
               </div>
 
+              <div className="flex items-center gap-1.5 mb-3 flex-wrap">
+                {[
+                  { id: 'all', label: 'Todos los hilos' },
+                  { id: 'unanswered', label: 'Sin responder' },
+                  ...(isAuthenticated ? [{ id: 'mine', label: 'Mis hilos' }] : []),
+                ].map((flt) => {
+                  const active = forumFilter === flt.id;
+                  return (
+                    <button
+                      key={flt.id}
+                      type="button"
+                      onClick={() => {
+                        fxTap();
+                        setForumFilter(flt.id);
+                      }}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        border: `1px solid ${active ? 'var(--caribe)' : 'var(--border-color)'}`,
+                        background: active ? 'color-mix(in srgb, var(--caribe) 14%, transparent)' : 'transparent',
+                        color: active ? 'var(--caribe)' : 'var(--text-muted)',
+                        fontSize: 11,
+                        fontWeight: active ? 700 : 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {flt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               {forumLoading ? (
                 <div style={{ textAlign: 'center', padding: '44px 16px' }}>
                   <Loader2 size={22} className="animate-spin mx-auto mb-2" color="var(--brand)" />
@@ -684,6 +824,7 @@ export default function CommunityHub({
                         fxTap();
                         onSelectRouteFromForum?.(routeId);
                       }}
+                      onOpenUserProfile={handleOpenUserProfile}
                     />
                   ))}
 
@@ -725,7 +866,16 @@ export default function CommunityHub({
               replyText={replyText}
               onReplyTextChange={setReplyText}
               replySending={replySending}
-              onBack={() => setActivePost(null)}
+              replyTarget={replyTarget}
+              onSelectReplyTarget={setReplyTarget}
+              onClearReplyTarget={() => setReplyTarget(null)}
+              onToggleReplyUpvote={(replyId) => handleToggleReplyUpvote(activePost._id, replyId)}
+              onToggleVerifiedReply={(replyId) => handleToggleVerifiedReply(activePost._id, replyId)}
+              onOpenUserProfile={handleOpenUserProfile}
+              onBack={() => {
+                setActivePost(null);
+                setReplyTarget(null);
+              }}
               onSendReply={handleSendReply}
               onToggleUpvote={() => handleToggleUpvote(activePost._id)}
               onToggleResolved={() => handleToggleResolved(activePost._id)}
@@ -761,14 +911,20 @@ export default function CommunityHub({
                   <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0 }}>Cargando ranking...</p>
                 </div>
               ) : (
-                <RankingTab data={leaderboard} />
+                <RankingTab data={leaderboard} onOpenUserProfile={handleOpenUserProfile} />
               )}
             </div>
           )}
 
           {tab === 'profile' && (
             isAuthenticated && profile ? (
-              <ProfileTab data={profile} />
+              <ProfileTab
+                data={profile}
+                onOpenEditProfile={() => {
+                  fxTap();
+                  onOpenProfile?.();
+                }}
+              />
             ) : (
               <div
                 className="rq-card"
@@ -813,6 +969,162 @@ export default function CommunityHub({
             loadCommunityMeta();
           }}
         />
+      )}
+
+      {viewingUserProfile && (
+        <div className="fixed inset-0 z-[1250] flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0"
+            onClick={() => setViewingUserProfile(null)}
+            style={{ background: 'rgba(13, 16, 20, 0.72)', backdropFilter: 'blur(4px)' }}
+          />
+          <div
+            className="relative z-10 w-full rq-card animate-spring-up"
+            style={{
+              maxWidth: 380,
+              maxHeight: 'calc(100dvh - 48px)',
+              overflowY: 'auto',
+              padding: 18,
+              borderRadius: 18,
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              boxShadow: 'var(--shadow-lg)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setViewingUserProfile(null)}
+              className="rq-icon-btn"
+              style={{ position: 'absolute', top: 12, right: 12, width: 28, height: 28 }}
+              aria-label="Cerrar perfil público"
+            >
+              <X size={14} />
+            </button>
+
+            {viewingUserLoading ? (
+              <div className="py-10 text-center">
+                <Loader2 size={22} className="animate-spin mx-auto" color="var(--brand)" />
+              </div>
+            ) : (
+              <div>
+                <div className="flex flex-col items-center text-center">
+                  <UserAvatar
+                    avatar={viewingUserProfile.avatar}
+                    name={viewingUserProfile.name}
+                    frame={viewingUserProfile.avatarFrame}
+                    size={58}
+                    radius={16}
+                  />
+                  <h3 className="font-display mt-2.5 mb-1 text-[16px] font-extrabold">
+                    <StyledUserName name={viewingUserProfile.name} color={viewingUserProfile.nameColor} />
+                  </h3>
+                  <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                    <span
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                      style={{
+                        background: `${viewingUserProfile.levelColor || 'var(--brand)'}1E`,
+                        color: viewingUserProfile.levelColor || 'var(--brand)',
+                      }}
+                    >
+                      <Star size={10} /> {viewingUserProfile.levelName || `Nivel ${viewingUserProfile.level || 1}`}
+                    </span>
+                    {viewingUserProfile.profileTitle && (
+                      <span
+                        className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold"
+                        style={{
+                          background: 'color-mix(in srgb, var(--brand) 16%, transparent)',
+                          color: 'var(--brand)',
+                        }}
+                      >
+                        {viewingUserProfile.profileTitle}
+                      </span>
+                    )}
+                  </div>
+
+                  {viewingUserProfile.bio && (
+                    <p className="mt-2.5 mb-0 text-[12px]" style={{ color: 'var(--text-secondary)' }}>
+                      {viewingUserProfile.bio}
+                    </p>
+                  )}
+
+                  {viewingUserProfile.favoriteSector && (
+                    <p className="mt-1.5 mb-0 text-[11px] font-semibold inline-flex items-center gap-1" style={{ color: 'var(--caribe)' }}>
+                      <MapPin size={11} /> {viewingUserProfile.favoriteSector}
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 mt-4">
+                  <div className="p-2 rounded-xl text-center" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
+                    <div className="font-mono text-[13.5px] font-bold" style={{ color: 'var(--brand)' }}>{viewingUserProfile.xp || 0}</div>
+                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Quilla XP</div>
+                  </div>
+                  <div className="p-2 rounded-xl text-center" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
+                    <div className="font-mono text-[13.5px] font-bold" style={{ color: 'var(--caribe)' }}>#{viewingUserProfile.rank || '-'}</div>
+                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Rango</div>
+                  </div>
+                  <div className="p-2 rounded-xl text-center" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
+                    <div className="font-mono text-[13.5px] font-bold" style={{ color: 'var(--mangle)' }}>{viewingUserProfile.contributions || 0}</div>
+                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Aportes</div>
+                  </div>
+                </div>
+
+                {viewingUserProfile.badges?.length > 0 && (
+                  <div className="mt-3.5">
+                    <span className="block text-[10.5px] font-bold uppercase mb-1.5 inline-flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                      <Award size={11} /> Insignias
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {viewingUserProfile.badges.map((b) => (
+                        <span
+                          key={b.id}
+                          className="px-2 py-1 rounded-lg text-[10.5px]"
+                          style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
+                        >
+                          {b.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {viewingUserProfile.recentPosts?.length > 0 && (
+                  <div className="mt-3.5">
+                    <span className="block text-[10.5px] font-bold uppercase mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                      Publicaciones recientes
+                    </span>
+                    <div className="space-y-1.5">
+                      {viewingUserProfile.recentPosts.map((rp) => (
+                        <button
+                          key={rp._id}
+                          type="button"
+                          onClick={() => {
+                            setViewingUserProfile(null);
+                            setTab('forum');
+                            handleOpenPost(rp);
+                          }}
+                          className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2"
+                          style={{
+                            background: 'var(--bg-surface)',
+                            border: '1px solid var(--border-color)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span className="text-[11.5px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                            {rp.title}
+                          </span>
+                          <span className="text-[10px] font-mono flex-shrink-0" style={{ color: 'var(--text-muted)' }}>
+                            {formatRelativeTime(rp.createdAt)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );

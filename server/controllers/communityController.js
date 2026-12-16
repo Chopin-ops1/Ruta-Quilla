@@ -11,10 +11,43 @@
 
 const User = require('../models/UserModel');
 const ForumPost = require('../models/ForumPostModel');
+const Notification = require('../models/NotificationModel');
 const Route = require('../models/RouteModel');
 const { isValidObjectId } = require('../middleware/security');
 
 const FORUM_CATEGORIES = new Set(['desvio', 'pregunta', 'servicio', 'sugerencia', 'general']);
+
+async function createSafeNotification(payload) {
+  try {
+    if (!payload?.userId) return;
+    await Notification.create(payload);
+  } catch (err) {
+    console.warn('No se pudo guardar notificación:', err.message);
+  }
+}
+
+function formatReply(r, viewerId) {
+  const obj = typeof r?.toObject === 'function' ? r.toObject() : r;
+  const upvotesArr = Array.isArray(obj.upvotes) ? obj.upvotes : [];
+  return {
+    ...obj,
+    upvoteCount: typeof obj.upvoteCount === 'number' ? obj.upvoteCount : upvotesArr.length,
+    hasUpvoted: viewerId ? upvotesArr.some((u) => String(u) === viewerId) : false,
+    upvotes: undefined,
+  };
+}
+
+function formatForumPost(post, viewerId, { includeReplies = false } = {}) {
+  const obj = typeof post?.toObject === 'function' ? post.toObject() : post;
+  const repliesArr = Array.isArray(obj.replies) ? obj.replies : [];
+  return {
+    ...obj,
+    replyCount: repliesArr.length,
+    hasUpvoted: viewerId ? (obj.upvotes || []).some((u) => String(u) === viewerId) : false,
+    replies: includeReplies ? repliesArr.map((r) => formatReply(r, viewerId)) : undefined,
+    upvotes: undefined,
+  };
+}
 
 async function awardCommunityXP(userId, amount) {
   if (!userId || !amount || amount <= 0) return;
@@ -42,13 +75,13 @@ async function getLeaderboard(req, res) {
     const limit = Math.min(parseInt(req.query.limit) || 10, 25);
 
     const users = await User.find({ contributions: { $gt: 0 } })
-      .select('name avatar xp level badges contributions')
+      .select('name avatar nameColor avatarFrame profileTitle xp level badges contributions')
       .sort({ xp: -1, contributions: -1 })
       .limit(limit)
       .lean();
 
     // Enriquecer con info del nivel actual
-    const { XP_LEVELS, BADGE_DEFINITIONS } = User;
+    const { XP_LEVELS } = User;
 
     const enriched = users.map((u, idx) => {
       const levelInfo = XP_LEVELS.find(l => l.level === (u.level || 1)) || XP_LEVELS[0];
@@ -58,6 +91,9 @@ async function getLeaderboard(req, res) {
         _id: u._id,
         name: u.name,
         avatar: u.avatar || '',
+        nameColor: u.nameColor || '',
+        avatarFrame: u.avatarFrame || 'none',
+        profileTitle: u.profileTitle || '',
         xp: u.xp || 0,
         level: u.level || 1,
         levelName: levelInfo.name,
@@ -89,7 +125,7 @@ async function getMyProfile(req, res) {
     const { XP_LEVELS, BADGE_DEFINITIONS } = User;
 
     const user = await User.findById(req.user._id)
-      .select('name email avatar xp level badges contributions role isPremium createdAt')
+      .select('name email avatar googleAvatar nameColor avatarFrame bio favoriteSector profileTitle xp level badges contributions role isPremium createdAt')
       .lean();
 
     if (!user) {
@@ -114,7 +150,13 @@ async function getMyProfile(req, res) {
         _id: user._id,
         name: user.name,
         email: user.email,
-        avatar: user.avatar,
+        avatar: user.avatar || '',
+        googleAvatar: user.googleAvatar || '',
+        nameColor: user.nameColor || '',
+        avatarFrame: user.avatarFrame || 'none',
+        bio: user.bio || '',
+        favoriteSector: user.favoriteSector || '',
+        profileTitle: user.profileTitle || '',
         role: user.role,
         isPremium: user.isPremium,
         contributions: user.contributions || 0,
@@ -158,14 +200,21 @@ async function getPublicProfile(req, res) {
     const { XP_LEVELS, BADGE_DEFINITIONS } = User;
 
     const user = await User.findById(req.params.id)
-      .select('name avatar xp level badges contributions createdAt')
+      .select('name avatar nameColor avatarFrame bio favoriteSector profileTitle xp level badges contributions createdAt')
       .lean();
 
     if (!user) {
       return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
     }
 
-    const rank = await User.countDocuments({ xp: { $gt: user.xp || 0 } }) + 1;
+    const [rank, recentPosts] = await Promise.all([
+      User.countDocuments({ xp: { $gt: user.xp || 0 } }).then((c) => c + 1),
+      ForumPost.find({ authorId: user._id, status: 'active' })
+        .select('_id category title upvoteCount isResolved verifiedReplyId createdAt')
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+    ]);
     const levelInfo = XP_LEVELS.find(l => l.level === (user.level || 1)) || XP_LEVELS[0];
 
     const badgesDetail = (user.badges || []).map(id => {
@@ -179,6 +228,11 @@ async function getPublicProfile(req, res) {
         _id: user._id,
         name: user.name,
         avatar: user.avatar || '',
+        nameColor: user.nameColor || '',
+        avatarFrame: user.avatarFrame || 'none',
+        bio: user.bio || '',
+        favoriteSector: user.favoriteSector || '',
+        profileTitle: user.profileTitle || '',
         xp: user.xp || 0,
         level: user.level || 1,
         levelName: levelInfo.name,
@@ -186,6 +240,7 @@ async function getPublicProfile(req, res) {
         contributions: user.contributions || 0,
         rank,
         badges: badgesDetail,
+        recentPosts,
         memberSince: user.createdAt,
       },
     });
@@ -269,12 +324,18 @@ async function listForumPosts(req, res) {
     const category = String(req.query.category || 'all').trim().toLowerCase();
     const search = String(req.query.q || '').trim().slice(0, 80);
     const sortMode = String(req.query.sort || 'recent').trim();
+    const listFilter = String(req.query.filter || 'all').trim().toLowerCase();
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || 15));
 
     const filter = { status: 'active' };
     if (category !== 'all' && FORUM_CATEGORIES.has(category)) {
       filter.category = category;
+    }
+    if (listFilter === 'mine' && req.user?._id) {
+      filter.authorId = req.user._id;
+    } else if (listFilter === 'unanswered') {
+      filter['replies.0'] = { $exists: false };
     }
     if (search) {
       const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -303,13 +364,7 @@ async function listForumPosts(req, res) {
     ]);
 
     const viewerId = req.user?._id ? String(req.user._id) : null;
-    const formatted = posts.map((p) => ({
-      ...p,
-      replyCount: Array.isArray(p.replies) ? p.replies.length : 0,
-      hasUpvoted: viewerId ? (p.upvotes || []).some((u) => String(u) === viewerId) : false,
-      replies: undefined,
-      upvotes: undefined,
-    }));
+    const formatted = posts.map((p) => formatForumPost(p, viewerId));
 
     res.json({
       success: true,
@@ -337,12 +392,7 @@ async function getForumPost(req, res) {
     const viewerId = req.user?._id ? String(req.user._id) : null;
     res.json({
       success: true,
-      data: {
-        ...post,
-        replyCount: Array.isArray(post.replies) ? post.replies.length : 0,
-        hasUpvoted: viewerId ? (post.upvotes || []).some((u) => String(u) === viewerId) : false,
-        upvotes: undefined,
-      },
+      data: formatForumPost(post, viewerId, { includeReplies: true }),
     });
   } catch (error) {
     console.error('Error obteniendo hilo del foro:', error);
@@ -392,6 +442,9 @@ async function createForumPost(req, res) {
       authorId: req.user._id,
       authorName: req.user.name,
       authorAvatar: req.user.avatar || '',
+      authorNameColor: req.user.nameColor || '',
+      authorAvatarFrame: req.user.avatarFrame || 'none',
+      authorTitle: req.user.profileTitle || '',
       authorRole: req.user.role || 'free',
       authorLevel: req.user.level || 1,
       category: cleanCat,
@@ -402,16 +455,10 @@ async function createForumPost(req, res) {
 
     await awardCommunityXP(req.user._id, 10);
 
-    const obj = post.toObject();
     res.status(201).json({
       success: true,
       message: 'Publicación creada (+10 XP)',
-      data: {
-        ...obj,
-        replyCount: 0,
-        hasUpvoted: false,
-        upvotes: undefined,
-      },
+      data: formatForumPost(post, String(req.user._id)),
     });
   } catch (error) {
     console.error('Error creando publicación:', error);
@@ -426,6 +473,7 @@ async function createForumPost(req, res) {
 async function replyForumPost(req, res) {
   try {
     const cleanBody = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+    const rawParentReplyId = req.body?.parentReplyId;
     if (cleanBody.length < 2 || cleanBody.length > 800) {
       return res.status(400).json({
         success: false,
@@ -438,28 +486,66 @@ async function replyForumPost(req, res) {
       return res.status(404).json({ success: false, message: 'Publicación no encontrada' });
     }
 
+    let resolvedParentId = null;
+    let replyToAuthorName = '';
+    let parentAuthorId = null;
+    if (rawParentReplyId && isValidObjectId(rawParentReplyId)) {
+      const targetReply = post.replies.id(rawParentReplyId);
+      if (targetReply) {
+        resolvedParentId = targetReply.parentReplyId || targetReply._id;
+        replyToAuthorName = targetReply.authorName || '';
+        parentAuthorId = targetReply.authorId;
+      }
+    }
+
     post.replies.push({
       authorId: req.user._id,
       authorName: req.user.name,
       authorAvatar: req.user.avatar || '',
+      authorNameColor: req.user.nameColor || '',
+      authorAvatarFrame: req.user.avatarFrame || 'none',
       authorRole: req.user.role || 'free',
       authorLevel: req.user.level || 1,
+      parentReplyId: resolvedParentId,
+      replyToAuthorName,
       body: cleanBody,
     });
     await post.save();
     await awardCommunityXP(req.user._id, 5);
 
-    const obj = post.toObject();
     const viewerId = String(req.user._id);
+    const snippet = cleanBody.slice(0, 120);
+    if (parentAuthorId && String(parentAuthorId) !== viewerId) {
+      await createSafeNotification({
+        userId: parentAuthorId,
+        type: 'reply_mention',
+        title: `${req.user.name} respondió tu comentario`,
+        body: snippet,
+        actorName: req.user.name,
+        actorAvatar: req.user.avatar || '',
+        actorColor: req.user.nameColor || '',
+        linkType: 'forum_post',
+        linkId: String(post._id),
+      });
+    }
+    if (String(post.authorId) !== viewerId && String(post.authorId) !== String(parentAuthorId || '')) {
+      await createSafeNotification({
+        userId: post.authorId,
+        type: 'forum_reply',
+        title: `${req.user.name} comentó en "${post.title.slice(0, 46)}"`,
+        body: snippet,
+        actorName: req.user.name,
+        actorAvatar: req.user.avatar || '',
+        actorColor: req.user.nameColor || '',
+        linkType: 'forum_post',
+        linkId: String(post._id),
+      });
+    }
+
     res.status(201).json({
       success: true,
       message: 'Respuesta publicada (+5 XP)',
-      data: {
-        ...obj,
-        replyCount: obj.replies.length,
-        hasUpvoted: (obj.upvotes || []).some((u) => String(u) === viewerId),
-        upvotes: undefined,
-      },
+      data: formatForumPost(post, viewerId, { includeReplies: true }),
     });
   } catch (error) {
     console.error('Error respondiendo hilo:', error);
@@ -492,6 +578,17 @@ async function toggleForumUpvote(req, res) {
       if (String(post.authorId) !== viewerId && !alreadyRewarded) {
         post.rewardedUpvoters = [...(post.rewardedUpvoters || []), req.user._id];
         await awardCommunityXP(post.authorId, 2);
+        await createSafeNotification({
+          userId: post.authorId,
+          type: 'forum_upvote',
+          title: `A ${req.user.name} le pareció útil tu aporte`,
+          body: post.title.slice(0, 120),
+          actorName: req.user.name,
+          actorAvatar: req.user.avatar || '',
+          actorColor: req.user.nameColor || '',
+          linkType: 'forum_post',
+          linkId: String(post._id),
+        });
       }
     }
     post.upvoteCount = post.upvotes.length;
@@ -599,6 +696,111 @@ async function deleteForumReply(req, res) {
   }
 }
 
+/**
+ * POST /api/community/forum/:id/reply/:replyId/upvote
+ * Votar útil una respuesta individual dentro de un hilo.
+ */
+async function toggleReplyUpvote(req, res) {
+  try {
+    if (!isValidObjectId(req.params.replyId)) {
+      return res.status(400).json({ success: false, message: 'ID de respuesta inválido', code: 'INVALID_ID' });
+    }
+    const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' });
+    if (!post) {
+      return res.status(404).json({ success: false, message: 'Publicación no encontrada' });
+    }
+    const reply = post.replies.id(req.params.replyId);
+    if (!reply) {
+      return res.status(404).json({ success: false, message: 'Respuesta no encontrada' });
+    }
+
+    const viewerId = String(req.user._id);
+    if (!Array.isArray(reply.upvotes)) reply.upvotes = [];
+    const idx = reply.upvotes.findIndex((u) => String(u) === viewerId);
+    let hasUpvoted = false;
+
+    if (idx >= 0) {
+      reply.upvotes.splice(idx, 1);
+      hasUpvoted = false;
+    } else {
+      reply.upvotes.push(req.user._id);
+      hasUpvoted = true;
+    }
+    reply.upvoteCount = reply.upvotes.length;
+    await post.save();
+
+    res.json({
+      success: true,
+      data: {
+        replyId: reply._id,
+        upvoteCount: reply.upvoteCount,
+        hasUpvoted,
+      },
+    });
+  } catch (error) {
+    console.error('Error votando respuesta:', error);
+    res.status(500).json({ success: false, message: 'Error al registrar voto en la respuesta' });
+  }
+}
+
+/**
+ * PATCH /api/community/forum/:id/reply/:replyId/verify
+ * Marca o desmarca una respuesta como útil/verificada por el autor del hilo o admin (+10 XP).
+ */
+async function toggleVerifiedReply(req, res) {
+  try {
+    if (!isValidObjectId(req.params.replyId)) {
+      return res.status(400).json({ success: false, message: 'ID de respuesta inválido', code: 'INVALID_ID' });
+    }
+    const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' });
+    if (!post) {
+      return res.status(404).json({ success: false, message: 'Publicación no encontrada' });
+    }
+    if (String(post.authorId) !== String(req.user._id) && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Solo el autor o un administrador puede verificar una respuesta' });
+    }
+    const reply = post.replies.id(req.params.replyId);
+    if (!reply) {
+      return res.status(404).json({ success: false, message: 'Respuesta no encontrada' });
+    }
+
+    const clearing = post.verifiedReplyId && String(post.verifiedReplyId) === String(reply._id);
+    if (clearing) {
+      post.verifiedReplyId = null;
+    } else {
+      post.verifiedReplyId = reply._id;
+      post.isResolved = true;
+      if (String(reply.authorId) !== String(req.user._id)) {
+        await awardCommunityXP(reply.authorId, 10);
+        await createSafeNotification({
+          userId: reply.authorId,
+          type: 'reply_verified',
+          title: '¡Tu respuesta fue marcada como verificada! (+10 XP)',
+          body: post.title.slice(0, 120),
+          actorName: req.user.name,
+          actorAvatar: req.user.avatar || '',
+          actorColor: req.user.nameColor || '',
+          linkType: 'forum_post',
+          linkId: String(post._id),
+        });
+      }
+    }
+    await post.save();
+
+    res.json({
+      success: true,
+      data: {
+        id: post._id,
+        verifiedReplyId: post.verifiedReplyId,
+        isResolved: post.isResolved,
+      },
+    });
+  } catch (error) {
+    console.error('Error verificando respuesta:', error);
+    res.status(500).json({ success: false, message: 'No se pudo actualizar la respuesta verificada' });
+  }
+}
+
 module.exports = {
   getLeaderboard,
   getMyProfile,
@@ -610,6 +812,8 @@ module.exports = {
   createForumPost,
   replyForumPost,
   toggleForumUpvote,
+  toggleReplyUpvote,
+  toggleVerifiedReply,
   toggleForumResolved,
   toggleForumPinned,
   deleteForumPost,

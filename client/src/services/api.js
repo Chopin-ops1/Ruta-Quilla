@@ -399,6 +399,23 @@ export const usersAPI = {
   /** Obtener perfil del usuario autenticado */
   getProfile: () => apiRequest('/users/profile'),
 
+  /** Actualizar personalización de perfil (nombre, avatar, color, marco, bio) */
+  updateProfile: (data) =>
+    apiRequest('/users/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  /** Obtener notificaciones in-app */
+  getNotifications: () => apiRequest('/users/notifications'),
+
+  /** Marcar una o todas las notificaciones como leídas */
+  markNotificationsRead: (payload = { all: true }) =>
+    apiRequest('/users/notifications/read', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
   /** Actualizar plan de usuario (solo admin) */
   upgrade: (userId, role = 'premium') =>
     apiRequest('/users/upgrade', {
@@ -662,11 +679,18 @@ export const communityAPI = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  replyForumPost: (id, body) =>
+  replyForumPost: (id, body, parentReplyId = null) =>
     apiRequest(`/community/forum/${id}/reply`, {
       method: 'POST',
-      body: JSON.stringify({ body }),
+      body: JSON.stringify({
+        body,
+        ...(parentReplyId ? { parentReplyId } : {}),
+      }),
     }),
+  toggleReplyUpvote: (id, replyId) =>
+    apiRequest(`/community/forum/${id}/reply/${replyId}/upvote`, { method: 'POST' }),
+  toggleVerifiedReply: (id, replyId) =>
+    apiRequest(`/community/forum/${id}/reply/${replyId}/verify`, { method: 'PATCH' }),
   toggleForumUpvote: (id) => apiRequest(`/community/forum/${id}/upvote`, { method: 'POST' }),
   toggleForumResolved: (id) => apiRequest(`/community/forum/${id}/resolve`, { method: 'PATCH' }),
   toggleForumPinned: (id) => apiRequest(`/community/forum/${id}/pin`, { method: 'PATCH' }),

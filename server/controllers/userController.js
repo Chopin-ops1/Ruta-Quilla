@@ -22,6 +22,7 @@ const CapturedRoute = require('../models/CapturedRouteModel');
 const CompositeRoute = require('../models/CompositeRouteModel');
 const ForumPost = require('../models/ForumPostModel');
 const RiskZone = require('../models/RiskZoneModel');
+const Notification = require('../models/NotificationModel');
 const { getSystemConfig } = require('../models/SystemConfigModel');
 
 const LEGAL_POLICY_VERSION = '2026-12-15';
@@ -83,6 +84,71 @@ function generateToken(userOrId, tokenVersion = 0) {
     algorithm: 'HS256',
     expiresIn: isAdmin ? ADMIN_JWT_EXPIRES_IN : JWT_EXPIRES_IN,
   });
+}
+
+const ALLOWED_NAME_COLORS = new Set([
+  '',
+  '#FFC21A',
+  '#3B8BF0',
+  '#1F9D6B',
+  '#F97316',
+  '#EC4899',
+  '#8B5CF6',
+  '#06B6D4',
+  '#E5484D',
+]);
+const ALLOWED_AVATAR_FRAMES = new Set(['none', 'gold', 'caribe', 'mangle', 'carnaval', 'aurora']);
+
+function sanitizeAvatarInput(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return { ok: true, value: '' };
+  if (/^preset:[a-z0-9_-]{2,24}$/i.test(val)) {
+    return { ok: true, value: val.slice(0, 32) };
+  }
+  if (/^https:\/\//i.test(val)) {
+    try {
+      const parsed = new URL(val);
+      const host = parsed.hostname.toLowerCase();
+      if (host.endsWith('.googleusercontent.com') || host === 'googleusercontent.com' || host === 'gravatar.com' || host === 'www.gravatar.com') {
+        return { ok: true, value: parsed.toString().slice(0, 500) };
+      }
+    } catch {
+      return { ok: false, message: 'URL de avatar no válida' };
+    }
+    return { ok: false, message: 'Solo se permiten URLs de avatar de Google o Gravatar' };
+  }
+  const dataMatch = val.match(/^data:image\/(webp|jpeg|jpg|png);base64,([A-Za-z0-9+/=]+)$/);
+  if (dataMatch) {
+    const byteLen = Buffer.from(dataMatch[2], 'base64').length;
+    if (byteLen > 68000) {
+      return { ok: false, message: 'La imagen es demasiado pesada (máximo 65 KB comprimida)' };
+    }
+    return { ok: true, value: val };
+  }
+  return { ok: false, message: 'Formato de foto de perfil no soportado' };
+}
+
+function serializeUser(user) {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    isPremium: user.isPremium,
+    contributions: user.contributions || 0,
+    avatar: user.avatar || '',
+    googleAvatar: user.googleAvatar || '',
+    nameColor: user.nameColor || '',
+    avatarFrame: user.avatarFrame || 'none',
+    bio: user.bio || '',
+    favoriteSector: user.favoriteSector || '',
+    profileTitle: user.profileTitle || '',
+    xp: user.xp || 0,
+    level: user.level || 1,
+    badges: Array.isArray(user.badges) ? user.badges : [],
+    authProvider: user.authProvider || 'local',
+    createdAt: user.createdAt,
+  };
 }
 
 /**
@@ -453,18 +519,7 @@ async function verifyEmail(req, res) {
       success: true,
       message: '¡Email verificado! Tu cuenta está activa.',
       data: {
-        user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          isPremium: user.isPremium,
-          contributions: user.contributions,
-          avatar: user.avatar || '',
-          xp: user.xp || 0,
-          level: user.level || 1,
-          authProvider: user.authProvider || 'local',
-        },
+        user: serializeUser(user),
         token,
       },
     });
@@ -699,18 +754,7 @@ async function login(req, res) {
       success: true,
       message: 'Inicio de sesión exitoso',
       data: {
-        user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          isPremium: user.isPremium,
-          contributions: user.contributions,
-          avatar: user.avatar || '',
-          xp: user.xp || 0,
-          level: user.level || 1,
-          authProvider: user.authProvider || 'local',
-        },
+        user: serializeUser(user),
         token,
       },
     });
@@ -730,19 +774,7 @@ async function getProfile(req, res) {
   try {
     res.json({
       success: true,
-      data: {
-        id: req.user._id,
-        name: req.user.name,
-        email: req.user.email,
-        role: req.user.role,
-        isPremium: req.user.isPremium,
-        contributions: req.user.contributions,
-        avatar: req.user.avatar || '',
-        xp: req.user.xp || 0,
-        level: req.user.level || 1,
-        authProvider: req.user.authProvider || 'local',
-        createdAt: req.user.createdAt,
-      },
+      data: serializeUser(req.user),
     });
   } catch (error) {
     console.error('Error al obtener perfil:', error);
@@ -750,6 +782,150 @@ async function getProfile(req, res) {
       success: false,
       message: 'Error al obtener perfil',
     });
+  }
+}
+
+/**
+ * PATCH /api/users/profile
+ * Actualiza nombre, avatar, color de nombre, marco, título, biografía y sector favorito.
+ */
+async function updateProfile(req, res) {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+    }
+
+    const { name, avatar, nameColor, avatarFrame, bio, favoriteSector, profileTitle } = req.body || {};
+
+    if (typeof name === 'string') {
+      const cleanName = name.replace(/\s+/g, ' ').trim();
+      if (cleanName.length < 2 || cleanName.length > 80) {
+        return res.status(400).json({ success: false, message: 'El nombre debe tener entre 2 y 80 caracteres' });
+      }
+      user.name = cleanName;
+    }
+
+    if (avatar !== undefined) {
+      const avatarCheck = sanitizeAvatarInput(avatar);
+      if (!avatarCheck.ok) {
+        return res.status(400).json({ success: false, message: avatarCheck.message });
+      }
+      user.avatar = avatarCheck.value;
+    }
+
+    if (nameColor !== undefined) {
+      const cleanColor = String(nameColor || '').trim().toUpperCase();
+      const normalizedColor = cleanColor === '' ? '' : cleanColor;
+      if (!ALLOWED_NAME_COLORS.has(normalizedColor)) {
+        return res.status(400).json({ success: false, message: 'Color de nombre no permitido' });
+      }
+      user.nameColor = normalizedColor;
+    }
+
+    if (avatarFrame !== undefined) {
+      const cleanFrame = String(avatarFrame || 'none').trim().toLowerCase();
+      if (!ALLOWED_AVATAR_FRAMES.has(cleanFrame)) {
+        return res.status(400).json({ success: false, message: 'Marco de avatar no válido' });
+      }
+      user.avatarFrame = cleanFrame;
+    }
+
+    if (bio !== undefined) {
+      user.bio = String(bio || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    }
+
+    if (favoriteSector !== undefined) {
+      user.favoriteSector = String(favoriteSector || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    }
+
+    if (profileTitle !== undefined) {
+      user.profileTitle = String(profileTitle || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    }
+
+    await user.save();
+
+    // Sincronizar identidad visual en publicaciones y respuestas del foro en segundo plano
+    Promise.allSettled([
+      ForumPost.updateMany(
+        { authorId: user._id },
+        {
+          $set: {
+            authorName: user.name,
+            authorAvatar: user.avatar || '',
+            authorNameColor: user.nameColor || '',
+            authorAvatarFrame: user.avatarFrame || 'none',
+            authorTitle: user.profileTitle || '',
+          },
+        }
+      ),
+      ForumPost.updateMany(
+        { 'replies.authorId': user._id },
+        {
+          $set: {
+            'replies.$[elem].authorName': user.name,
+            'replies.$[elem].authorAvatar': user.avatar || '',
+            'replies.$[elem].authorNameColor': user.nameColor || '',
+            'replies.$[elem].authorAvatarFrame': user.avatarFrame || 'none',
+          },
+        },
+        { arrayFilters: [{ 'elem.authorId': user._id }] }
+      ),
+    ]).catch(() => {});
+
+    return res.json({
+      success: true,
+      message: 'Perfil actualizado',
+      data: serializeUser(user),
+    });
+  } catch (error) {
+    console.error('Error actualizando perfil:', error);
+    return res.status(500).json({ success: false, message: 'No pudimos actualizar tu perfil' });
+  }
+}
+
+/**
+ * GET /api/users/notifications
+ */
+async function getMyNotifications(req, res) {
+  try {
+    const [items, unreadCount] = await Promise.all([
+      Notification.find({ userId: req.user._id })
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .lean(),
+      Notification.countDocuments({ userId: req.user._id, isRead: false }),
+    ]);
+
+    return res.json({
+      success: true,
+      unreadCount,
+      data: items,
+    });
+  } catch (error) {
+    console.error('Error cargando notificaciones:', error);
+    return res.status(500).json({ success: false, message: 'Error al obtener notificaciones' });
+  }
+}
+
+/**
+ * PATCH /api/users/notifications/read
+ */
+async function markNotificationsRead(req, res) {
+  try {
+    const targetId = req.body?.id;
+    const filter = { userId: req.user._id };
+    if (targetId && isValidObjectId(targetId)) {
+      filter._id = targetId;
+    } else {
+      filter.isRead = false;
+    }
+    await Notification.updateMany(filter, { $set: { isRead: true } });
+    const unreadCount = await Notification.countDocuments({ userId: req.user._id, isRead: false });
+    return res.json({ success: true, unreadCount });
+  } catch (error) {
+    console.error('Error marcando notificaciones:', error);
+    return res.status(500).json({ success: false, message: 'Error al actualizar notificaciones' });
   }
 }
 
@@ -1043,18 +1219,7 @@ async function verifyLogin2FA(req, res) {
       success: true,
       message: 'Inicio de sesión verificado',
       data: {
-        user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          isPremium: user.isPremium,
-          contributions: user.contributions,
-          avatar: user.avatar || '',
-          xp: user.xp || 0,
-          level: user.level || 1,
-          authProvider: user.authProvider || 'local',
-        },
+        user: serializeUser(user),
         token,
       },
     });
@@ -1150,8 +1315,11 @@ async function googleAuth(req, res) {
       user.googleId = googleSub;
       user.authProvider = user.password ? 'both' : 'google';
       user.isVerified = true;
-      if (!user.avatar && pictureUrl) {
-        user.avatar = pictureUrl;
+      if (pictureUrl) {
+        user.googleAvatar = pictureUrl;
+        if (!user.avatar) {
+          user.avatar = pictureUrl;
+        }
       }
       await user.save();
     } else {
@@ -1169,6 +1337,7 @@ async function googleAuth(req, res) {
         googleId: googleSub,
         authProvider: 'google',
         avatar: pictureUrl,
+        googleAvatar: pictureUrl,
         isVerified: true,
         legalConsent: {
           accepted: true,
@@ -1212,18 +1381,7 @@ async function googleAuth(req, res) {
       success: true,
       message: 'Inicio de sesión con Google exitoso',
       data: {
-        user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          isPremium: user.isPremium,
-          contributions: user.contributions,
-          avatar: user.avatar || '',
-          xp: user.xp || 0,
-          level: user.level || 1,
-          authProvider: user.authProvider,
-        },
+        user: serializeUser(user),
         token,
       },
     });
@@ -1336,6 +1494,7 @@ async function deleteOwnAccount(req, res) {
         { createdBy: user._id },
         { $set: { createdByName: 'Usuario eliminado' } }
       ),
+      Notification.deleteMany({ userId: user._id }),
     ]);
 
     await User.findByIdAndDelete(user._id);
@@ -1370,6 +1529,9 @@ module.exports = {
   login,
   googleAuth,
   getProfile,
+  updateProfile,
+  getMyNotifications,
+  markNotificationsRead,
   upgradeToPremium,
   forgotPassword,
   resetPassword,

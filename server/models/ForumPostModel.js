@@ -23,6 +23,14 @@ const forumReplySchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    authorNameColor: {
+      type: String,
+      default: '',
+    },
+    authorAvatarFrame: {
+      type: String,
+      default: 'none',
+    },
     authorRole: {
       type: String,
       default: 'free',
@@ -30,6 +38,26 @@ const forumReplySchema = new mongoose.Schema(
     authorLevel: {
       type: Number,
       default: 1,
+    },
+    parentReplyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    replyToAuthorName: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 100,
+    },
+    upvotes: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
+    upvoteCount: {
+      type: Number,
+      default: 0,
     },
     body: {
       type: String,
@@ -64,6 +92,18 @@ const forumPostSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    authorNameColor: {
+      type: String,
+      default: '',
+    },
+    authorAvatarFrame: {
+      type: String,
+      default: 'none',
+    },
+    authorTitle: {
+      type: String,
+      default: '',
+    },
     authorRole: {
       type: String,
       default: 'free',
@@ -71,6 +111,10 @@ const forumPostSchema = new mongoose.Schema(
     authorLevel: {
       type: Number,
       default: 1,
+    },
+    verifiedReplyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
     },
     category: {
       type: String,

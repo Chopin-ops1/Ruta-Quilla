@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.7.1', trim: true },
-      androidVersionCode: { type: Number, default: 24 },
-      title: { type: String, default: 'RutaQuilla 2.7.1 · Inicio vivo y notificaciones limpias', trim: true },
+      versionName: { type: String, default: '2.8.0', trim: true },
+      androidVersionCode: { type: Number, default: 25 },
+      title: { type: String, default: 'RutaQuilla 2.8.0 · Perfil a tu estilo y comunidad activa', trim: true },
       summary: {
         type: String,
-        default: 'Disfruta un video fluido sin cortes y nuevas animaciones en el inicio de sesión, más notificaciones de viaje que se cierran automáticamente.',
+        default: 'Personaliza tu foto o usa tu avatar de Google, elige color de nombre y marco, responde directamente a otros viajeros y recibe notificaciones en vivo.',
         trim: true,
       },
       downloadUrl: {
@@ -183,28 +183,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.7.1',
-  androidVersionCode: 24,
-  title: 'RutaQuilla 2.7.1 · Inicio vivo y notificaciones limpias',
-  summary: 'Disfruta un video fluido sin cortes y nuevas animaciones en el inicio de sesión, más notificaciones de viaje que se cierran automáticamente.',
+  versionName: '2.8.0',
+  androidVersionCode: 25,
+  title: 'RutaQuilla 2.8.0 · Perfil a tu estilo y comunidad activa',
+  summary: 'Personaliza tu foto o usa tu avatar de Google, elige color de nombre y marco, responde directamente a otros viajeros y recibe notificaciones en vivo.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-16',
   highlights: [
     {
+      category: 'Perfil',
+      text: 'Sube tu foto de perfil, usa tu foto de Google o elige un avatar, color de nombre, marco y distintivo propios.',
+    },
+    {
+      category: 'Comunidad',
+      text: 'Responde directamente debajo de cada comentario, vota respuestas útiles, marca respuestas verificadas y visita perfiles de otros pasajeros.',
+    },
+    {
       category: 'Diseño',
-      text: 'Video de Barranquilla con loop continuo sin cortes, rutas en vivo y microanimaciones renovadas al iniciar sesión en Android y Web.',
-    },
-    {
-      category: 'Android',
-      text: 'La notificación de navegación se cierra automáticamente al llegar a tu destino o al cerrar la app, e incluye botón directo para detener.',
-    },
-    {
-      category: 'Voz',
-      text: 'Voces colombianas más claras y naturales con opción para elegir entre Ximena, Gonzalo y Salomé.',
+      text: 'Nuevo botón de notificaciones compacto y menú de usuario reorganizado por categorías para encontrar tus ajustes más rápido.',
     },
     {
       category: 'Rutas',
-      text: 'Modo GO con brújula 3D en vivo, avisos en tu recorrido y carga instantánea de rutas y paraderos.',
+      text: 'Modo GO en 3D con brújula en vivo, voces colombianas naturales y video continuo al abrir la app en Android y Web.',
     },
   ],
 };

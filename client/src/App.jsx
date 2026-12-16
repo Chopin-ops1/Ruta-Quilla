@@ -21,7 +21,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
 import { useToast } from './context/ToastContext';
-import { routesAPI, mapsAPI, reportAPI } from './services/api';
+import { routesAPI, mapsAPI, reportAPI, usersAPI } from './services/api';
 import { getCurrentPosition, startTracking, stopTracking, stopAllNativeTracking } from './services/gpsService';
 import { reverseGeocode } from './services/routingService';
 import { isNativeApp, isAndroidPlatform } from './utils/platform';
@@ -59,6 +59,7 @@ import FaqModal from './components/FaqModal';
 import DonationModal from './components/DonationModal';
 import DailyCommunityModal from './components/DailyCommunityModal';
 import AccountDeleteModal from './components/AccountDeleteModal';
+import ProfileModal from './components/ProfileModal';
 import OnboardingTour from './components/OnboardingTour';
 import TransitSplashLoader from './components/TransitSplashLoader';
 import {
@@ -202,6 +203,74 @@ export default function App() {
   }));
   const [releaseModal, setReleaseModal] = useState({ open: false, mode: 'changelog' });
   const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [communityInitialPostId, setCommunityInitialPostId] = useState(null);
+
+  const refreshNotifications = useCallback(async () => {
+    if (!isAuthenticated) return;
+    try {
+      const res = await usersAPI.getNotifications();
+      if (res?.data) {
+        setNotifications(res.data);
+        setUnreadNotifications(Number(res.unreadCount) || 0);
+      }
+    } catch {
+      // Silencioso si hay red intermitente
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    const bootTimer = setTimeout(() => {
+      refreshNotifications();
+    }, 900);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        refreshNotifications();
+      }
+    }, 90000);
+    return () => {
+      clearTimeout(bootTimer);
+      clearInterval(interval);
+    };
+  }, [isAuthenticated, refreshNotifications]);
+
+  const handleMarkNotificationsRead = useCallback(async (payload = { all: true }) => {
+    try {
+      if (payload?.id) {
+        setNotifications((prev) => prev.map((n) => (n._id === payload.id ? { ...n, isRead: true } : n)));
+        setUnreadNotifications((c) => Math.max(0, c - 1));
+      } else {
+        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+        setUnreadNotifications(0);
+      }
+      const res = await usersAPI.markNotificationsRead(payload);
+      if (typeof res?.unreadCount === 'number') {
+        setUnreadNotifications(res.unreadCount);
+      }
+    } catch {
+      // Silencioso
+    }
+  }, []);
+
+  const handleNotificationClick = useCallback(
+    (notif) => {
+      if (notif?._id && !notif.isRead) {
+        handleMarkNotificationsRead({ id: notif._id });
+      }
+      if (notif?.linkType === 'forum_post' && notif.linkId) {
+        setCommunityInitialPostId(notif.linkId);
+        setShowCommunity(true);
+      } else if (notif?.linkType === 'changelog') {
+        setReleaseModal({ open: true, mode: 'changelog' });
+      } else if (notif?.linkType === 'profile') {
+        setShowProfileModal(true);
+      }
+    },
+    [handleMarkNotificationsRead]
+  );
 
   const activeRelease = publicConfig?.appRelease || DEFAULT_RELEASE_NOTES;
   const androidUpdateAvailable = isAndroidUpdateAvailable(installedVersionInfo, activeRelease);
@@ -1093,7 +1162,12 @@ export default function App() {
         onOpenDonation={() => setShowDonation(true)}
         donationEnabled={publicConfig?.donation?.enabled !== false}
         onStartTutorial={handleStartTutorial}
-        onDeleteAccount={() => setShowDeleteAccount(true)}
+        onOpenProfile={() => setShowProfileModal(true)}
+        notifications={isAuthenticated ? notifications : []}
+        unreadNotifications={isAuthenticated ? unreadNotifications : 0}
+        onMarkNotificationsRead={handleMarkNotificationsRead}
+        onNotificationClick={handleNotificationClick}
+        onRefreshNotifications={refreshNotifications}
       />
       )}
 
@@ -1351,6 +1425,12 @@ export default function App() {
         onShowCookies={() => setShowLegal('cookies')}
       />
 
+      <ProfileModal
+        isOpen={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        onDeleteAccount={() => setShowDeleteAccount(true)}
+      />
+
       <AccountDeleteModal
         isOpen={showDeleteAccount}
         onClose={() => setShowDeleteAccount(false)}
@@ -1364,6 +1444,7 @@ export default function App() {
           showLegal ||
           showFaq ||
           showDonation ||
+          showProfileModal ||
           dailyReminderOpen ||
           showRiskZoneModal ||
           releaseModal.open ||
@@ -1567,8 +1648,17 @@ export default function App() {
       {/* Community & Forum Secondary Screen */}
       <CommunityHub
         isOpen={showCommunity}
-        onClose={() => setShowCommunity(false)}
+        onClose={() => {
+          setShowCommunity(false);
+          setCommunityInitialPostId(null);
+        }}
         routes={routes}
+        initialPostId={communityInitialPostId}
+        onClearInitialPost={() => setCommunityInitialPostId(null)}
+        onOpenProfile={() => {
+          setShowCommunity(false);
+          setShowProfileModal(true);
+        }}
         onRequireLogin={() => handleOpenLogin('capture')}
         onSelectRouteFromForum={(routeId) => {
           const found = routes.find((r) => r._id === routeId);

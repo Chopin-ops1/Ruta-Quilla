@@ -318,8 +318,19 @@ app.get('/api/health', (req, res) => {
 // ============================================
 const clientDistIndex = path.join(__dirname, '..', 'client', 'dist', 'index.html');
 if (process.env.NODE_ENV === 'production' && fs.existsSync(clientDistIndex)) {
-  app.use(express.static(path.join(__dirname, '..', 'client', 'dist')));
+  app.use(express.static(path.join(__dirname, '..', 'client', 'dist'), {
+    setHeaders: (res, filePath) => {
+      if (/[\\/](assets)[\\/]/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      } else if (/[\\/](media|audio)[\\/]/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'public, max-age=604800');
+      } else if (filePath.endsWith('.html') || filePath.endsWith('.apk')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  }));
   app.get('*', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(clientDistIndex);
   });
 } else {

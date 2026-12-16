@@ -5,13 +5,13 @@
  */
 
 import { useState, useRef, useEffect } from 'react';
+import { motion as Motion, AnimatePresence } from 'motion/react';
 import {
-  User,
-  Crown,
-  LogOut,
+  Bell,
   Menu,
   X,
   ChevronDown,
+  ChevronRight,
   Shield,
   Sun,
   Moon,
@@ -27,13 +27,18 @@ import {
   Heart,
   MoreHorizontal,
   Compass,
-  Trash2,
+  SlidersHorizontal,
+  CheckCheck,
+  LogOut,
+  Pencil,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { isNativeApp } from '../utils/platform';
 import { isSoundMuted, toggleSoundMuted, fxTap } from '../utils/soundAndHaptics';
+import { VOICE_OPTIONS, getVoiceProfile, setVoiceProfile, speak } from '../utils/voiceGuide';
 import { mapsAPI } from '../services/api';
+import { UserAvatar, StyledUserName } from './UserAvatar';
 
 const InstagramIcon = ({ size = 14 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -58,6 +63,16 @@ const menuRowStyle = {
   textDecoration: 'none',
 };
 
+function formatNotifAge(dateStr) {
+  const diff = Math.max(0, Date.now() - new Date(dateStr).getTime());
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'ahora';
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h`;
+  return `${Math.floor(hrs / 24)}d`;
+}
+
 export default function Header({
   onLoginClick,
   onMenuToggle,
@@ -76,7 +91,12 @@ export default function Header({
   onOpenDonation,
   donationEnabled = true,
   onStartTutorial,
-  onDeleteAccount,
+  onOpenProfile,
+  notifications = [],
+  unreadNotifications = 0,
+  onMarkNotificationsRead,
+  onNotificationClick,
+  onRefreshNotifications,
 }) {
   const { user, isAuthenticated, isPremium, logout, remainingFreeSearches, maxFreeSearches, publicConfig } = useAuth();
   const { isDark, toggleTheme } = useTheme();
@@ -85,10 +105,14 @@ export default function Header({
   const instagramHandle = publicConfig?.dailyReminder?.instagramHandle || '@ruta.quilla';
 
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [openMenuCategory, setOpenMenuCategory] = useState(null);
+  const [activeVoiceId, setActiveVoiceId] = useState(() => getVoiceProfile());
   const [showGuestMenu, setShowGuestMenu] = useState(false);
   const [soundMuted, setSoundMuted] = useState(() => isSoundMuted());
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const menuRef = useRef(null);
+  const notifRef = useRef(null);
   const guestMenuRef = useRef(null);
 
   useEffect(() => {
@@ -106,6 +130,9 @@ export default function Header({
     function handleClick(e) {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setShowUserMenu(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setShowNotifs(false);
       }
       if (guestMenuRef.current && !guestMenuRef.current.contains(e.target)) {
         setShowGuestMenu(false);
@@ -682,342 +709,613 @@ export default function Header({
           </div>
         )}
 
-        {/* Cuenta / Botón principal Ingresar */}
+        {/* Notificaciones + Cuenta / Botón principal Ingresar */}
         {isAuthenticated ? (
-          <div ref={menuRef} style={{ position: 'relative' }}>
-            <button
-              onClick={() => setShowUserMenu((v) => !v)}
-              id="user-menu-btn"
-              className="px-2 sm:px-2.5 sm:pl-1.5"
-              style={{
-                height: 34,
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                borderRadius: 9,
-                background: 'var(--bg-card)',
-                border: `1px solid ${showUserMenu ? 'var(--brand)' : 'var(--border-color)'}`,
-                cursor: 'pointer',
-                transition: 'border-color 0.15s ease, background 0.15s ease',
-              }}
-            >
-              <div
+          <div className="flex items-center gap-1.5">
+            {/* Campana compacta de notificaciones in-app */}
+            <div ref={notifRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                id="notifications-bell-btn"
+                onClick={() => {
+                  fxTap();
+                  setShowUserMenu(false);
+                  const nextOpen = !showNotifs;
+                  setShowNotifs(nextOpen);
+                  if (nextOpen) onRefreshNotifications?.();
+                }}
+                aria-label="Notificaciones"
+                title="Notificaciones"
+                className="rq-icon-btn"
                 style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 6,
-                  flexShrink: 0,
-                  background: isPremium ? 'var(--brand)' : 'var(--bg-surface)',
-                  border: isPremium ? 'none' : '1px solid var(--border-color)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  position: 'relative',
+                  width: 34,
+                  height: 34,
+                  borderRadius: 9,
+                  borderColor: showNotifs ? 'var(--brand)' : 'var(--border-color)',
+                  color: unreadNotifications > 0 ? 'var(--brand)' : 'var(--text-primary)',
                 }}
               >
-                {isPremium ? <Crown size={12} color="var(--brand-ink)" /> : <User size={12} color="var(--text-secondary)" />}
-              </div>
+                <Bell size={15} />
+                {unreadNotifications > 0 && (
+                  <span
+                    className="font-mono tabular-nums"
+                    style={{
+                      position: 'absolute',
+                      top: -4,
+                      right: -4,
+                      minWidth: 16,
+                      height: 16,
+                      padding: '0 4px',
+                      borderRadius: 999,
+                      background: 'var(--carnaval)',
+                      color: '#FFFFFF',
+                      border: '1.5px solid var(--bg-card)',
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      lineHeight: 1,
+                    }}
+                  >
+                    {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                  </span>
+                )}
+              </button>
 
-              {hasAndroidUpdate && (
-                <span
-                  aria-label="Actualización disponible"
+              {showNotifs && (
+                <div
+                  className="animate-fade-in rq-sheet"
                   style={{
                     position: 'absolute',
-                    top: -3,
-                    right: -3,
-                    width: 9,
-                    height: 9,
-                    borderRadius: '50%',
-                    background: 'var(--mangle)',
-                    border: '2px solid var(--bg-card)',
+                    right: -44,
+                    top: 'calc(100% + 8px)',
+                    width: 'min(312px, calc(100vw - 24px))',
+                    borderRadius: 14,
+                    overflow: 'hidden',
+                    background: 'var(--bg-card)',
+                    zIndex: 1200,
                   }}
-                />
-              )}
-
-              <div className="hidden sm:block" style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.15 }}>
-                  {user?.name?.split(' ')[0]}
-                </div>
-                {isPremium && (
-                  <div className="font-mono" style={{ fontSize: 8.5, color: 'var(--brand)', fontWeight: 700, letterSpacing: '0.05em' }}>
-                    QUILLA-PASS
-                  </div>
-                )}
-              </div>
-              <ChevronDown
-                size={13}
-                color="var(--text-muted)"
-                style={{ transition: 'transform 0.18s', transform: showUserMenu ? 'rotate(180deg)' : 'none' }}
-              />
-            </button>
-
-            {showUserMenu && (
-              <div
-                className="animate-fade-in rq-sheet"
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: 'calc(100% + 8px)',
-                  width: 242,
-                  borderRadius: 12,
-                  overflow: 'hidden',
-                  background: 'var(--bg-card)',
-                }}
-              >
-                <div style={{ padding: '14px 14px 12px', borderBottom: '1px solid var(--border-color)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div
-                      style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 8,
-                        background: isPremium ? 'var(--brand)' : 'var(--bg-surface)',
-                        border: '1px solid var(--border-color)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {isPremium ? <Crown size={16} color="var(--brand-ink)" /> : <User size={16} color="var(--text-secondary)" />}
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {user?.name}
-                      </p>
-                      <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '1px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {user?.email}
-                      </p>
-                    </div>
-                  </div>
-
+                >
                   <div
                     style={{
-                      marginTop: 10,
-                      padding: '6px 10px',
-                      borderRadius: 7,
+                      padding: '10px 13px',
+                      borderBottom: '1px solid var(--border-color)',
                       background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-color)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
+                      gap: 8,
                     }}
                   >
-                    <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Contribuciones</span>
-                    <span className="tabular-nums" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--mangle)' }}>
-                      {user?.contributions || 0}
+                    <span className="font-display text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                      Notificaciones
                     </span>
+                    {unreadNotifications > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          fxTap();
+                          onMarkNotificationsRead?.({ all: true });
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold"
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--caribe)',
+                          cursor: 'pointer',
+                          padding: 0,
+                        }}
+                      >
+                        <CheckCheck size={12} /> Marcar leídas
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+                    {notifications.length === 0 ? (
+                      <div className="px-4 py-6 text-center">
+                        <Bell size={22} color="var(--text-muted)" style={{ margin: '0 auto 6px', opacity: 0.65 }} />
+                        <p className="m-0 text-[12px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                          Sin notificaciones nuevas
+                        </p>
+                        <p className="m-0 mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                          Aquí verás respuestas en el foro, menciones y avisos importantes.
+                        </p>
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <button
+                          key={n._id}
+                          type="button"
+                          onClick={() => {
+                            fxTap();
+                            setShowNotifs(false);
+                            onNotificationClick?.(n);
+                          }}
+                          className="w-full text-left flex items-start gap-2.5 px-3 py-2.5"
+                          style={{
+                            border: 'none',
+                            borderBottom: '1px solid var(--border-color)',
+                            background: n.isRead ? 'transparent' : 'color-mix(in srgb, var(--brand) 8%, transparent)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <UserAvatar avatar={n.actorAvatar} name={n.actorName || 'R'} size={30} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span
+                                className="text-[12px] font-semibold truncate"
+                                style={{ color: 'var(--text-primary)' }}
+                              >
+                                {n.title}
+                              </span>
+                              <span className="text-[10px] font-mono flex-shrink-0" style={{ color: 'var(--text-muted)' }}>
+                                {formatNotifAge(n.createdAt)}
+                              </span>
+                            </div>
+                            {n.body && (
+                              <p
+                                className="m-0 mt-0.5 text-[11px] line-clamp-2"
+                                style={{ color: 'var(--text-secondary)' }}
+                              >
+                                {n.body}
+                              </p>
+                            )}
+                          </div>
+                          {!n.isRead && (
+                            <span
+                              style={{
+                                width: 7,
+                                height: 7,
+                                borderRadius: '50%',
+                                background: 'var(--caribe)',
+                                marginTop: 6,
+                                flexShrink: 0,
+                              }}
+                            />
+                          )}
+                        </button>
+                      ))
+                    )}
                   </div>
                 </div>
+              )}
+            </div>
 
-                {onAdminClick && (
+            <div ref={menuRef} style={{ position: 'relative' }}>
+              <button
+                onClick={() => {
+                  fxTap();
+                  setShowNotifs(false);
+                  setShowUserMenu((v) => !v);
+                }}
+                id="user-menu-btn"
+                className="px-1.5 sm:px-2 sm:pl-1.5"
+                style={{
+                  height: 34,
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  borderRadius: 9,
+                  background: 'var(--bg-card)',
+                  border: `1px solid ${showUserMenu ? 'var(--brand)' : 'var(--border-color)'}`,
+                  cursor: 'pointer',
+                  transition: 'border-color 0.15s ease, background 0.15s ease',
+                }}
+              >
+                <UserAvatar user={user} size={24} radius={7} />
+
+                {hasAndroidUpdate && (
+                  <span
+                    aria-label="Actualización disponible"
+                    style={{
+                      position: 'absolute',
+                      top: -3,
+                      right: -3,
+                      width: 9,
+                      height: 9,
+                      borderRadius: '50%',
+                      background: 'var(--mangle)',
+                      border: '2px solid var(--bg-card)',
+                    }}
+                  />
+                )}
+
+                <div className="hidden sm:block" style={{ textAlign: 'left' }}>
+                  <StyledUserName
+                    name={user?.name?.split(' ')[0]}
+                    color={user?.nameColor}
+                    style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.15, display: 'block' }}
+                  />
+                  {isPremium && (
+                    <div className="font-mono" style={{ fontSize: 8.5, color: 'var(--brand)', fontWeight: 700, letterSpacing: '0.05em' }}>
+                      QUILLA-PASS
+                    </div>
+                  )}
+                </div>
+                <ChevronDown
+                  size={13}
+                  color="var(--text-muted)"
+                  style={{ transition: 'transform 0.18s', transform: showUserMenu ? 'rotate(180deg)' : 'none' }}
+                />
+              </button>
+
+              {showUserMenu && (
+                <div
+                  className="animate-fade-in rq-sheet"
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: 'calc(100% + 8px)',
+                    width: 266,
+                    maxHeight: 'calc(100dvh - 74px)',
+                    overflowY: 'auto',
+                    borderRadius: 14,
+                    background: 'var(--bg-card)',
+                  }}
+                >
+                  {/* Cabecera compacta de perfil */}
+                  <div style={{ padding: '12px 13px', borderBottom: '1px solid var(--border-color)', background: 'var(--bg-surface)' }}>
+                    <div className="flex items-center gap-2.5">
+                      <UserAvatar
+                        user={user}
+                        size={40}
+                        onClick={() => {
+                          fxTap();
+                          setShowUserMenu(false);
+                          onOpenProfile?.();
+                        }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <StyledUserName
+                          name={user?.name}
+                          color={user?.nameColor}
+                          className="font-display text-[13.5px] font-bold block truncate"
+                        />
+                        <p className="text-[11px] m-0 truncate" style={{ color: 'var(--text-muted)' }}>
+                          {user?.profileTitle ? `${user.profileTitle} · ` : ''}
+                          {user?.email}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <span
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-semibold tabular-nums"
+                        style={{
+                          background: 'var(--bg-card)',
+                          border: '1px solid var(--border-color)',
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        <span>Nivel {user?.level || 1}</span>
+                        <span>·</span>
+                        <span style={{ color: 'var(--mangle)', fontWeight: 700 }}>{user?.contributions || 0} aportes</span>
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          fxTap();
+                          setShowUserMenu(false);
+                          onOpenProfile?.();
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold"
+                        style={{
+                          background: 'color-mix(in srgb, var(--brand) 16%, transparent)',
+                          border: '1px solid color-mix(in srgb, var(--brand) 38%, transparent)',
+                          color: 'var(--text-primary)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Pencil size={10.5} color="var(--brand)" /> Mi perfil
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Capa 1: Accesos principales (siempre visibles, altura compacta) */}
+                  {onAdminClick && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        fxTap();
+                        setShowUserMenu(false);
+                        onAdminClick();
+                      }}
+                      style={{ ...menuRowStyle, color: 'var(--brand)', fontWeight: 600 }}
+                    >
+                      <Shield size={14} /> Panel de administración
+                    </button>
+                  )}
+
+                  {onOpenCommunity && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        fxTap();
+                        setShowUserMenu(false);
+                        onOpenCommunity();
+                      }}
+                      style={{ ...menuRowStyle, color: 'var(--text-primary)', fontWeight: 600 }}
+                    >
+                      <MessageSquare size={14} color="var(--brand)" /> Comunidad y Foro
+                    </button>
+                  )}
+
+                  {onOpenChangelog && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        fxTap();
+                        setShowUserMenu(false);
+                        onOpenChangelog();
+                      }}
+                      style={{
+                        ...menuRowStyle,
+                        justifyContent: 'space-between',
+                        background: hasAndroidUpdate ? 'var(--mangle-soft)' : 'transparent',
+                        color: hasAndroidUpdate ? 'var(--mangle)' : 'var(--text-secondary)',
+                        fontWeight: hasAndroidUpdate ? 700 : 500,
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+                        <Sparkles size={14} />
+                        {hasAndroidUpdate ? 'Actualizar app disponible' : `Novedades · v${appVersion}`}
+                      </span>
+                      {hasAndroidUpdate && (
+                        <span className="font-mono" style={{ fontSize: 9.5, fontWeight: 800 }}>
+                          NUEVA
+                        </span>
+                      )}
+                    </button>
+                  )}
+
+                  {/* Capa 2: Categoría Preferencias (acordeón) */}
                   <button
                     type="button"
                     onClick={() => {
                       fxTap();
-                      setShowUserMenu(false);
-                      onAdminClick();
-                    }}
-                    style={{ ...menuRowStyle, color: 'var(--brand)', fontWeight: 600 }}
-                  >
-                    <Shield size={14} /> Panel de administración
-                  </button>
-                )}
-
-                {onOpenChangelog && (
-                  <button
-                    onClick={() => {
-                      fxTap();
-                      setShowUserMenu(false);
-                      onOpenChangelog();
+                      setOpenMenuCategory((prev) => (prev === 'prefs' ? null : 'prefs'));
                     }}
                     style={{
                       ...menuRowStyle,
                       justifyContent: 'space-between',
-                      background: hasAndroidUpdate ? 'var(--mangle-soft)' : 'transparent',
-                      color: hasAndroidUpdate ? 'var(--mangle)' : 'var(--text-secondary)',
-                      fontWeight: hasAndroidUpdate ? 700 : 500,
+                      fontWeight: 600,
+                      color: openMenuCategory === 'prefs' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                      background: openMenuCategory === 'prefs' ? 'var(--bg-surface)' : 'transparent',
                     }}
                   >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-                      <Sparkles size={14} />
-                      {hasAndroidUpdate ? 'Actualizar app disponible' : `Novedades · v${appVersion}`}
+                    <span className="inline-flex items-center gap-2">
+                      <SlidersHorizontal size={14} color="var(--caribe)" /> Preferencias y voz
                     </span>
-                    {hasAndroidUpdate && (
-                      <span className="font-mono" style={{ fontSize: 9.5, fontWeight: 800 }}>
-                        NUEVA
-                      </span>
+                    <ChevronRight
+                      size={14}
+                      style={{
+                        transition: 'transform 0.18s',
+                        transform: openMenuCategory === 'prefs' ? 'rotate(90deg)' : 'none',
+                      }}
+                    />
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {openMenuCategory === 'prefs' && (
+                      <Motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.18 }}
+                        style={{ overflow: 'hidden', background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-color)' }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextMuted = toggleSoundMuted();
+                            setSoundMuted(nextMuted);
+                            if (!nextMuted) fxTap();
+                          }}
+                          style={{ ...menuRowStyle, padding: '8.5px 16px', justifyContent: 'space-between', borderBottom: '1px solid var(--border-color)' }}
+                        >
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                            {soundMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                            Sonidos de la app
+                          </span>
+                          <span className="font-mono" style={{ fontSize: 10, color: soundMuted ? 'var(--text-muted)' : 'var(--mangle)', fontWeight: 700 }}>
+                            {soundMuted ? 'OFF' : 'ON'}
+                          </span>
+                        </button>
+
+                        <div style={{ padding: '8px 14px 10px' }}>
+                          <span className="block text-[10.5px] font-semibold mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                            Voz de navegación
+                          </span>
+                          <div className="flex gap-1.5">
+                            {VOICE_OPTIONS.map((v) => {
+                              const active = activeVoiceId === v.id;
+                              return (
+                                <button
+                                  key={v.id}
+                                  type="button"
+                                  onClick={() => {
+                                    fxTap();
+                                    setVoiceProfile(v.id);
+                                    setActiveVoiceId(v.id);
+                                    speak(`Hola, soy ${v.shortLabel}. Te guiaré en tu ruta.`, { interrupt: true, clipKey: 'voice_test' });
+                                  }}
+                                  className="flex-1 py-1 rounded-lg text-[11px] font-bold"
+                                  style={{
+                                    cursor: 'pointer',
+                                    background: active ? 'var(--plate-bg)' : 'var(--bg-card)',
+                                    color: active ? 'var(--plate-fg)' : 'var(--text-secondary)',
+                                    border: `1px solid ${active ? 'var(--brand)' : 'var(--border-color)'}`,
+                                  }}
+                                >
+                                  {v.shortLabel}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </Motion.div>
                     )}
-                  </button>
-                )}
+                  </AnimatePresence>
 
-                {onOpenCommunity && (
-                  <button
-                    type="button"
-                    className="flex md:hidden"
-                    onClick={() => {
-                      fxTap();
-                      setShowUserMenu(false);
-                      onOpenCommunity();
-                    }}
-                    style={{ ...menuRowStyle, color: 'var(--text-primary)', fontWeight: 600 }}
-                  >
-                    <MessageSquare size={14} color="var(--brand)" />
-                    Comunidad y Foro
-                  </button>
-                )}
-
-                {!isNativeApp() && (
-                  <a
-                    href="/downloads/RutaQuilla.apk"
-                    download="RutaQuilla.apk"
-                    className="flex md:hidden"
-                    onClick={(e) => {
-                      fxTap();
-                      setShowUserMenu(false);
-                      if (typeof onDownloadAndroid === 'function') {
-                        e.preventDefault();
-                        onDownloadAndroid();
-                      }
-                    }}
-                    style={{ ...menuRowStyle, color: 'var(--brand)', fontWeight: 600 }}
-                  >
-                    <Smartphone size={14} />
-                    Descargar App Android
-                  </a>
-                )}
-
-                <a
-                  href={instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex lg:hidden"
-                  onClick={() => {
-                    mapsAPI.trackEvent('instagram_click');
-                    setShowUserMenu(false);
-                  }}
-                  style={menuRowStyle}
-                >
-                  <InstagramIcon size={14} />
-                  Instagram ({instagramHandle})
-                </a>
-
-                <button
-                  onClick={() => {
-                    const nextMuted = toggleSoundMuted();
-                    setSoundMuted(nextMuted);
-                    if (!nextMuted) fxTap();
-                  }}
-                  style={{ ...menuRowStyle, justifyContent: 'space-between' }}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-                    {soundMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                    Sonidos de la app
-                  </span>
-                  <span className="font-mono" style={{ fontSize: 10, color: soundMuted ? 'var(--text-muted)' : 'var(--mangle)', fontWeight: 700 }}>
-                    {soundMuted ? 'OFF' : 'ON'}
-                  </span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    onShowLegal?.('privacy');
-                    setShowUserMenu(false);
-                  }}
-                  style={menuRowStyle}
-                >
-                  <Shield size={14} /> Privacidad y Legal
-                </button>
-
-                {onOpenFaq && (
+                  {/* Capa 2: Categoría Ayuda y Proyecto (acordeón) */}
                   <button
                     type="button"
                     onClick={() => {
                       fxTap();
-                      setShowUserMenu(false);
-                      onOpenFaq();
+                      setOpenMenuCategory((prev) => (prev === 'help' ? null : 'help'));
                     }}
                     style={{
                       ...menuRowStyle,
-                      borderBottom: onStartTutorial || (donationEnabled && onOpenDonation) ? '1px solid var(--border-color)' : 'none',
+                      justifyContent: 'space-between',
+                      fontWeight: 600,
+                      color: openMenuCategory === 'help' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                      background: openMenuCategory === 'help' ? 'var(--bg-surface)' : 'transparent',
+                      borderBottom: 'none',
                     }}
                   >
-                    <HelpCircle size={14} color="var(--caribe)" /> Preguntas frecuentes
+                    <span className="inline-flex items-center gap-2">
+                      <HelpCircle size={14} color="var(--mangle)" /> Ayuda y proyecto
+                    </span>
+                    <ChevronRight
+                      size={14}
+                      style={{
+                        transition: 'transform 0.18s',
+                        transform: openMenuCategory === 'help' ? 'rotate(90deg)' : 'none',
+                      }}
+                    />
                   </button>
-                )}
 
-                {onStartTutorial && (
+                  <AnimatePresence initial={false}>
+                    {openMenuCategory === 'help' && (
+                      <Motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.18 }}
+                        style={{ overflow: 'hidden', background: 'var(--bg-surface)', borderTop: '1px solid var(--border-color)' }}
+                      >
+                        {onStartTutorial && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              fxTap();
+                              setShowUserMenu(false);
+                              onStartTutorial();
+                            }}
+                            style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12 }}
+                          >
+                            <Compass size={13} color="var(--brand)" /> Tutorial interactivo
+                          </button>
+                        )}
+
+                        {onOpenFaq && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              fxTap();
+                              setShowUserMenu(false);
+                              onOpenFaq();
+                            }}
+                            style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12 }}
+                          >
+                            <HelpCircle size={13} color="var(--caribe)" /> Preguntas frecuentes
+                          </button>
+                        )}
+
+                        {donationEnabled && onOpenDonation && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              fxTap();
+                              setShowUserMenu(false);
+                              onOpenDonation();
+                            }}
+                            style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12, color: 'var(--mangle)', fontWeight: 600 }}
+                          >
+                            <Heart size={13} /> Apoyar el proyecto
+                          </button>
+                        )}
+
+                        {!isNativeApp() && (
+                          <a
+                            href="/downloads/RutaQuilla.apk"
+                            download="RutaQuilla.apk"
+                            className="flex md:hidden"
+                            onClick={(e) => {
+                              fxTap();
+                              setShowUserMenu(false);
+                              if (typeof onDownloadAndroid === 'function') {
+                                e.preventDefault();
+                                onDownloadAndroid();
+                              }
+                            }}
+                            style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12, color: 'var(--brand)', fontWeight: 600 }}
+                          >
+                            <Smartphone size={13} /> Descargar App Android
+                          </a>
+                        )}
+
+                        <a
+                          href={instagramUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => {
+                            mapsAPI.trackEvent('instagram_click');
+                            setShowUserMenu(false);
+                          }}
+                          style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12 }}
+                        >
+                          <InstagramIcon size={13} /> Instagram ({instagramHandle})
+                        </a>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onShowLegal?.('privacy');
+                            setShowUserMenu(false);
+                          }}
+                          style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12, borderBottom: 'none' }}
+                        >
+                          <Shield size={13} /> Privacidad y Legal
+                        </button>
+                      </Motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {/* Pie limpio de sesión */}
                   <button
                     type="button"
                     onClick={() => {
-                      fxTap();
+                      logout();
                       setShowUserMenu(false);
-                      onStartTutorial();
                     }}
+                    id="logout-btn"
                     style={{
-                      ...menuRowStyle,
-                      borderBottom: donationEnabled && onOpenDonation ? '1px solid var(--border-color)' : 'none',
+                      width: '100%',
+                      padding: '10.5px 14px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 9,
+                      border: 'none',
+                      borderTop: '1px solid var(--border-color)',
+                      background: 'transparent',
+                      color: 'var(--carnaval)',
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      textAlign: 'left',
                     }}
                   >
-                    <Compass size={14} color="var(--brand)" /> Tutorial interactivo
+                    <LogOut size={14} /> Cerrar sesión
                   </button>
-                )}
-
-                {donationEnabled && onOpenDonation && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      fxTap();
-                      setShowUserMenu(false);
-                      onOpenDonation();
-                    }}
-                    style={{ ...menuRowStyle, color: 'var(--mangle)', fontWeight: 600 }}
-                  >
-                    <Heart size={14} /> Apoyar el proyecto
-                  </button>
-                )}
-
-                {user?.role !== 'admin' && onDeleteAccount && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      fxTap();
-                      setShowUserMenu(false);
-                      onDeleteAccount();
-                    }}
-                    style={{ ...menuRowStyle, color: 'var(--text-muted)', borderBottom: 'none' }}
-                  >
-                    <Trash2 size={14} /> Eliminar mi cuenta
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    logout();
-                    setShowUserMenu(false);
-                  }}
-                  id="logout-btn"
-                  style={{
-                    width: '100%',
-                    padding: '11px 14px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 9,
-                    border: 'none',
-                    borderTop: '1px solid var(--border-color)',
-                    background: 'transparent',
-                    color: 'var(--carnaval)',
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <LogOut size={14} /> Cerrar sesión
-                </button>
-              </div>
-            )}
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <button

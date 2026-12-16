@@ -1,3 +1,4 @@
+import { useRef, useMemo } from 'react';
 import {
   ArrowLeft,
   ThumbsUp,
@@ -7,8 +8,12 @@ import {
   Trash2,
   BusFront,
   Loader2,
+  CornerDownRight,
+  Award,
+  X,
 } from 'lucide-react';
 import { getCategoryMeta, formatRelativeTime } from './communityMeta';
+import { UserAvatar, StyledUserName } from '../UserAvatar';
 
 export default function ForumThreadDetail({
   post,
@@ -19,6 +24,12 @@ export default function ForumThreadDetail({
   replyText,
   onReplyTextChange,
   replySending,
+  replyTarget = null,
+  onSelectReplyTarget,
+  onClearReplyTarget,
+  onToggleReplyUpvote,
+  onToggleVerifiedReply,
+  onOpenUserProfile,
   onBack,
   onSendReply,
   onToggleUpvote,
@@ -29,11 +40,252 @@ export default function ForumThreadDetail({
   onSelectRoute,
   onRequireLogin,
 }) {
+  const composerRef = useRef(null);
   const cat = getCategoryMeta(post.category);
   const canModerate = Boolean(
     isAdmin || (viewerId && String(post.authorId) === String(viewerId))
   );
-  const replies = Array.isArray(post.replies) ? post.replies : [];
+
+  const { topReplies, childrenByParent } = useMemo(() => {
+    const raw = Array.isArray(post.replies) ? post.replies : [];
+    const idSet = new Set(raw.map((r) => String(r._id)));
+    const roots = [];
+    const childMap = new Map();
+
+    for (const r of raw) {
+      const pid = r.parentReplyId ? String(r.parentReplyId) : null;
+      if (pid && idSet.has(pid) && pid !== String(r._id)) {
+        const list = childMap.get(pid) || [];
+        list.push(r);
+        childMap.set(pid, list);
+      } else {
+        roots.push(r);
+      }
+    }
+
+    if (post.verifiedReplyId) {
+      const vId = String(post.verifiedReplyId);
+      roots.sort((a, b) => {
+        if (String(a._id) === vId) return -1;
+        if (String(b._id) === vId) return 1;
+        return 0;
+      });
+    }
+
+    return { topReplies: roots, childrenByParent: childMap };
+  }, [post.replies, post.verifiedReplyId]);
+
+  const replyCount = Array.isArray(post.replies) ? post.replies.length : 0;
+
+  const focusReplyComposer = (reply) => {
+    onSelectReplyTarget?.(reply);
+    setTimeout(() => composerRef.current?.focus(), 40);
+  };
+
+  const renderReplyCard = (r, isChild = false) => {
+    const canDelReply = Boolean(
+      isAdmin || (viewerId && String(r.authorId) === String(viewerId))
+    );
+    const isVerified = post.verifiedReplyId && String(post.verifiedReplyId) === String(r._id);
+
+    return (
+      <div
+        key={r._id}
+        style={{
+          padding: isChild ? '9px 11px' : '11px 12px',
+          borderRadius: 10,
+          background: isVerified
+            ? 'color-mix(in srgb, var(--mangle) 10%, var(--bg-surface))'
+            : 'var(--bg-surface)',
+          border: `1px solid ${isVerified ? 'rgba(31, 157, 107, 0.48)' : 'var(--border-color)'}`,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            marginBottom: 5,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              if (r.authorId) onOpenUserProfile?.(r.authorId);
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: r.authorId ? 'pointer' : 'default',
+              minWidth: 0,
+            }}
+          >
+            <UserAvatar
+              avatar={r.authorAvatar}
+              name={r.authorName}
+              frame={r.authorAvatarFrame}
+              size={isChild ? 22 : 25}
+              radius={7}
+            />
+            <StyledUserName
+              name={r.authorName}
+              color={r.authorNameColor}
+              className="truncate"
+              style={{ fontSize: 12, fontWeight: 700 }}
+            />
+            {r.authorLevel > 1 && (
+              <span
+                className="font-mono"
+                style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--text-muted)', flexShrink: 0 }}
+              >
+                Nv.{r.authorLevel}
+              </span>
+            )}
+            <span style={{ fontSize: 10.5, color: 'var(--text-muted)', flexShrink: 0 }}>
+              · {formatRelativeTime(r.createdAt)}
+            </span>
+          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+            {isVerified && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 3,
+                  fontSize: 9.5,
+                  fontWeight: 700,
+                  color: 'var(--mangle)',
+                  background: 'var(--mangle-soft)',
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                }}
+              >
+                <Award size={10} /> Verificada
+              </span>
+            )}
+            {canDelReply && (
+              <button
+                type="button"
+                onClick={() => onDeleteReply(r._id)}
+                aria-label="Eliminar respuesta"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                  padding: 2,
+                }}
+              >
+                <Trash2 size={12} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {isChild && r.replyToAuthorName && (
+          <div
+            style={{
+              fontSize: 10.5,
+              color: 'var(--caribe)',
+              fontWeight: 600,
+              marginBottom: 3,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <CornerDownRight size={10} /> Respondiendo a {r.replyToAuthorName}
+          </div>
+        )}
+
+        <p
+          style={{
+            margin: '0 0 8px',
+            fontSize: 12.5,
+            color: 'var(--text-secondary)',
+            lineHeight: 1.48,
+            whiteSpace: 'pre-wrap',
+          }}
+        >
+          {r.body}
+        </p>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => onToggleReplyUpvote?.(r._id)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              padding: '3px 8px',
+              borderRadius: 999,
+              border: `1px solid ${r.hasUpvoted ? 'rgba(59, 139, 240, 0.45)' : 'var(--border-color)'}`,
+              background: r.hasUpvoted ? 'rgba(59, 139, 240, 0.14)' : 'var(--bg-card)',
+              color: r.hasUpvoted ? 'var(--caribe)' : 'var(--text-muted)',
+              fontSize: 10.5,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <ThumbsUp size={10} />
+            <span className="tabular-nums">{r.upvoteCount || 0}</span>
+          </button>
+
+          {isAuthenticated && (
+            <button
+              type="button"
+              onClick={() => focusReplyComposer(r)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '3px 8px',
+                borderRadius: 999,
+                border: '1px solid var(--border-color)',
+                background: 'var(--bg-card)',
+                color: 'var(--text-secondary)',
+                fontSize: 10.5,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <CornerDownRight size={10} /> Responder
+            </button>
+          )}
+
+          {canModerate && !isChild && (
+            <button
+              type="button"
+              onClick={() => onToggleVerifiedReply?.(r._id)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '3px 8px',
+                borderRadius: 999,
+                border: `1px solid ${isVerified ? 'rgba(31, 157, 107, 0.45)' : 'var(--border-color)'}`,
+                background: isVerified ? 'var(--mangle-soft)' : 'var(--bg-card)',
+                color: isVerified ? 'var(--mangle)' : 'var(--text-muted)',
+                fontSize: 10.5,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Award size={10} />
+              {isVerified ? 'Quitar verificada' : 'Marcar útil (+10 XP)'}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
@@ -173,9 +425,38 @@ export default function ForumThreadDetail({
               </span>
             )}
           </div>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-            {post.authorName} · {formatRelativeTime(post.createdAt)}
-          </span>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (post.authorId) onOpenUserProfile?.(post.authorId);
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: post.authorId ? 'pointer' : 'default',
+            }}
+          >
+            <UserAvatar
+              avatar={post.authorAvatar}
+              name={post.authorName}
+              frame={post.authorAvatarFrame}
+              size={22}
+              radius={6}
+            />
+            <StyledUserName
+              name={post.authorName}
+              color={post.authorNameColor}
+              style={{ fontSize: 11.5, fontWeight: 700 }}
+            />
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              · {formatRelativeTime(post.createdAt)}
+            </span>
+          </button>
         </div>
 
         <h3
@@ -264,94 +545,46 @@ export default function ForumThreadDetail({
           </button>
 
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            {replies.length} {replies.length === 1 ? 'respuesta' : 'respuestas'}
+            {replyCount} {replyCount === 1 ? 'respuesta' : 'respuestas'}
           </span>
         </div>
       </div>
 
-      {/* Respuestas */}
+      {/* Respuestas con hilos */}
       <div className="rq-card" style={{ padding: '14px 16px', background: 'var(--bg-card)' }}>
         <p className="rq-section-label" style={{ margin: '0 0 10px' }}>
-          Respuestas ({replies.length})
+          Respuestas ({replyCount})
         </p>
 
-        {loading && replies.length === 0 ? (
+        {loading && replyCount === 0 ? (
           <div style={{ textAlign: 'center', padding: 18 }}>
             <Loader2 size={18} className="animate-spin mx-auto" color="var(--brand)" />
           </div>
-        ) : replies.length === 0 ? (
+        ) : replyCount === 0 ? (
           <p style={{ margin: '6px 0 14px', fontSize: 12.5, color: 'var(--text-muted)' }}>
             Sé el primero en aportar una respuesta útil (+5 XP).
           </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
-            {replies.map((r) => {
-              const canDelReply = Boolean(
-                isAdmin || (viewerId && String(r.authorId) === String(viewerId))
-              );
+            {topReplies.map((root) => {
+              const nested = childrenByParent.get(String(root._id)) || [];
               return (
-                <div
-                  key={r._id}
-                  style={{
-                    padding: '10px 12px',
-                    borderRadius: 9,
-                    background: 'var(--bg-surface)',
-                    border: '1px solid var(--border-color)',
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                      marginBottom: 4,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {r.authorName}
-                      </span>
-                      {r.authorLevel > 1 && (
-                        <span
-                          className="font-mono"
-                          style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--text-muted)' }}
-                        >
-                          Nv.{r.authorLevel}
-                        </span>
-                      )}
-                      <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                        · {formatRelativeTime(r.createdAt)}
-                      </span>
+                <div key={root._id} style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                  {renderReplyCard(root, false)}
+                  {nested.length > 0 && (
+                    <div
+                      style={{
+                        marginLeft: 14,
+                        paddingLeft: 11,
+                        borderLeft: '2px solid color-mix(in srgb, var(--caribe) 35%, var(--border-color))',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 7,
+                      }}
+                    >
+                      {nested.map((child) => renderReplyCard(child, true))}
                     </div>
-                    {canDelReply && (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteReply(r._id)}
-                        aria-label="Eliminar respuesta"
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: 'var(--text-muted)',
-                          cursor: 'pointer',
-                          padding: 2,
-                        }}
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    )}
-                  </div>
-                  <p
-                    style={{
-                      margin: 0,
-                      fontSize: 12.5,
-                      color: 'var(--text-secondary)',
-                      lineHeight: 1.45,
-                      whiteSpace: 'pre-wrap',
-                    }}
-                  >
-                    {r.body}
-                  </p>
+                  )}
                 </div>
               );
             })}
@@ -361,10 +594,45 @@ export default function ForumThreadDetail({
         {/* Compositor de respuesta */}
         {isAuthenticated ? (
           <form onSubmit={onSendReply} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {replyTarget && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '6px 10px',
+                  borderRadius: 8,
+                  background: 'color-mix(in srgb, var(--caribe) 12%, var(--bg-surface))',
+                  border: '1px solid rgba(59, 139, 240, 0.3)',
+                  fontSize: 11.5,
+                  color: 'var(--caribe)',
+                  fontWeight: 600,
+                }}
+              >
+                <span className="inline-flex items-center gap-1.5 truncate">
+                  <CornerDownRight size={12} /> Respondiendo a {replyTarget.authorName}
+                </span>
+                <button
+                  type="button"
+                  onClick={onClearReplyTarget}
+                  aria-label="Cancelar respuesta dirigida"
+                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 2 }}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            )}
+
             <textarea
+              ref={composerRef}
               value={replyText}
               onChange={(e) => onReplyTextChange(e.target.value)}
-              placeholder="Escribe tu respuesta o consejo para la comunidad..."
+              placeholder={
+                replyTarget
+                  ? `Escribe tu respuesta para ${replyTarget.authorName}...`
+                  : 'Escribe tu respuesta o consejo para la comunidad...'
+              }
               maxLength={800}
               rows={2}
               className="rq-input"

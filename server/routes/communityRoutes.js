@@ -19,6 +19,8 @@ const {
   createForumPost,
   replyForumPost,
   toggleForumUpvote,
+  toggleReplyUpvote,
+  toggleVerifiedReply,
   toggleForumResolved,
   toggleForumPinned,
   deleteForumPost,
@@ -50,6 +52,8 @@ router.get('/forum', optionalAuth, listForumPosts);
 router.get('/forum/:id', validateObjectId, optionalAuth, getForumPost);
 router.post('/forum', verifyToken, forumWriteLimiter, createForumPost);
 router.post('/forum/:id/reply', validateObjectId, verifyToken, forumWriteLimiter, replyForumPost);
+router.post('/forum/:id/reply/:replyId/upvote', validateObjectId, verifyToken, toggleReplyUpvote);
+router.patch('/forum/:id/reply/:replyId/verify', validateObjectId, verifyToken, toggleVerifiedReply);
 router.post('/forum/:id/upvote', validateObjectId, verifyToken, toggleForumUpvote);
 router.patch('/forum/:id/resolve', validateObjectId, verifyToken, toggleForumResolved);
 router.patch('/forum/:id/pin', validateObjectId, verifyToken, requireAdmin, toggleForumPinned);

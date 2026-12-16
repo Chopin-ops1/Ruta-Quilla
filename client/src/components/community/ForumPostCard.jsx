@@ -6,17 +6,19 @@ import {
   CheckCircle2,
   BusFront,
   ChevronRight,
+  Award,
 } from 'lucide-react';
 import { getCategoryMeta, formatRelativeTime } from './communityMeta';
+import { UserAvatar, StyledUserName } from '../UserAvatar';
 
-export default function ForumPostCard({ post, onOpen, onToggleUpvote, onSelectRoute }) {
+export default function ForumPostCard({
+  post,
+  onOpen,
+  onToggleUpvote,
+  onSelectRoute,
+  onOpenUserProfile,
+}) {
   const cat = getCategoryMeta(post.category);
-  const initials = (post.authorName || '?')
-    .split(' ')
-    .slice(0, 2)
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase();
 
   return (
     <Motion.article
@@ -82,7 +84,23 @@ export default function ForumPostCard({ post, onOpen, onToggleUpvote, onSelectRo
               <Pin size={10} /> Fijado
             </span>
           )}
-          {post.isResolved && (
+          {post.verifiedReplyId ? (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                fontSize: 10,
+                fontWeight: 700,
+                color: 'var(--mangle)',
+                background: 'var(--mangle-soft)',
+                borderRadius: 6,
+                padding: '2px 7px',
+              }}
+            >
+              <Award size={10} /> Verificada
+            </span>
+          ) : post.isResolved ? (
             <span
               style={{
                 display: 'inline-flex',
@@ -98,7 +116,7 @@ export default function ForumPostCard({ post, onOpen, onToggleUpvote, onSelectRo
             >
               <CheckCircle2 size={10} /> Resuelto
             </span>
-          )}
+          ) : null}
         </div>
 
         <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
@@ -181,31 +199,53 @@ export default function ForumPostCard({ post, onOpen, onToggleUpvote, onSelectRo
           borderTop: '1px solid var(--border-color)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-          <div
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: 6,
-              background: 'rgba(255, 194, 26, 0.14)',
-              border: '1px solid rgba(255, 194, 26, 0.3)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 9.5,
-              fontWeight: 800,
-              color: 'var(--fare-fg)',
-              flexShrink: 0,
-            }}
-          >
-            {initials}
-          </div>
-          <span
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (post.authorId) onOpenUserProfile?.(post.authorId);
+          }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 7,
+            minWidth: 0,
+            background: 'none',
+            border: 'none',
+            padding: 0,
+            cursor: post.authorId ? 'pointer' : 'default',
+            textAlign: 'left',
+          }}
+        >
+          <UserAvatar
+            avatar={post.authorAvatar}
+            name={post.authorName}
+            frame={post.authorAvatarFrame}
+            size={24}
+            radius={7}
+          />
+          <StyledUserName
+            name={post.authorName}
+            color={post.authorNameColor}
             className="truncate"
-            style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)' }}
-          >
-            {post.authorName}
-          </span>
+            style={{ fontSize: 11.5, fontWeight: 700 }}
+          />
+          {post.authorTitle && (
+            <span
+              className="hidden sm:inline"
+              style={{
+                fontSize: 9.5,
+                fontWeight: 700,
+                color: 'var(--brand)',
+                background: 'color-mix(in srgb, var(--brand) 14%, transparent)',
+                padding: '1px 6px',
+                borderRadius: 999,
+                flexShrink: 0,
+              }}
+            >
+              {post.authorTitle}
+            </span>
+          )}
           {post.authorLevel > 1 && (
             <span
               className="font-mono"
@@ -216,12 +256,13 @@ export default function ForumPostCard({ post, onOpen, onToggleUpvote, onSelectRo
                 background: 'var(--bg-surface)',
                 padding: '1px 5px',
                 borderRadius: 4,
+                flexShrink: 0,
               }}
             >
               Nv.{post.authorLevel}
             </span>
           )}
-        </div>
+        </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <button

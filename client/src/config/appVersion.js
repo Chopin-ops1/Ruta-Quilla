@@ -4,33 +4,33 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.7.1';
-export const LOCAL_ANDROID_VERSION_CODE = 24;
+export const LOCAL_APP_VERSION = '2.8.0';
+export const LOCAL_ANDROID_VERSION_CODE = 25;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.7.1 · Inicio vivo y notificaciones limpias',
-  summary: 'Disfruta un video fluido sin cortes y nuevas animaciones en el inicio de sesión, más notificaciones de viaje que se cierran automáticamente.',
+  title: 'RutaQuilla 2.8.0 · Perfil a tu estilo y comunidad activa',
+  summary: 'Personaliza tu foto o usa tu avatar de Google, elige color de nombre y marco, responde directamente a otros viajeros y recibe notificaciones en vivo.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
   publishedAt: '2026-12-16',
   highlights: [
     {
+      category: 'Perfil',
+      text: 'Sube tu foto de perfil, usa tu foto de Google o elige un avatar, color de nombre, marco y distintivo propios.',
+    },
+    {
+      category: 'Comunidad',
+      text: 'Responde directamente debajo de cada comentario, vota respuestas útiles, marca respuestas verificadas y visita perfiles de otros pasajeros.',
+    },
+    {
       category: 'Diseño',
-      text: 'Video de Barranquilla con loop continuo sin cortes, rutas en vivo y microanimaciones renovadas al iniciar sesión en Android y Web.',
-    },
-    {
-      category: 'Android',
-      text: 'La notificación de navegación se cierra automáticamente al llegar a tu destino o al cerrar la app, e incluye botón directo para detener.',
-    },
-    {
-      category: 'Voz',
-      text: 'Voces colombianas más claras y naturales con opción para elegir entre Ximena, Gonzalo y Salomé.',
+      text: 'Nuevo botón de notificaciones compacto y menú de usuario reorganizado por categorías para encontrar tus ajustes más rápido.',
     },
     {
       category: 'Rutas',
-      text: 'Modo GO con brújula 3D en vivo, avisos en tu recorrido y carga instantánea de rutas y paraderos.',
+      text: 'Modo GO en 3D con brújula en vivo, voces colombianas naturales y video continuo al abrir la app en Android y Web.',
     },
   ],
 };

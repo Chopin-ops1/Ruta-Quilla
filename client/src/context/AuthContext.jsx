@@ -55,13 +55,15 @@ export function AuthProvider({ children }) {
       if (res?.data) {
         setPublicConfig((prev) => ({ ...prev, ...res.data }));
       }
-    } catch (_) {
+    } catch {
       // Fallback silencioso a valores por defecto
     }
   }, []);
 
   useEffect(() => {
-    refreshPublicConfig({ force: true });
+    const bootTimer = setTimeout(() => {
+      refreshPublicConfig({ force: true });
+    }, 0);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -86,6 +88,7 @@ export function AuthProvider({ children }) {
     }
 
     return () => {
+      clearTimeout(bootTimer);
       document.removeEventListener('visibilitychange', handleVisibility);
       appStateHandle?.remove?.();
     };
@@ -276,6 +279,14 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const updateUserProfile = useCallback(async (payload) => {
+    const response = await usersAPI.updateProfile(payload);
+    if (response?.data) {
+      setUser(response.data);
+    }
+    return response;
+  }, []);
+
   /**
    * Eliminar cuenta del titular (Derecho de Supresión / Ley 1581).
    */
@@ -330,6 +341,7 @@ export function AuthProvider({ children }) {
     loginWithGoogle,
     logout,
     upgradeToPremium,
+    updateUserProfile,
     deleteAccount,
     clearError: () => setError(null),
     // Freemium
@@ -350,6 +362,7 @@ export function AuthProvider({ children }) {
 /**
  * Hook para acceder al contexto de autenticación.
  */
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {

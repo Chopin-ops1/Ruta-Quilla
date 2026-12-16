@@ -4,7 +4,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
-const { getFormToken, register, verifyEmail, verifyLogin2FA, resendCode, login, googleAuth, getProfile, upgradeToPremium, forgotPassword, resetPassword, deleteOwnAccount } = require('../controllers/userController');
+const { getFormToken, register, verifyEmail, verifyLogin2FA, resendCode, login, googleAuth, getProfile, updateProfile, getMyNotifications, markNotificationsRead, upgradeToPremium, forgotPassword, resetPassword, deleteOwnAccount } = require('../controllers/userController');
 const { verifyToken, requireAdmin } = require('../middleware/authMiddleware');
 
 const registerLimiter = rateLimit({
@@ -48,6 +48,15 @@ router.post('/google', googleAuth);
 
 // GET /api/users/profile - Perfil del usuario autenticado (protegido)
 router.get('/profile', verifyToken, getProfile);
+
+// PATCH /api/users/profile - Personalizar perfil (nombre, avatar, color, marco, bio)
+router.patch('/profile', verifyToken, updateProfile);
+
+// GET /api/users/notifications - Notificaciones in-app del usuario
+router.get('/notifications', verifyToken, getMyNotifications);
+
+// PATCH /api/users/notifications/read - Marcar notificaciones como leídas
+router.patch('/notifications/read', verifyToken, markNotificationsRead);
 
 // DELETE /api/users/me - Eliminación definitiva de cuenta por el titular (Ley 1581/2012)
 router.delete('/me', verifyToken, deleteOwnAccount);

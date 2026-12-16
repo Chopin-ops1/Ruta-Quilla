@@ -1,7 +1,8 @@
-import { Trophy, Zap, Star, Award } from 'lucide-react';
+import { Trophy, Zap, Star, Award, MapPin, Pencil } from 'lucide-react';
 import { formatRelativeTime } from './communityMeta';
+import { UserAvatar, StyledUserName } from '../UserAvatar';
 
-export function RankingTab({ data }) {
+export function RankingTab({ data, onOpenUserProfile }) {
   if (!data.length) {
     return (
       <div style={{ textAlign: 'center', padding: 30 }}>
@@ -24,22 +25,25 @@ export function RankingTab({ data }) {
   return data.map((u, i) => {
     const badge = rankBadgeStyle(u.rank);
     const barW = Math.max(8, Math.round((u.xp / maxXP) * 100));
-    const initials = (u.name || '?')
-      .split(' ')
-      .slice(0, 2)
-      .map((n) => n[0])
-      .join('')
-      .toUpperCase();
 
     return (
-      <div
-        key={u.rank}
+      <button
+        key={u._id || u.rank}
+        type="button"
+        onClick={() => {
+          if (u._id) onOpenUserProfile?.(u._id);
+        }}
         style={{
+          width: '100%',
           display: 'flex',
           alignItems: 'center',
           gap: 10,
           padding: '10px 4px',
+          border: 'none',
           borderBottom: i < data.length - 1 ? '1px solid var(--border-color)' : 'none',
+          background: 'transparent',
+          textAlign: 'left',
+          cursor: u._id ? 'pointer' : 'default',
         }}
       >
         <div
@@ -61,38 +65,21 @@ export function RankingTab({ data }) {
         >
           #{u.rank}
         </div>
-        <div
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 9,
-            flexShrink: 0,
-            background: `${u.levelColor}1E`,
-            border: `1.5px solid ${u.levelColor}55`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 12.5,
-            fontWeight: 800,
-            color: u.levelColor,
-          }}
-        >
-          {initials}
-        </div>
+        <UserAvatar
+          avatar={u.avatar}
+          name={u.name}
+          frame={u.avatarFrame}
+          size={34}
+          radius={9}
+        />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-            <span
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: 'var(--text-primary)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {u.name}
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, gap: 6 }}>
+            <StyledUserName
+              name={u.name}
+              color={u.nameColor}
+              className="truncate"
+              style={{ fontSize: 13, fontWeight: 700 }}
+            />
             <span className="tabular-nums font-mono" style={{ fontSize: 11, fontWeight: 700, color: u.levelColor, flexShrink: 0 }}>
               {u.xp} XP
             </span>
@@ -116,7 +103,7 @@ export function RankingTab({ data }) {
         >
           {u.levelName}
         </div>
-      </div>
+      </button>
     );
   });
 }
@@ -156,7 +143,7 @@ export function FeedTab({ data }) {
   ));
 }
 
-export function ProfileTab({ data }) {
+export function ProfileTab({ data, onOpenEditProfile }) {
   const nextXP = data.xpToNext > 0 ? data.xpToNext : 0;
   const levelProgress = data.nextLevelName
     ? Math.max(5, 100 - Math.round((nextXP / (data.xp + nextXP)) * 100))
@@ -173,46 +160,87 @@ export function ProfileTab({ data }) {
           borderTop: `3px solid ${data.levelColor}`,
           marginBottom: 16,
           textAlign: 'center',
+          position: 'relative',
         }}
       >
-        <div
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: 14,
-            margin: '0 auto 10px',
-            background: `${data.levelColor}1E`,
-            border: `1.5px solid ${data.levelColor}`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 20,
-            fontWeight: 800,
-            color: data.levelColor,
-          }}
-        >
-          {data.name?.charAt(0)?.toUpperCase() || '?'}
+        {onOpenEditProfile && (
+          <button
+            type="button"
+            onClick={onOpenEditProfile}
+            className="rq-chip"
+            style={{
+              position: 'absolute',
+              top: 12,
+              right: 12,
+              height: 28,
+              padding: '0 10px',
+              fontSize: 11,
+              fontWeight: 700,
+              color: 'var(--text-primary)',
+            }}
+          >
+            <Pencil size={11} color="var(--brand)" /> Editar estilo
+          </button>
+        )}
+
+        <div style={{ margin: '4px auto 10px', display: 'flex', justifyContent: 'center' }}>
+          <UserAvatar
+            avatar={data.avatar}
+            name={data.name}
+            frame={data.avatarFrame}
+            size={60}
+            radius={16}
+          />
         </div>
 
-        <h3 className="font-display" style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
-          {data.name}
+        <h3 className="font-display" style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800 }}>
+          <StyledUserName name={data.name} color={data.nameColor} />
         </h3>
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 5,
-            padding: '4px 10px',
-            borderRadius: 6,
-            background: `${data.levelColor}1C`,
-            color: data.levelColor,
-            fontSize: 11.5,
-            fontWeight: 700,
-          }}
-        >
-          <Star size={11} />
-          {data.levelName}
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '4px 10px',
+              borderRadius: 6,
+              background: `${data.levelColor}1C`,
+              color: data.levelColor,
+              fontSize: 11.5,
+              fontWeight: 700,
+            }}
+          >
+            <Star size={11} />
+            {data.levelName}
+          </div>
+          {data.profileTitle && (
+            <span
+              style={{
+                padding: '4px 10px',
+                borderRadius: 6,
+                background: 'color-mix(in srgb, var(--brand) 16%, transparent)',
+                color: 'var(--brand)',
+                fontSize: 11,
+                fontWeight: 700,
+              }}
+            >
+              {data.profileTitle}
+            </span>
+          )}
         </div>
+
+        {data.bio && (
+          <p style={{ margin: '10px auto 0', maxWidth: 340, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+            {data.bio}
+          </p>
+        )}
+
+        {data.favoriteSector && (
+          <p style={{ margin: '6px 0 0', fontSize: 11, color: 'var(--caribe)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <MapPin size={11} /> {data.favoriteSector}
+          </p>
+        )}
 
         <div style={{ marginTop: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
