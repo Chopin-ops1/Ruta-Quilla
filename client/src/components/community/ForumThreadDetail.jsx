@@ -11,6 +11,7 @@ import {
   CornerDownRight,
   Award,
   X,
+  BellRing,
 } from 'lucide-react';
 import { getCategoryMeta, formatRelativeTime } from './communityMeta';
 import { UserAvatar, StyledUserName } from '../UserAvatar';
@@ -35,6 +36,8 @@ export default function ForumThreadDetail({
   onToggleUpvote,
   onToggleResolved,
   onTogglePinned,
+  onBroadcastPost,
+  broadcastSending = false,
   onDeletePost,
   onDeleteReply,
   onSelectRoute,
@@ -343,6 +346,27 @@ export default function ForumThreadDetail({
             >
               <Pin size={13} />
               {post.isPinned ? 'Fijado' : 'Fijar'}
+            </button>
+          )}
+          {isAdmin && onBroadcastPost && (
+            <button
+              type="button"
+              onClick={onBroadcastPost}
+              disabled={broadcastSending}
+              className="rq-chip"
+              style={{
+                height: 30,
+                padding: '0 10px',
+                fontSize: 11.5,
+                fontWeight: 600,
+                borderColor: 'rgba(59, 139, 240, 0.42)',
+                color: 'var(--caribe)',
+                opacity: broadcastSending ? 0.6 : 1,
+              }}
+              title="Enviar esta publicación a la campana de todos los usuarios (sin correo)"
+            >
+              {broadcastSending ? <Loader2 size={13} className="animate-spin" /> : <BellRing size={13} />}
+              {broadcastSending ? 'Enviando...' : 'Avisar a todos'}
             </button>
           )}
           {canModerate && (

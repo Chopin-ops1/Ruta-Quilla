@@ -26,6 +26,42 @@ async function createSafeNotification(payload) {
   }
 }
 
+async function broadcastForumPostNotification(post, actorUser) {
+  try {
+    const users = await User.find({
+      isSuspended: { $ne: true },
+      _id: { $ne: actorUser._id },
+    })
+      .select('_id')
+      .lean();
+
+    if (!users.length) return 0;
+
+    const cleanSnippet = String(post.body || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+    const docs = users.map((u) => ({
+      userId: u._id,
+      type: 'system',
+      title: String(post.title || 'Aviso de RutaQuilla').slice(0, 100),
+      body: cleanSnippet,
+      actorName: actorUser.name || 'RutaQuilla',
+      actorAvatar: actorUser.avatar || '',
+      actorColor: actorUser.nameColor || '',
+      linkType: 'forum_post',
+      linkId: String(post._id),
+      isRead: false,
+    }));
+
+    const CHUNK = 500;
+    for (let i = 0; i < docs.length; i += CHUNK) {
+      await Notification.insertMany(docs.slice(i, i + CHUNK), { ordered: false });
+    }
+    return docs.length;
+  } catch (err) {
+    console.warn('Error en broadcast de notificaciones:', err.message);
+    return 0;
+  }
+}
+
 function formatReply(r, viewerId) {
   const obj = typeof r?.toObject === 'function' ? r.toObject() : r;
   const upvotesArr = Array.isArray(obj.upvotes) ? obj.upvotes : [];
@@ -455,9 +491,17 @@ async function createForumPost(req, res) {
 
     await awardCommunityXP(req.user._id, 10);
 
+    let notifiedCount = 0;
+    if (req.user.role === 'admin' && req.body?.notifyAll === true) {
+      notifiedCount = await broadcastForumPostNotification(post, req.user);
+    }
+
     res.status(201).json({
       success: true,
-      message: 'Publicación creada (+10 XP)',
+      message: notifiedCount > 0
+        ? `Publicación creada y notificada a ${notifiedCount} usuarios (+10 XP)`
+        : 'Publicación creada (+10 XP)',
+      notifiedCount,
       data: formatForumPost(post, String(req.user._id)),
     });
   } catch (error) {
@@ -801,6 +845,30 @@ async function toggleVerifiedReply(req, res) {
   }
 }
 
+/**
+ * POST /api/community/forum/:id/broadcast
+ * Envía un aviso masivo a la campana in-app de todos los usuarios (solo admin, sin correo).
+ */
+async function broadcastForumPost(req, res) {
+  try {
+    const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' }).lean();
+    if (!post) {
+      return res.status(404).json({ success: false, message: 'Publicación no encontrada' });
+    }
+    const sentCount = await broadcastForumPostNotification(post, req.user);
+    return res.json({
+      success: true,
+      message: sentCount > 0
+        ? `Aviso enviado a la campana de ${sentCount} usuarios`
+        : 'No hay otros usuarios activos para notificar aún',
+      data: { sentCount },
+    });
+  } catch (error) {
+    console.error('Error enviando aviso masivo:', error);
+    return res.status(500).json({ success: false, message: 'No se pudo enviar el aviso masivo' });
+  }
+}
+
 module.exports = {
   getLeaderboard,
   getMyProfile,
@@ -810,6 +878,7 @@ module.exports = {
   listForumPosts,
   getForumPost,
   createForumPost,
+  broadcastForumPost,
   replyForumPost,
   toggleForumUpvote,
   toggleReplyUpvote,

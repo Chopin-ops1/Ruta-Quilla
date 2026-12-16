@@ -84,6 +84,7 @@ export default function CommunityHub({
 
   // Modal de crear publicación
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [broadcastSending, setBroadcastSending] = useState(false);
 
   // Debounce de búsqueda
   useEffect(() => {
@@ -385,6 +386,23 @@ export default function CommunityHub({
       }
     } catch (err) {
       toast.error(err?.message || 'No se pudo fijar la publicación');
+    }
+  };
+
+  const handleBroadcastPost = async (postId) => {
+    if (broadcastSending) return;
+    if (!window.confirm('¿Enviar esta publicación a la campana de notificaciones de todos los usuarios? (No envía correos)')) {
+      return;
+    }
+    fxTap();
+    setBroadcastSending(true);
+    try {
+      const res = await communityAPI.broadcastForumPost(postId);
+      toast.success(res?.message || 'Notificación enviada a la comunidad');
+    } catch (err) {
+      toast.error(err?.message || 'No se pudo enviar la notificación masiva');
+    } finally {
+      setBroadcastSending(false);
     }
   };
 
@@ -880,6 +898,8 @@ export default function CommunityHub({
               onToggleUpvote={() => handleToggleUpvote(activePost._id)}
               onToggleResolved={() => handleToggleResolved(activePost._id)}
               onTogglePinned={() => handleTogglePinned(activePost._id)}
+              onBroadcastPost={() => handleBroadcastPost(activePost._id)}
+              broadcastSending={broadcastSending}
               onDeletePost={() => handleDeletePost(activePost._id)}
               onDeleteReply={(replyId) => handleDeleteReply(activePost._id, replyId)}
               onSelectRoute={(routeId) => {

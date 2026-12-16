@@ -679,6 +679,8 @@ export const communityAPI = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  broadcastForumPost: (id) =>
+    apiRequest(`/community/forum/${id}/broadcast`, { method: 'POST' }),
   replyForumPost: (id, body, parentReplyId = null) =>
     apiRequest(`/community/forum/${id}/reply`, {
       method: 'POST',

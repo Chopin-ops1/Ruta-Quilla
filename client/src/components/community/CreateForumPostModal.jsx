@@ -1,17 +1,20 @@
 import { useState, useMemo } from 'react';
 import { motion as Motion } from 'motion/react';
-import { X, Send, BusFront, Loader2 } from 'lucide-react';
+import { X, Send, BusFront, Loader2, BellRing } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { communityAPI } from '../../services/api';
 import { FORUM_CATEGORIES } from './communityMeta';
 
 export default function CreateForumPostModal({ routes = [], onClose, onCreated }) {
+  const { isAdmin } = useAuth();
   const toast = useToast();
   const [category, setCategory] = useState('pregunta');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [routeSearch, setRouteSearch] = useState('');
   const [selectedRoute, setSelectedRoute] = useState(null);
+  const [notifyAll, setNotifyAll] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const matchingRoutes = useMemo(() => {
@@ -47,6 +50,7 @@ export default function CreateForumPostModal({ routes = [], onClose, onCreated }
         title: cleanTitle,
         body: cleanBody,
         routeId: selectedRoute?._id || undefined,
+        ...(isAdmin && notifyAll ? { notifyAll: true } : {}),
       });
       toast.success(res?.message || 'Publicación creada (+10 XP)');
       if (res?.data) onCreated(res.data);
@@ -264,6 +268,32 @@ export default function CreateForumPostModal({ routes = [], onClose, onCreated }
               required
             />
           </div>
+
+          {isAdmin && (
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 9,
+                padding: '9px 11px',
+                borderRadius: 10,
+                background: notifyAll ? 'color-mix(in srgb, var(--brand) 12%, var(--bg-surface))' : 'var(--bg-surface)',
+                border: `1px solid ${notifyAll ? 'rgba(255, 194, 26, 0.45)' : 'var(--border-color)'}`,
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={notifyAll}
+                onChange={(e) => setNotifyAll(e.target.checked)}
+                style={{ accentColor: 'var(--brand)', width: 15, height: 15 }}
+              />
+              <BellRing size={14} color={notifyAll ? 'var(--brand)' : 'var(--text-muted)'} />
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
+                Notificar en la campana de todos los usuarios (sin correo)
+              </span>
+            </label>
+          )}
 
           <button
             type="submit"
