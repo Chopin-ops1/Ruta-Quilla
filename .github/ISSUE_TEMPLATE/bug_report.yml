@@ -1,0 +1,64 @@
+name: Reporte de fallo
+description: Informa un error en la aplicación web, Android o en los trazados de rutas.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plataforma donde ocurre
+      description: Selecciona la superficie principal afectada.
+      options:
+        - Web escritorio
+        - Web móvil
+        - App Android (APK)
+        - API / Servidor
+    validations:
+      required: true
+
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Tema visual activo
+      options:
+        - Oscuro (Noche de malecón)
+        - Claro (Arena)
+        - No aplica
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: Versión de la app o navegador
+      description: Ejemplo v2.6.0 en Android o Chrome 131 en Android / Windows.
+      placeholder: "v2.6.0"
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción del problema
+      description: Explica qué ocurrió y cuál era el comportamiento esperado.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Abrir la pestaña Navegar
+        2. Buscar ruta de... a...
+        3. Iniciar Modo GO
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Capturas o contexto adicional
+      description: Puedes adjuntar capturas de pantalla o indicar la ruta/paradero involucrado.
+    validations:
+      required: false

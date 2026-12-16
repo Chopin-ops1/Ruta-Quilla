@@ -1,0 +1,34 @@
+name: Solicitud de mejora o nueva ruta
+description: Propón una nueva función, mejora de interfaz o incorporación/corrección de corredor en Barranquilla.
+title: "[Mejora]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Categoría
+      options:
+        - Navegación y Modo GO
+        - Ruta de bus / Corredor en Barranquilla
+        - Mapa y capas urbanas
+        - App Android nativa
+        - Accesibilidad y diseño
+        - Otro
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: ¿Qué te gustaría proponer?
+      description: Describe claramente la función, el corredor o la mejora visual.
+    validations:
+      required: true
+
+  - type: textarea
+    id: value
+    attributes:
+      label: ¿Cómo beneficia al pasajero?
+      description: Explica el caso de uso real al viajar en bus o consultar el mapa.
+    validations:
+      required: false

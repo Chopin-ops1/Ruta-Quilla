@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Aplicación en línea (rutaquilla.me)
+    url: https://rutaquilla.me
+    about: Consulta rutas y utiliza la app directamente desde tu navegador.
+  - name: Reportar vulnerabilidad de seguridad
+    url: https://github.com/Chopin-ops1/Ruta-Quilla/blob/master/SECURITY.md
+    about: Revisa el canal privado antes de reportar incidentes de seguridad.
