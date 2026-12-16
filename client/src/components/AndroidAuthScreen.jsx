@@ -11,6 +11,7 @@
  */
 
 import { useState, useRef, useEffect } from 'react';
+import { motion as Motion, AnimatePresence } from 'motion/react';
 import {
   Mail,
   Lock,
@@ -26,7 +27,9 @@ import {
   Square,
   AlertTriangle,
   Check,
-  Navigation,
+  Compass,
+  Volume2,
+  WifiOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -217,7 +220,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
           'expired-callback': () => setTurnstileToken(''),
           'error-callback': () => setTurnstileToken(''),
         });
-      } catch (_) {}
+      } catch { /* ignore */ }
     };
 
     if (window.turnstile) {
@@ -239,7 +242,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
           window.turnstile.remove(turnstileWidgetIdRef.current);
           turnstileWidgetIdRef.current = null;
         }
-      } catch (_) {}
+      } catch { /* ignore */ }
     };
   }, [mode, verifyStep, forgotStep, resetStep, publicConfig?.turnstileEnabled, publicConfig?.turnstileSiteKey]);
 
@@ -306,7 +309,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
             currentFormToken = ftRes.formToken;
             setFormToken(ftRes.formToken);
           }
-        } catch (_) {}
+        } catch { /* ignore */ }
       }
 
       if (mode === 'login') {
@@ -368,7 +371,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
       if (window.turnstile && turnstileWidgetIdRef.current !== null) {
         try {
           window.turnstile.reset(turnstileWidgetIdRef.current);
-        } catch (_) {}
+        } catch { /* ignore */ }
         setTurnstileToken('');
       }
       usersAPI
@@ -491,10 +494,12 @@ export default function AndroidAuthScreen({ onShowLegal }) {
   };
 
   const errorMsg = localError || authError;
+  const activeAuthStep = verifyStep ? 'verify' : forgotStep ? 'forgot' : resetStep ? 'reset' : 'auth';
+  const passScore = password.length >= 8 ? 3 : password.length >= 4 ? 2 : password.length > 0 ? 1 : 0;
 
   return (
     <div
-      className="w-full h-full overflow-y-auto relative flex flex-col"
+      className="w-full h-full overflow-y-auto relative"
       style={{
         background: 'var(--bg-dark)',
         color: 'var(--text-primary)',
@@ -502,78 +507,168 @@ export default function AndroidAuthScreen({ onShowLegal }) {
         paddingBottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
       }}
     >
-      {/* Hero editorial superior con video diurno de Barranquilla */}
-      <div className="relative">
-        <HeroVideoBanner
-          height={156}
-          fadeTo="var(--bg-dark)"
-          badgeText="Barranquilla en vivo"
-        />
-
+      {/* Fondo ambiental editorial con trazado Caribe animado */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+        style={{ zIndex: 0 }}
+      >
         <div
-          className="relative z-10 flex flex-col items-center text-center px-5 pb-5 animate-spring-up"
-          style={{ marginTop: -38 }}
+          style={{
+            position: 'absolute',
+            top: '28%',
+            left: '-18%',
+            width: 300,
+            height: 300,
+            borderRadius: '50%',
+            background: 'radial-gradient(circle, color-mix(in srgb, var(--caribe) 12%, transparent) 0%, transparent 70%)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '-8%',
+            right: '-14%',
+            width: 280,
+            height: 280,
+            borderRadius: '50%',
+            background: 'radial-gradient(circle, color-mix(in srgb, var(--brand) 11%, transparent) 0%, transparent 70%)',
+          }}
+        />
+        <svg
+          viewBox="0 0 420 560"
+          preserveAspectRatio="none"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.45 }}
         >
-          <div
-            style={{
-              width: 54,
-              height: 54,
-              borderRadius: 15,
-              overflow: 'hidden',
-              background: 'var(--plate-bg)',
-              border: '1.5px solid rgba(255, 194, 26, 0.45)',
-              boxShadow: '0 10px 28px rgba(0, 0, 0, 0.42)',
-              marginBottom: 10,
-            }}
-          >
-            <img src="/logo.png" alt="RutaQuilla" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          </div>
-
-          <h1
-            className="font-display m-0 flex items-center gap-1.5"
-            style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em' }}
-          >
-            <span>Ruta</span>
-            <span
-              style={{
-                background: 'var(--plate-bg)',
-                color: 'var(--plate-fg)',
-                padding: '1px 8px',
-                borderRadius: 6,
-                border: '1px solid rgba(255, 194, 26, 0.32)',
-                fontSize: 19,
-              }}
-            >
-              Quilla
-            </span>
-          </h1>
-          <p className="mt-1.5 mb-0 text-[12.5px]" style={{ color: 'var(--text-secondary)', maxWidth: 270 }}>
-            {verifyStep
-              ? (twoFactorStep ? 'Confirma tu código de acceso' : 'Revisa tu correo para activar tu cuenta')
-              : forgotStep
-                ? 'Recupera el acceso a tu cuenta'
-                : resetStep
-                  ? 'Crea una nueva contraseña segura'
-                  : 'Tu guía de buses por Barranquilla y su área metropolitana'}
-          </p>
-        </div>
+          <path
+            id="rq-auth-arc-1"
+            d="M -20 340 C 110 270, 290 420, 440 310"
+            fill="none"
+            stroke="var(--border-color)"
+            strokeWidth="1.25"
+            className="rq-route-dash"
+          />
+          <path
+            id="rq-auth-arc-2"
+            d="M -20 470 C 130 415, 280 515, 440 445"
+            fill="none"
+            stroke="var(--border-color)"
+            strokeWidth="1.25"
+            className="rq-route-dash"
+          />
+          <circle r="3" fill="var(--brand)" opacity="0.65">
+            <animateMotion dur="9s" repeatCount="indefinite" path="M -20 340 C 110 270, 290 420, 440 310" />
+          </circle>
+          <circle r="2.5" fill="var(--caribe)" opacity="0.55">
+            <animateMotion dur="11s" repeatCount="indefinite" path="M -20 470 C 130 415, 280 515, 440 445" />
+          </circle>
+        </svg>
       </div>
 
-      {/* Tarjeta principal centrada */}
-      <div className="px-4 flex-1 flex flex-col justify-start">
-        <div
-          className="w-full mx-auto rq-card animate-spring-up"
-          style={{
-            maxWidth: 420,
-            padding: '18px 18px 20px',
-            borderRadius: 20,
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-color)',
-            boxShadow: 'var(--shadow-lg)',
-          }}
-        >
-          {verifyStep ? (
-            <div>
+      <div className="relative z-10 min-h-full flex flex-col justify-between">
+        {/* Hero editorial superior con video diurno fluido de Barranquilla */}
+        <div>
+          <div className="relative">
+            <HeroVideoBanner
+              height={186}
+              fadeTo="var(--bg-dark)"
+              badgeText="Barranquilla en vivo"
+              showRouteTicker
+              tickerPlacement="top-right"
+            />
+
+            <Motion.div
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              className="relative z-10 flex flex-col items-center text-center px-5 pb-4"
+              style={{ marginTop: -36 }}
+            >
+              <div
+                className="rq-halo-pulse"
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 16,
+                  overflow: 'hidden',
+                  background: 'var(--plate-bg)',
+                  border: '1.5px solid rgba(255, 194, 26, 0.5)',
+                  marginBottom: 9,
+                }}
+              >
+                <img src="/logo.png" alt="RutaQuilla" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </div>
+
+              <h1
+                className="font-display m-0 flex items-center gap-1.5"
+                style={{ fontSize: 22.5, fontWeight: 800, letterSpacing: '-0.02em' }}
+              >
+                <span>Ruta</span>
+                <span
+                  style={{
+                    background: 'var(--plate-bg)',
+                    color: 'var(--plate-fg)',
+                    padding: '1px 8.5px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(255, 194, 26, 0.36)',
+                    fontSize: 19,
+                  }}
+                >
+                  Quilla
+                </span>
+              </h1>
+              <p className="mt-1.5 mb-2 text-[12.5px]" style={{ color: 'var(--text-secondary)', maxWidth: 278 }}>
+                {verifyStep
+                  ? (twoFactorStep ? 'Confirma tu código de acceso' : 'Revisa tu correo para activar tu cuenta')
+                  : forgotStep
+                    ? 'Recupera el acceso a tu cuenta'
+                    : resetStep
+                      ? 'Crea una nueva contraseña segura'
+                      : 'Tu guía de buses por Barranquilla y su área metropolitana'}
+              </p>
+
+              {/* Trazado sutil de ruta */}
+              <div className="flex items-center gap-2" aria-hidden="true">
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--caribe)' }} />
+                <div
+                  style={{
+                    width: 82,
+                    height: 2,
+                    borderRadius: 99,
+                    background: 'repeating-linear-gradient(90deg, var(--brand) 0 6px, transparent 6px 11px)',
+                    opacity: 0.72,
+                  }}
+                />
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--brand)' }} />
+              </div>
+            </Motion.div>
+          </div>
+
+          {/* Tarjeta principal centrada */}
+          <div className="px-4">
+            <Motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 27, delay: 0.05 }}
+              className="w-full mx-auto rq-card"
+              style={{
+                maxWidth: 420,
+                padding: '18px 18px 20px',
+                borderRadius: 20,
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
+                boxShadow: 'var(--shadow-lg)',
+              }}
+            >
+              <AnimatePresence mode="wait">
+                {activeAuthStep === 'verify' ? (
+                  <Motion.div
+                    key="verify-step"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
+                  >
               <p className="text-center text-xs mb-4 mt-0" style={{ color: 'var(--text-secondary)' }}>
                 Código enviado a <strong style={{ color: 'var(--caribe)' }}>{verifyEmailAddr}</strong>
               </p>
@@ -690,9 +785,16 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                   </>
                 )}
               </div>
-            </div>
-          ) : forgotStep ? (
-            <form onSubmit={handleForgotSubmit}>
+                  </Motion.div>
+                ) : activeAuthStep === 'forgot' ? (
+                  <Motion.form
+                    key="forgot-step"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
+                    onSubmit={handleForgotSubmit}
+                  >
               <MobileField
                 id="android-forgot-email"
                 label="Correo electrónico"
@@ -739,9 +841,16 @@ export default function AndroidAuthScreen({ onShowLegal }) {
               >
                 <ArrowLeft size={14} /> Volver al inicio de sesión
               </button>
-            </form>
-          ) : resetStep ? (
-            <form onSubmit={handleResetSubmit}>
+                  </Motion.form>
+                ) : activeAuthStep === 'reset' ? (
+                  <Motion.form
+                    key="reset-step"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
+                    onSubmit={handleResetSubmit}
+                  >
               <MobileField
                 id="android-reset-code"
                 label="Código de 6 dígitos"
@@ -806,61 +915,92 @@ export default function AndroidAuthScreen({ onShowLegal }) {
               >
                 Volver a iniciar sesión
               </button>
-            </form>
-          ) : (
-            <>
-              {/* Selector Iniciar sesión / Crear cuenta */}
-              <div
-                style={{
-                  display: 'flex',
-                  background: 'var(--bg-surface)',
-                  borderRadius: 11,
-                  padding: 3,
-                  border: '1px solid var(--border-color)',
-                  marginBottom: 14,
-                }}
-              >
-                {[
-                  { id: 'login', label: 'Iniciar sesión' },
-                  { id: 'register', label: 'Crear cuenta' },
-                ].map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      fxTap();
-                      setMode(m.id);
-                      setLocalError('');
-                    }}
-                    style={{
-                      flex: 1,
-                      padding: '8px 0',
-                      borderRadius: 8,
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      border: 'none',
-                      cursor: 'pointer',
-                      transition: 'all 0.18s ease',
-                      background: mode === m.id ? 'var(--plate-bg)' : 'transparent',
-                      color: mode === m.id ? 'var(--plate-fg)' : 'var(--text-muted)',
-                    }}
+                  </Motion.form>
+                ) : (
+                  <Motion.div
+                    key="auth-step"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.16 }}
                   >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+                    {/* Selector elástico Iniciar sesión / Crear cuenta */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        background: 'var(--bg-surface)',
+                        borderRadius: 11,
+                        padding: 3,
+                        border: '1px solid var(--border-color)',
+                        marginBottom: 14,
+                      }}
+                    >
+                      {[
+                        { id: 'login', label: 'Iniciar sesión' },
+                        { id: 'register', label: 'Crear cuenta' },
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            fxTap();
+                            setMode(m.id);
+                            setLocalError('');
+                          }}
+                          style={{
+                            position: 'relative',
+                            flex: 1,
+                            padding: '8.5px 0',
+                            borderRadius: 8,
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            border: 'none',
+                            cursor: 'pointer',
+                            background: 'transparent',
+                            color: mode === m.id ? 'var(--plate-fg)' : 'var(--text-muted)',
+                            transition: 'color 0.18s ease',
+                          }}
+                        >
+                          {mode === m.id && (
+                            <Motion.div
+                              layoutId="android-auth-tab-pill"
+                              transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                              style={{
+                                position: 'absolute',
+                                inset: 0,
+                                borderRadius: 8,
+                                background: 'var(--plate-bg)',
+                                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.22)',
+                              }}
+                            />
+                          )}
+                          <span style={{ position: 'relative', zIndex: 1 }}>{m.label}</span>
+                        </button>
+                      ))}
+                    </div>
 
-              <form onSubmit={handleSubmit}>
-                {mode === 'register' && (
-                  <MobileField
-                    id="android-register-name"
-                    label="Nombre completo"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    icon={User}
-                  />
-                )}
+                    <form onSubmit={handleSubmit}>
+                      <AnimatePresence initial={false}>
+                        {mode === 'register' && (
+                          <Motion.div
+                            key="android-name-wrap"
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                            style={{ overflow: 'hidden' }}
+                          >
+                            <MobileField
+                              id="android-register-name"
+                              label="Nombre completo"
+                              type="text"
+                              value={name}
+                              onChange={(e) => setName(e.target.value)}
+                              icon={User}
+                            />
+                          </Motion.div>
+                        )}
+                      </AnimatePresence>
 
                 <MobileField
                   id="android-auth-email"
@@ -930,9 +1070,35 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                 ) : (
                   <div className="mb-2">
                     {password.length > 0 && (
-                      <div className="flex items-center gap-1.5 mb-2 text-[11px]" style={{ color: password.length >= 8 ? 'var(--mangle)' : 'var(--brand)' }}>
-                        {password.length >= 8 ? <Check size={12} /> : <AlertTriangle size={12} />}
-                        <span>{password.length >= 8 ? 'Contraseña válida' : `Faltan ${8 - password.length} caracteres`}</span>
+                      <div className="mb-2">
+                        <div className="flex gap-1 mb-1">
+                          {[1, 2, 3].map((step) => (
+                            <span
+                              key={step}
+                              style={{
+                                flex: 1,
+                                height: 3,
+                                borderRadius: 99,
+                                transition: 'background-color 0.22s ease',
+                                background:
+                                  passScore >= step
+                                    ? passScore === 3
+                                      ? 'var(--mangle)'
+                                      : passScore === 2
+                                        ? 'var(--brand)'
+                                        : 'var(--carnaval)'
+                                    : 'var(--border-color)',
+                              }}
+                            />
+                          ))}
+                        </div>
+                        <div
+                          className="flex items-center gap-1.5 text-[11px]"
+                          style={{ color: password.length >= 8 ? 'var(--mangle)' : 'var(--brand)' }}
+                        >
+                          {password.length >= 8 ? <Check size={12} /> : <AlertTriangle size={12} />}
+                          <span>{password.length >= 8 ? 'Contraseña segura' : `Faltan ${8 - password.length} caracteres`}</span>
+                        </div>
                       </div>
                     )}
 
@@ -1005,7 +1171,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                 <button
                   type="submit"
                   disabled={isSubmitting || registrationDisabled}
-                  className="rq-btn-primary rq-pressable w-full mt-2"
+                  className={`rq-btn-primary rq-pressable w-full mt-2 ${!isSubmitting && !registrationDisabled ? 'rq-btn-shimmer' : ''}`}
                   style={{
                     padding: '13px',
                     fontSize: 14,
@@ -1088,18 +1254,130 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                     )}
                   </div>
                 )}
-              </form>
-            </>
-          )}
+                    </form>
+                  </Motion.div>
+                )}
+              </AnimatePresence>
+            </Motion.div>
+          </div>
         </div>
 
-        {/* Pie discreto con accesos rápidos de valor */}
-        <div className="mt-4 flex items-center justify-center gap-4 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-          <span className="inline-flex items-center gap-1">
-            <Navigation size={11} color="var(--brand)" /> GPS en tiempo real
-          </span>
-          <span>·</span>
-          <span>Rutas offline</span>
+        {/* Vitrina animada inferior con ventajas clave en 3 tarjetas compactas */}
+        <div className="px-4 pt-4">
+          <div
+            className="w-full mx-auto grid gap-2"
+            style={{
+              maxWidth: 420,
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            }}
+          >
+            <Motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.14 }}
+              className="flex flex-col items-center text-center rounded-2xl px-2 py-2.5"
+              style={{
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
+                boxShadow: 'var(--shadow-sm)',
+              }}
+            >
+              <div
+                className="flex items-center justify-center rounded-xl mb-1.5"
+                style={{
+                  width: 30,
+                  height: 30,
+                  background: 'color-mix(in srgb, var(--caribe) 14%, transparent)',
+                  color: 'var(--caribe)',
+                }}
+              >
+                <Compass size={15} className="rq-compass-sway" />
+              </div>
+              <span className="text-[11px] font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>
+                Modo GO 3D
+              </span>
+              <span className="text-[10px] mt-0.5 leading-tight" style={{ color: 'var(--text-muted)' }}>
+                Brújula en vivo
+              </span>
+            </Motion.div>
+
+            <Motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.21 }}
+              className="flex flex-col items-center text-center rounded-2xl px-2 py-2.5"
+              style={{
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
+                boxShadow: 'var(--shadow-sm)',
+              }}
+            >
+              <div
+                className="flex items-center justify-center gap-1 rounded-xl mb-1.5"
+                style={{
+                  width: 34,
+                  height: 30,
+                  background: 'color-mix(in srgb, var(--brand) 15%, transparent)',
+                  color: 'var(--brand)',
+                }}
+              >
+                <Volume2 size={14} />
+                <span className="inline-flex items-end gap-[2px]" style={{ height: 11 }} aria-hidden="true">
+                  <span className="rq-eq-bar" style={{ width: 2, height: 8, borderRadius: 2, background: 'var(--brand)', animationDelay: '0s' }} />
+                  <span className="rq-eq-bar" style={{ width: 2, height: 11, borderRadius: 2, background: 'var(--brand)', animationDelay: '0.2s' }} />
+                  <span className="rq-eq-bar" style={{ width: 2, height: 7, borderRadius: 2, background: 'var(--brand)', animationDelay: '0.4s' }} />
+                </span>
+              </div>
+              <span className="text-[11px] font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>
+                Voz natural
+              </span>
+              <span className="text-[10px] mt-0.5 leading-tight" style={{ color: 'var(--text-muted)' }}>
+                Guía colombiana
+              </span>
+            </Motion.div>
+
+            <Motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.28 }}
+              className="flex flex-col items-center text-center rounded-2xl px-2 py-2.5"
+              style={{
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
+                boxShadow: 'var(--shadow-sm)',
+              }}
+            >
+              <div
+                className="relative flex items-center justify-center rounded-xl mb-1.5"
+                style={{
+                  width: 30,
+                  height: 30,
+                  background: 'color-mix(in srgb, var(--mangle) 15%, transparent)',
+                  color: 'var(--mangle)',
+                }}
+              >
+                <WifiOff size={14} />
+                <span
+                  className="animate-pulse"
+                  style={{
+                    position: 'absolute',
+                    top: 3,
+                    right: 3,
+                    width: 5,
+                    height: 5,
+                    borderRadius: '50%',
+                    background: 'var(--mangle)',
+                  }}
+                />
+              </div>
+              <span className="text-[11px] font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>
+                Sin señal
+              </span>
+              <span className="text-[10px] mt-0.5 leading-tight" style={{ color: 'var(--text-muted)' }}>
+                Rutas listas
+              </span>
+            </Motion.div>
+          </div>
         </div>
       </div>
     </div>

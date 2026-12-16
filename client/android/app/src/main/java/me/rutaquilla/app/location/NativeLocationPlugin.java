@@ -316,6 +316,10 @@ public class NativeLocationPlugin extends Plugin implements SensorEventListener 
 
     @PluginMethod
     public void setNavTarget(PluginCall call) {
+        if (!LocationCaptureService.isServiceRunning()) {
+            call.resolve();
+            return;
+        }
         Double lat = call.getDouble("lat");
         Double lng = call.getDouble("lng");
         if (lat == null || lng == null) {
@@ -325,27 +329,37 @@ public class NativeLocationPlugin extends Plugin implements SensorEventListener 
         String label = call.getString("label", "tu parada");
         String routeName = call.getString("routeName", "");
 
-        Intent intent = new Intent(getContext(), LocationCaptureService.class);
-        intent.setAction(LocationCaptureService.ACTION_SET_NAV_TARGET);
-        intent.putExtra(LocationCaptureService.EXTRA_TARGET_LAT, lat);
-        intent.putExtra(LocationCaptureService.EXTRA_TARGET_LNG, lng);
-        intent.putExtra(LocationCaptureService.EXTRA_TARGET_LABEL, label);
-        if (routeName != null && !routeName.isEmpty()) {
-            intent.putExtra(LocationCaptureService.EXTRA_ROUTE_NAME, routeName);
+        Context ctx = getContext();
+        if (ctx != null) {
+            Intent intent = new Intent(ctx, LocationCaptureService.class);
+            intent.setAction(LocationCaptureService.ACTION_SET_NAV_TARGET);
+            intent.putExtra(LocationCaptureService.EXTRA_TARGET_LAT, lat);
+            intent.putExtra(LocationCaptureService.EXTRA_TARGET_LNG, lng);
+            intent.putExtra(LocationCaptureService.EXTRA_TARGET_LABEL, label);
+            if (routeName != null && !routeName.isEmpty()) {
+                intent.putExtra(LocationCaptureService.EXTRA_ROUTE_NAME, routeName);
+            }
+            try {
+                ctx.startService(intent);
+            } catch (Exception ignored) {}
         }
-        try {
-            getContext().startService(intent);
-        } catch (Exception ignored) {}
         call.resolve();
     }
 
     @PluginMethod
     public void clearNavTarget(PluginCall call) {
-        Intent intent = new Intent(getContext(), LocationCaptureService.class);
-        intent.setAction(LocationCaptureService.ACTION_CLEAR_NAV_TARGET);
-        try {
-            getContext().startService(intent);
-        } catch (Exception ignored) {}
+        if (!LocationCaptureService.isServiceRunning()) {
+            call.resolve();
+            return;
+        }
+        Context ctx = getContext();
+        if (ctx != null) {
+            Intent intent = new Intent(ctx, LocationCaptureService.class);
+            intent.setAction(LocationCaptureService.ACTION_CLEAR_NAV_TARGET);
+            try {
+                ctx.startService(intent);
+            } catch (Exception ignored) {}
+        }
         call.resolve();
     }
 
@@ -392,13 +406,20 @@ public class NativeLocationPlugin extends Plugin implements SensorEventListener 
 
     @PluginMethod
     public void updateCaptureNotification(PluginCall call) {
+        if (!LocationCaptureService.isServiceRunning()) {
+            call.resolve();
+            return;
+        }
         int points = call.getInt("points", 0);
-        Intent intent = new Intent(getContext(), LocationCaptureService.class);
-        intent.setAction(LocationCaptureService.ACTION_UPDATE_COUNT);
-        intent.putExtra(LocationCaptureService.EXTRA_POINTS, points);
-        try {
-            getContext().startService(intent);
-        } catch (Exception ignored) {}
+        Context ctx = getContext();
+        if (ctx != null) {
+            Intent intent = new Intent(ctx, LocationCaptureService.class);
+            intent.setAction(LocationCaptureService.ACTION_UPDATE_COUNT);
+            intent.putExtra(LocationCaptureService.EXTRA_POINTS, points);
+            try {
+                ctx.startService(intent);
+            } catch (Exception ignored) {}
+        }
         call.resolve();
     }
 
@@ -407,10 +428,20 @@ public class NativeLocationPlugin extends Plugin implements SensorEventListener 
         LocationCaptureService.setListener(null);
         List<LocationCaptureService.CapturedPoint> buffered = LocationCaptureService.drainBufferedPoints();
 
-        Intent stopIntent = new Intent(getContext(), LocationCaptureService.class);
-        try {
-            getContext().stopService(stopIntent);
-        } catch (Exception ignored) {}
+        Context ctx = getContext();
+        if (ctx != null) {
+            Intent stopIntent = new Intent(ctx, LocationCaptureService.class);
+            try {
+                ctx.stopService(stopIntent);
+            } catch (Exception ignored) {}
+            try {
+                NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    nm.cancel(LocationCaptureService.NOTIFICATION_ID);
+                    nm.cancel(7450);
+                }
+            } catch (Exception ignored) {}
+        }
 
         JSArray arr = new JSArray();
         for (LocationCaptureService.CapturedPoint pt : buffered) {
@@ -616,6 +647,19 @@ public class NativeLocationPlugin extends Plugin implements SensorEventListener 
     protected void handleOnDestroy() {
         unregisterCompassSensors();
         LocationCaptureService.setListener(null);
+        Context ctx = getContext();
+        if (ctx != null && (getActivity() == null || getActivity().isFinishing())) {
+            try {
+                ctx.stopService(new Intent(ctx, LocationCaptureService.class));
+            } catch (Exception ignored) {}
+            try {
+                NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    nm.cancel(LocationCaptureService.NOTIFICATION_ID);
+                    nm.cancel(7450);
+                }
+            } catch (Exception ignored) {}
+        }
         if (tts != null) {
             try {
                 tts.stop();

@@ -9,6 +9,7 @@
  */
 
 import { useState, useRef, useEffect } from 'react';
+import { motion as Motion, AnimatePresence } from 'motion/react';
 import {
   X,
   Mail,
@@ -252,7 +253,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           callback: (token) => setTurnstileToken(token || ''),
           'expired-callback': () => setTurnstileToken(''),
         });
-      } catch (_) {}
+      } catch { /* ignore */ }
     };
 
     if (window.turnstile) {
@@ -274,7 +275,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           window.turnstile.remove(turnstileWidgetIdRef.current);
           turnstileWidgetIdRef.current = null;
         }
-      } catch (_) {}
+      } catch { /* ignore */ }
     };
   }, [isOpen, mode, verifyStep, forgotStep, resetStep, publicConfig?.turnstileEnabled, publicConfig?.turnstileSiteKey]);
 
@@ -425,7 +426,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
             currentFormToken = ftRes.formToken;
             setFormToken(ftRes.formToken);
           }
-        } catch (_) {}
+        } catch { /* ignore */ }
       }
 
       const antiBotMeta = {
@@ -490,7 +491,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
       if (window.turnstile && turnstileWidgetIdRef.current !== null) {
         try {
           window.turnstile.reset(turnstileWidgetIdRef.current);
-        } catch (_) {}
+        } catch { /* ignore */ }
         setTurnstileToken('');
       }
       usersAPI.getFormToken()
@@ -610,13 +611,17 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
   };
 
   const errorMsg = localError || authError;
+  const passScore = password.length >= 8 ? 3 : password.length >= 4 ? 2 : password.length > 0 ? 1 : 0;
 
   const ReasonIcon = reasonData.icon;
 
   return (
     <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4">
       {/* Backdrop */}
-      <div
+      <Motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.2 }}
         className="absolute inset-0"
         onClick={reason === 'limit' ? undefined : onClose}
         style={{
@@ -627,8 +632,11 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
       />
 
       {/* Modal */}
-      <div
-        className="relative w-full animate-slide-up rq-card"
+      <Motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 14 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+        className="relative w-full rq-card"
         style={{
           maxWidth: 420,
           maxHeight: 'calc(100dvh - 24px)',
@@ -666,9 +674,12 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         {/* Hero video banner for standard web login/register */}
         {!reasonData.title && !forgotStep && !resetStep && !verifyStep && (
           <HeroVideoBanner
-            height={116}
+            height={136}
             borderRadius="18px 18px 0 0"
             fadeTo="var(--bg-card)"
+            badgeText="Barranquilla en vivo"
+            showRouteTicker
+            tickerPlacement="bottom-right"
           />
         )}
 
@@ -1051,7 +1062,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
             borderRadius: 10, padding: 3,
             border: '1px solid var(--border-color)',
           }}>
-            {[
+              {[
               { id: 'login', label: 'Iniciar sesión' },
               { id: 'register', label: 'Registrarse' },
             ].map(m => (
@@ -1060,14 +1071,28 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
                 key={m.id}
                 onClick={() => { setMode(m.id); setLocalError(''); }}
                 style={{
+                  position: 'relative',
                   flex: 1, padding: '8px 0', borderRadius: 7,
                   fontSize: 12.5, fontWeight: 600, border: 'none', cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  background: mode === m.id ? 'var(--plate-bg)' : 'transparent',
+                  transition: 'color 0.15s ease',
+                  background: 'transparent',
                   color: mode === m.id ? 'var(--plate-fg)' : 'var(--text-muted)',
                 }}
               >
-                {m.label}
+                {mode === m.id && (
+                  <Motion.div
+                    layoutId="web-auth-tab-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: 7,
+                      background: 'var(--plate-bg)',
+                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.22)',
+                    }}
+                  />
+                )}
+                <span style={{ position: 'relative', zIndex: 1 }}>{m.label}</span>
               </button>
             ))}
           </div>
@@ -1108,16 +1133,27 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {mode === 'register' && (
-              <FloatingInput
-                id="register-name-input"
-                label="Nombre completo"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                icon={User}
-                autoFocus
-              />
-            )}
+            <AnimatePresence initial={false}>
+              {mode === 'register' && (
+                <Motion.div
+                  key="web-register-name-wrap"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ overflow: 'hidden' }}
+                >
+                  <FloatingInput
+                    id="register-name-input"
+                    label="Nombre completo"
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    icon={User}
+                    autoFocus
+                  />
+                </Motion.div>
+              )}
+            </AnimatePresence>
 
             <FloatingInput
               id="email-input"
@@ -1169,15 +1205,40 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
 
           {/* Password hint / Forgot password link */}
           {mode === 'register' ? (
-            <p style={{
-              margin: '6px 0 0',
-              fontSize: 11,
-              color: password.length >= 8 ? 'var(--mangle)' : 'var(--text-muted)',
-              display: 'flex', alignItems: 'center', gap: 4,
-              transition: 'color 0.2s',
-            }}>
-              {password.length >= 8 ? <><Check size={12} /> Contraseña válida (mínimo 8 caracteres)</> : 'Mínimo 8 caracteres'}
-            </p>
+            <div style={{ margin: '6px 0 0' }}>
+              {password.length > 0 && (
+                <div style={{ display: 'flex', gap: 4, marginBottom: 5 }}>
+                  {[1, 2, 3].map((step) => (
+                    <span
+                      key={step}
+                      style={{
+                        flex: 1,
+                        height: 3,
+                        borderRadius: 99,
+                        transition: 'background-color 0.22s ease',
+                        background:
+                          passScore >= step
+                            ? passScore === 3
+                              ? 'var(--mangle)'
+                              : passScore === 2
+                                ? 'var(--brand)'
+                                : 'var(--carnaval)'
+                            : 'var(--border-color)',
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+              <p style={{
+                margin: 0,
+                fontSize: 11,
+                color: password.length >= 8 ? 'var(--mangle)' : 'var(--text-muted)',
+                display: 'flex', alignItems: 'center', gap: 4,
+                transition: 'color 0.2s',
+              }}>
+                {password.length >= 8 ? <><Check size={12} /> Contraseña válida (mínimo 8 caracteres)</> : 'Mínimo 8 caracteres'}
+              </p>
+            </div>
           ) : (
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
               <button
@@ -1268,7 +1329,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
             type="submit"
             disabled={isSubmitting || registrationDisabled || (mode === 'register' && !acceptedTerms)}
             id="submit-auth-btn"
-            className="rq-btn-primary"
+            className={`rq-btn-primary ${!isSubmitting && !registrationDisabled && (mode === 'login' || acceptedTerms) ? 'rq-btn-shimmer' : ''}`}
             style={{
               width: '100%', marginTop: 18, padding: '13px 0',
               fontSize: 13.5,
@@ -1392,7 +1453,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         </form>
         </>
         )}
-      </div>
+      </Motion.div>
     </div>
   );
 }

@@ -22,7 +22,7 @@ import { useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
 import { useToast } from './context/ToastContext';
 import { routesAPI, mapsAPI, reportAPI } from './services/api';
-import { getCurrentPosition, startTracking, stopTracking } from './services/gpsService';
+import { getCurrentPosition, startTracking, stopTracking, stopAllNativeTracking } from './services/gpsService';
 import { reverseGeocode } from './services/routingService';
 import { isNativeApp, isAndroidPlatform } from './utils/platform';
 import { fxRouteFound, fxPinDrop } from './utils/soundAndHaptics';
@@ -498,11 +498,13 @@ export default function App() {
    * - Ambient visible app: battery-friendly tracking so the user dot follows without pressing locate.
    * - Hidden outside Live Nav or during route capture: stopped/delegated.
    */
+  const isNavTrackingActive = Boolean(liveNavOption) && liveNavPhase !== 'arrived';
+
   useEffect(() => {
     if (isCapturing) return undefined;
     if (isNativeApp() && !isAuthenticated) return undefined;
 
-    if (liveNavOption) {
+    if (isNavTrackingActive) {
       const navRouteName =
         liveNavOption?.route?.name ||
         liveNavOption?.route?.nombre ||
@@ -554,7 +556,17 @@ export default function App() {
     return () => {
       stopTracking(ambientWatchId);
     };
-  }, [liveNavOption, isCapturing, isAuthenticated, appVisible]);
+  }, [isNavTrackingActive, liveNavOption, isCapturing, isAuthenticated, appVisible]);
+
+  // Al iniciar en Android nativo sin viaje ni captura activa, limpia cualquier notificación huérfana previa
+  useEffect(() => {
+    if (!isAndroidPlatform() || !isNativeApp()) return undefined;
+    if (!liveNavOption && !isCapturing) {
+      stopAllNativeTracking();
+    }
+    return undefined;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const handleBeforeInstall = (e) => {

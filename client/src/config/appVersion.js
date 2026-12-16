@@ -4,33 +4,33 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.7.0';
-export const LOCAL_ANDROID_VERSION_CODE = 23;
+export const LOCAL_APP_VERSION = '2.7.1';
+export const LOCAL_ANDROID_VERSION_CODE = 24;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.7.0 · Voces colombianas y Brújula 3D',
-  summary: 'Navega con voces colombianas mucho más naturales, orientación en tiempo real hacia donde miras, avisos en tu recorrido y rutas disponibles al instante.',
+  title: 'RutaQuilla 2.7.1 · Inicio vivo y notificaciones limpias',
+  summary: 'Disfruta un video fluido sin cortes y nuevas animaciones en el inicio de sesión, más notificaciones de viaje que se cierran automáticamente.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
   publishedAt: '2026-12-16',
   highlights: [
     {
-      category: 'Voz',
-      text: 'Nuevas voces colombianas más claras y naturales para guiarte paso a paso: elige entre Ximena, Gonzalo o Salomé directamente desde la navegación.',
-    },
-    {
-      category: 'Rutas',
-      text: 'Modo GO mejorado estilo Waze y Google Maps con brújula en vivo hacia donde estás mirando, cono direccional, hora estimada de llegada y alertas en tu recorrido.',
-    },
-    {
-      category: 'Mejoras',
-      text: 'Las rutas y paraderos cargan mucho más rápido al abrir la app y siguen disponibles incluso cuando tienes señal intermitente.',
+      category: 'Diseño',
+      text: 'Video de Barranquilla con loop continuo sin cortes, rutas en vivo y microanimaciones renovadas al iniciar sesión en Android y Web.',
     },
     {
       category: 'Android',
-      text: 'Grabación de recorridos más precisa con distancia, tiempo y velocidad en vivo, además de barra superior adaptada al modo claro y oscuro.',
+      text: 'La notificación de navegación se cierra automáticamente al llegar a tu destino o al cerrar la app, e incluye botón directo para detener.',
+    },
+    {
+      category: 'Voz',
+      text: 'Voces colombianas más claras y naturales con opción para elegir entre Ximena, Gonzalo y Salomé.',
+    },
+    {
+      category: 'Rutas',
+      text: 'Modo GO con brújula 3D en vivo, avisos en tu recorrido y carga instantánea de rutas y paraderos.',
     },
   ],
 };

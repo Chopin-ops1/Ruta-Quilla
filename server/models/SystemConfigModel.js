@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.7.0', trim: true },
-      androidVersionCode: { type: Number, default: 23 },
-      title: { type: String, default: 'RutaQuilla 2.7.0 · Voces colombianas y Brújula 3D', trim: true },
+      versionName: { type: String, default: '2.7.1', trim: true },
+      androidVersionCode: { type: Number, default: 24 },
+      title: { type: String, default: 'RutaQuilla 2.7.1 · Inicio vivo y notificaciones limpias', trim: true },
       summary: {
         type: String,
-        default: 'Navega con voces colombianas mucho más naturales, orientación en tiempo real hacia donde miras, avisos en tu recorrido y rutas disponibles al instante.',
+        default: 'Disfruta un video fluido sin cortes y nuevas animaciones en el inicio de sesión, más notificaciones de viaje que se cierran automáticamente.',
         trim: true,
       },
       downloadUrl: {
@@ -183,28 +183,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.7.0',
-  androidVersionCode: 23,
-  title: 'RutaQuilla 2.7.0 · Voces colombianas y Brújula 3D',
-  summary: 'Navega con voces colombianas mucho más naturales, orientación en tiempo real hacia donde miras, avisos en tu recorrido y rutas disponibles al instante.',
+  versionName: '2.7.1',
+  androidVersionCode: 24,
+  title: 'RutaQuilla 2.7.1 · Inicio vivo y notificaciones limpias',
+  summary: 'Disfruta un video fluido sin cortes y nuevas animaciones en el inicio de sesión, más notificaciones de viaje que se cierran automáticamente.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-16',
   highlights: [
     {
-      category: 'Voz',
-      text: 'Nuevas voces colombianas más claras y naturales para guiarte paso a paso: elige entre Ximena, Gonzalo o Salomé directamente desde la navegación.',
-    },
-    {
-      category: 'Rutas',
-      text: 'Modo GO mejorado estilo Waze y Google Maps con brújula en vivo hacia donde estás mirando, cono direccional, hora estimada de llegada y alertas en tu recorrido.',
-    },
-    {
-      category: 'Mejoras',
-      text: 'Las rutas y paraderos cargan mucho más rápido al abrir la app y siguen disponibles incluso cuando tienes señal intermitente.',
+      category: 'Diseño',
+      text: 'Video de Barranquilla con loop continuo sin cortes, rutas en vivo y microanimaciones renovadas al iniciar sesión en Android y Web.',
     },
     {
       category: 'Android',
-      text: 'Grabación de recorridos más precisa con distancia, tiempo y velocidad en vivo, además de barra superior adaptada al modo claro y oscuro.',
+      text: 'La notificación de navegación se cierra automáticamente al llegar a tu destino o al cerrar la app, e incluye botón directo para detener.',
+    },
+    {
+      category: 'Voz',
+      text: 'Voces colombianas más claras y naturales con opción para elegir entre Ximena, Gonzalo y Salomé.',
+    },
+    {
+      category: 'Rutas',
+      text: 'Modo GO con brújula 3D en vivo, avisos en tu recorrido y carga instantánea de rutas y paraderos.',
     },
   ],
 };

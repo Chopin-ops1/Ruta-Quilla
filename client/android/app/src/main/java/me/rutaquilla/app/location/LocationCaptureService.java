@@ -62,7 +62,7 @@ public class LocationCaptureService extends Service {
 
     private static final String CHANNEL_ID = "rutaquilla_gps_capture";
     public static final String ALERT_CHANNEL_ID = "rutaquilla_nav_alerts";
-    private static final int NOTIFICATION_ID = 7401;
+    public static final int NOTIFICATION_ID = 7401;
     private static final int ALERT_NOTIFICATION_BASE_ID = 7420;
     private static final int MAX_BUFFER_POINTS = 2500;
 
@@ -91,6 +91,11 @@ public class LocationCaptureService extends Service {
     private static final List<CapturedPoint> buffer = new ArrayList<>();
     private static volatile PointListener activeListener;
     private static volatile boolean navAlertsOwnedNatively = false;
+    private static volatile boolean serviceRunning = false;
+
+    public static boolean isServiceRunning() {
+        return serviceRunning;
+    }
 
     public static boolean isNavAlertsOwnedNatively() {
         return navAlertsOwnedNatively;
@@ -291,19 +296,51 @@ public class LocationCaptureService extends Service {
         } catch (Exception ignored) {}
     }
 
+    private void stopForegroundAndClearNotifications() {
+        serviceRunning = false;
+        hasNavTarget = false;
+        firedThresholds.clear();
+        lastDistanceToTarget = Float.MAX_VALUE;
+        navAlertsOwnedNatively = false;
+        stopLocationUpdates();
+        releaseMediaPlayer();
+        try {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        } catch (Exception ignored) {}
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.cancel(NOTIFICATION_ID);
+                nm.cancel(ALERT_NOTIFICATION_BASE_ID + 150);
+                nm.cancel(ALERT_NOTIFICATION_BASE_ID + 400);
+                nm.cancel(ALERT_NOTIFICATION_BASE_ID + 1000);
+                nm.cancel(7450);
+            }
+        } catch (Exception ignored) {}
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        String action = intent != null ? intent.getAction() : ACTION_START;
-
-        if (ACTION_STOP.equals(action)) {
-            hasNavTarget = false;
-            navAlertsOwnedNatively = false;
-            stopLocationUpdates();
+        if (intent == null) {
+            stopForegroundAndClearNotifications();
             stopSelf();
             return START_NOT_STICKY;
         }
 
-        if (ACTION_SET_NAV_TARGET.equals(action) && intent != null) {
+        String action = intent.getAction() != null ? intent.getAction() : ACTION_START;
+
+        if (ACTION_STOP.equals(action)) {
+            stopForegroundAndClearNotifications();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        if (ACTION_SET_NAV_TARGET.equals(action)) {
+            if (!serviceRunning) {
+                stopForegroundAndClearNotifications();
+                stopSelf();
+                return START_NOT_STICKY;
+            }
             double newLat = intent.getDoubleExtra(EXTRA_TARGET_LAT, 0.0);
             double newLng = intent.getDoubleExtra(EXTRA_TARGET_LNG, 0.0);
             String newLabel = intent.getStringExtra(EXTRA_TARGET_LABEL);
@@ -337,10 +374,15 @@ public class LocationCaptureService extends Service {
             if (nm != null) {
                 nm.notify(NOTIFICATION_ID, buildNotification(displayedPoints));
             }
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
 
         if (ACTION_CLEAR_NAV_TARGET.equals(action)) {
+            if (!serviceRunning) {
+                stopForegroundAndClearNotifications();
+                stopSelf();
+                return START_NOT_STICKY;
+            }
             hasNavTarget = false;
             firedThresholds.clear();
             lastDistanceToTarget = Float.MAX_VALUE;
@@ -350,29 +392,32 @@ public class LocationCaptureService extends Service {
             if (nm != null) {
                 nm.notify(NOTIFICATION_ID, buildNotification(displayedPoints));
             }
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
 
-        if (ACTION_UPDATE_COUNT.equals(action) && intent != null) {
+        if (ACTION_UPDATE_COUNT.equals(action)) {
+            if (!serviceRunning) {
+                stopForegroundAndClearNotifications();
+                stopSelf();
+                return START_NOT_STICKY;
+            }
             displayedPoints = intent.getIntExtra(EXTRA_POINTS, displayedPoints);
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
                 nm.notify(NOTIFICATION_ID, buildNotification(displayedPoints));
             }
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
 
         String nextMode = MODE_CAPTURE;
-        if (intent != null) {
-            String m = intent.getStringExtra(EXTRA_MODE);
-            if (MODE_NAVIGATION.equals(m)) {
-                nextMode = MODE_NAVIGATION;
-            }
-            String rn = intent.getStringExtra(EXTRA_ROUTE_NAME);
-            String co = intent.getStringExtra(EXTRA_COMPANY);
-            if (rn != null && !rn.trim().isEmpty()) currentRouteName = rn.trim();
-            if (co != null && !co.trim().isEmpty()) currentCompany = co.trim();
+        String m = intent.getStringExtra(EXTRA_MODE);
+        if (MODE_NAVIGATION.equals(m)) {
+            nextMode = MODE_NAVIGATION;
         }
+        String rn = intent.getStringExtra(EXTRA_ROUTE_NAME);
+        String co = intent.getStringExtra(EXTRA_COMPANY);
+        if (rn != null && !rn.trim().isEmpty()) currentRouteName = rn.trim();
+        if (co != null && !co.trim().isEmpty()) currentCompany = co.trim();
 
         boolean modeChanged = !nextMode.equals(mode);
         mode = nextMode;
@@ -388,6 +433,7 @@ public class LocationCaptureService extends Service {
             navAlertsOwnedNatively = hasNavTarget;
         }
 
+        serviceRunning = true;
         int fgType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
             ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
             : 0;
@@ -400,7 +446,7 @@ public class LocationCaptureService extends Service {
         }
         startLocationUpdates();
 
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
     private void createNotificationChannel() {
@@ -439,6 +485,15 @@ public class LocationCaptureService extends Service {
             } else {
                 navText = currentRouteName + " · Seguimiento activo";
             }
+
+            Intent stopSelfIntent = new Intent(this, LocationCaptureService.class);
+            stopSelfIntent.setAction(ACTION_STOP);
+            int stopFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                stopFlags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent stopPendingIntent = PendingIntent.getService(this, 1, stopSelfIntent, stopFlags);
+
             return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle("RutaQuilla · Navegando")
                 .setContentText(navText)
@@ -448,6 +503,7 @@ public class LocationCaptureService extends Service {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
                 .setContentIntent(contentIntent)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Detener", stopPendingIntent)
                 .build();
         }
 
@@ -538,7 +594,7 @@ public class LocationCaptureService extends Service {
     }
 
     private void evaluateNavGeofence(CapturedPoint pt) {
-        if (!MODE_NAVIGATION.equals(mode) || !hasNavTarget) return;
+        if (!serviceRunning || !MODE_NAVIGATION.equals(mode) || !hasNavTarget) return;
 
         float[] results = new float[1];
         Location.distanceBetween(pt.lat, pt.lng, targetLat, targetLng, results);
@@ -582,7 +638,7 @@ public class LocationCaptureService extends Service {
         lastDistanceToTarget = dist;
 
         long now = System.currentTimeMillis();
-        if (now - lastOngoingNotifUpdateMs >= 10_000L) {
+        if (serviceRunning && now - lastOngoingNotifUpdateMs >= 10_000L) {
             lastOngoingNotifUpdateMs = now;
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
@@ -701,10 +757,15 @@ public class LocationCaptureService extends Service {
     }
 
     @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        stopForegroundAndClearNotifications();
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
     public void onDestroy() {
-        navAlertsOwnedNatively = false;
-        stopLocationUpdates();
-        releaseMediaPlayer();
+        stopForegroundAndClearNotifications();
         if (tts != null) {
             try {
                 tts.stop();

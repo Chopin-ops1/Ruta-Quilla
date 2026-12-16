@@ -48,7 +48,7 @@ export async function ensureLocationReady({ backgroundCapture = false } = {}) {
         canAskAgain: res?.canAskAgain !== false,
         message: res?.message || '',
       };
-    } catch (_) {
+    } catch {
       try {
         const perm = await Geolocation.requestPermissions();
         const granted = perm?.location === 'granted' || perm?.coarseLocation === 'granted';
@@ -95,7 +95,7 @@ export async function ensureLocationReady({ backgroundCapture = false } = {}) {
         };
       }
     }
-  } catch (_) {}
+  } catch { /* ignore */ }
 
   return { granted: true, gpsEnabled: true, canAskAgain: true, message: '' };
 }
@@ -105,7 +105,7 @@ export async function openDeviceLocationSettings() {
     try {
       await NativeLocation.openLocationSettings();
       return true;
-    } catch (_) {}
+    } catch { /* ignore */ }
   }
   return false;
 }
@@ -278,6 +278,10 @@ export function startTracking(onPosition, onError, options = {}) {
         state.listener = listener;
 
         await NativeLocation.startForegroundCapture({ routeName, company, mode });
+        if (state.cancelled) {
+          await NativeLocation.stopForegroundCapture().catch(() => {});
+          return;
+        }
       } catch (err) {
         if (!state.cancelled) {
           onError?.(formatGeolocationError(err));
@@ -484,6 +488,16 @@ function formatGeolocationError(error) {
   return new Error(messages[code] || error?.message || 'No se pudo obtener la ubicación GPS');
 }
 
+export async function stopAllNativeTracking() {
+  if (!isAndroidPlatform() || !isNativeApp()) return [];
+  try {
+    const res = await NativeLocation.stopForegroundCapture();
+    return Array.isArray(res?.bufferedPoints) ? res.bufferedPoints : [];
+  } catch {
+    return [];
+  }
+}
+
 export default {
   isGeolocationAvailable,
   ensureLocationReady,
@@ -492,5 +506,6 @@ export default {
   startTracking,
   restartTracking,
   stopTracking,
+  stopAllNativeTracking,
   getSignalQuality,
 };
