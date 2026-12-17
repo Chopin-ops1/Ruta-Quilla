@@ -61,7 +61,7 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
   const fileInputRef = useRef(null);
 
   const userLevel = Number(user?.level) || 1;
-  const isAdminUser = user?.role === 'admin';
+  const isAdminUser = user?.role === 'admin' || Boolean(user?.isPremium);
 
   const [tab, setTab] = useState('personalize');
   const [name, setName] = useState(user?.name || '');

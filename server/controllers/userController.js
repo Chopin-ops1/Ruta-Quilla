@@ -874,7 +874,7 @@ async function updateProfile(req, res) {
     } = req.body || {};
 
     const userLevel = Number(user.level) || 1;
-    const isAdminUser = user.role === 'admin';
+    const isAdminUser = user.role === 'admin' || Boolean(user.isPremium);
 
     if (typeof name === 'string') {
       const cleanName = name.replace(/\s+/g, ' ').trim();

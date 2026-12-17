@@ -310,6 +310,7 @@ const BADGE_DEFINITIONS = [
   { id: 'captura_x25',       label: '🏆 Explorador del Caribe', desc: '25 capturas aprobadas',       xpBonus: 100 },
   { id: 'quilla_builder',    label: '⚡ Quilla Builder',        desc: '500 XP alcanzados',           xpBonus: 0   },
   { id: 'leyenda',           label: '👑 Leyenda',              desc: '1000 XP alcanzados',          xpBonus: 0   },
+  { id: 'impulsor_quilla',   label: '💛 Impulsor Quilla',      desc: 'Apoyó a RutaQuilla con una donación', xpBonus: 0 },
 ];
 
 /**
@@ -318,6 +319,14 @@ const BADGE_DEFINITIONS = [
 userSchema.pre('save', async function() {
   // Sincronizar isPremium con el rol
   this.isPremium = this.role === 'premium' || this.role === 'admin';
+
+  // Otorgar insignia permanente de Impulsor Quilla a usuarios premium/patrocinadores
+  if (this.role === 'premium') {
+    if (!Array.isArray(this.badges)) this.badges = [];
+    if (!this.badges.includes('impulsor_quilla')) {
+      this.badges.push('impulsor_quilla');
+    }
+  }
 
   // Recalcular nivel desde XP actual
   let newLevel = 1;

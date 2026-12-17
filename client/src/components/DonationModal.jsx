@@ -25,6 +25,8 @@ import {
   Coffee,
   Target,
   Sparkles,
+  Award,
+  Crown,
 } from 'lucide-react';
 import { fxTap, fxRouteFound } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
@@ -394,6 +396,77 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
               )}
             </div>
           )}
+
+          {/* Beneficios para Impulsores Quilla (Incentivos para donantes) */}
+          <div
+            className="p-3.5 rounded-xl space-y-2.5"
+            style={{
+              background: 'linear-gradient(145deg, color-mix(in srgb, var(--brand) 9%, var(--bg-surface)), var(--bg-surface))',
+              border: '1px solid color-mix(in srgb, var(--brand) 38%, var(--border-color))',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span
+                className="font-mono text-[10px] font-extrabold uppercase tracking-wider inline-flex items-center gap-1.5"
+                style={{ color: 'var(--fare-fg)' }}
+              >
+                <Crown size={12} />
+                Beneficios para Impulsores Quilla
+              </span>
+              <span
+                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                style={{ background: 'var(--brand-soft)', color: 'var(--fare-fg)' }}
+              >
+                Agradecimiento especial
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div
+                className="p-2.5 rounded-lg"
+                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                  <Award size={12} color="var(--brand)" className="flex-shrink-0" />
+                  <span>Insignia única</span>
+                </div>
+                <p className="text-[10.5px] m-0 mt-1 leading-snug" style={{ color: 'var(--text-muted)' }}>
+                  Distintivo <strong style={{ color: 'var(--text-secondary)' }}>💛 Impulsor Quilla</strong> en tu Passport, foro y ranking.
+                </p>
+              </div>
+
+              <div
+                className="p-2.5 rounded-lg"
+                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                  <Sparkles size={12} color="var(--caribe)" className="flex-shrink-0" />
+                  <span>Estilos libres</span>
+                </div>
+                <p className="text-[10.5px] m-0 mt-1 leading-snug" style={{ color: 'var(--text-muted)' }}>
+                  Todos los marcos animados, degradados y banners de Barranquilla desde Nivel 1.
+                </p>
+              </div>
+
+              <div
+                className="p-2.5 rounded-lg"
+                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                  <ShieldCheck size={12} color="var(--mangle)" className="flex-shrink-0" />
+                  <span>Quilla-Pass</span>
+                </div>
+                <p className="text-[10.5px] m-0 mt-1 leading-snug" style={{ color: 'var(--text-muted)' }}>
+                  Experiencia sin anuncios y prioridad al sugerir nuevas rutas o ajustes.
+                </p>
+              </div>
+            </div>
+
+            <p className="text-[10.5px] m-0 leading-snug" style={{ color: 'var(--text-secondary)' }}>
+              Para activarlos en tu cuenta, deja tu correo de RutaQuilla en el mensaje de Ko-fi o envía tu comprobante por Instagram a{' '}
+              <strong style={{ color: 'var(--fare-fg)' }}>@ruta.quilla</strong>.
+            </p>
+          </div>
 
           {/* Apartado 1: Ko-fi */}
           {safeUrl && (

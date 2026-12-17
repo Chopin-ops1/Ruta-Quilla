@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.0', trim: true },
-      androidVersionCode: { type: Number, default: 27 },
-      title: { type: String, default: 'RutaQuilla 2.9.0 · Barranquilla cobra vida y tu perfil estrena estilo', trim: true },
+      versionName: { type: String, default: '2.9.1', trim: true },
+      androidVersionCode: { type: Number, default: 28 },
+      title: { type: String, default: 'RutaQuilla 2.9.1 · Beneficios Impulsor Quilla y mejoras visuales', trim: true },
       summary: {
         type: String,
-        default: 'Nuevas animaciones de Barranquilla en toda la app, más colores, degradados, marcos animados, banners de la ciudad y preferencias de viaje a tu medida.',
+        default: 'Estrenamos los beneficios para Impulsores Quilla que apoyan el proyecto y pulimos animaciones en Web y Android para una experiencia más fluida.',
         trim: true,
       },
       downloadUrl: {
@@ -183,28 +183,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.0',
-  androidVersionCode: 27,
-  title: 'RutaQuilla 2.9.0 · Barranquilla cobra vida y tu perfil estrena estilo',
-  summary: 'Nuevas animaciones de Barranquilla en toda la app, más colores, degradados, marcos animados, banners de la ciudad y preferencias de viaje a tu medida.',
+  versionName: '2.9.1',
+  androidVersionCode: 28,
+  title: 'RutaQuilla 2.9.1 · Beneficios Impulsor Quilla y mejoras visuales',
+  summary: 'Estrenamos los beneficios para Impulsores Quilla que apoyan el proyecto y pulimos animaciones en Web y Android para una experiencia más fluida.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-17',
   highlights: [
     {
-      category: 'Perfil',
-      text: 'Más colores y degradados animados para tu nombre, nuevos marcos vivos, 6 avatares caribeños, flairs y estilos desbloqueables por nivel XP.',
+      category: 'Comunidad',
+      text: 'Beneficios Impulsor Quilla: quienes apoyan el proyecto reciben insignia especial, acceso libre a todos los estilos de perfil y Quilla-Pass.',
     },
     {
-      category: 'Comunidad',
-      text: 'Estrena tu Passport Quilla con banners de Ventana al Mundo, Gran Malecón, Puente Pumarejo, Aleta del Tiburón y Carnaval al visitar perfiles.',
+      category: 'Perfil',
+      text: 'Estrena tu Passport Quilla con banners de Ventana al Mundo, Gran Malecón, Puente Pumarejo, Aleta del Tiburón y Carnaval.',
     },
     {
       category: 'Diseño',
-      text: 'Nuevas animaciones en la marca RutaQuilla, la Aleta del Tiburón en Comunidad, mini-recorrido vivo al buscar rutas y celebraciones al subir de nivel.',
+      text: 'Corregimos el encuadre de la animación solidaria en Android y optimizamos transiciones en todo el sistema.',
     },
     {
       category: 'Viaje',
-      text: 'Personaliza el color principal de tu app, elige tu marcador GPS en el mapa (Punto Caribe, Brújula o Mini-Bus) y ajusta voz, audio y animaciones desde Mi perfil.',
+      text: 'Personaliza el color de tu interfaz, tu marcador GPS en el mapa y tus preferencias de voz guía desde Mi perfil.',
     },
   ],
 };

@@ -173,7 +173,7 @@ export default function DailyCommunityModal({
       aria-labelledby="rq-daily-reminder-title"
     >
       <div
-        className="w-full max-w-[440px] rounded-2xl overflow-hidden animate-slide-up"
+        className="w-full max-w-[440px] max-h-[90dvh] flex flex-col rounded-2xl overflow-hidden animate-slide-up"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -221,7 +221,7 @@ export default function DailyCommunityModal({
         </div>
 
         {/* Cuerpo */}
-        <div className="p-4 sm:p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
           <div
             className="rounded-xl p-3 flex flex-col sm:flex-row items-center gap-3"
             style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
@@ -297,7 +297,7 @@ export default function DailyCommunityModal({
                     Apoyo voluntario
                   </div>
                   <div className="text-[12px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                    Ayúdanos a mantener servidores, mapas y nuevas mejoras.
+                    Ayúdanos a mantener servidores y desbloquea la insignia <strong style={{ color: 'var(--text-primary)' }}>💛 Impulsor Quilla</strong>, estilos exclusivos y Quilla-Pass.
                   </div>
                 </div>
               </div>

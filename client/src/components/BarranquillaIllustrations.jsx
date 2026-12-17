@@ -152,6 +152,7 @@ export function AletaTiburonBannerSvg({ compact = false }) {
           <animateTransform
             attributeName="transform"
             type="translate"
+            additive="sum"
             values="-20 0; 110 0; 110 0"
             dur="4.2s"
             repeatCount="indefinite"
@@ -452,7 +453,7 @@ export function ProfileBannerSvg({ bannerId = 'none', height = 84 }) {
               <line key={y} x1="270" y1={y} x2="334" y2={y - 3} stroke="#0F172A" strokeOpacity="0.28" strokeWidth="1.1" />
             ))}
             <rect x="252" y="4" width="22" height="74" transform="skewX(-16)" fill={`url(#${uid}-sweep)`}>
-              <animateTransform attributeName="transform" type="translate" values="-20 0; 110 0; 110 0" dur="3.8s" repeatCount="indefinite" />
+              <animateTransform attributeName="transform" type="translate" additive="sum" values="-20 0; 110 0; 110 0" dur="3.8s" repeatCount="indefinite" />
             </rect>
           </g>
           {/* Agua del Magdalena */}
@@ -773,13 +774,15 @@ export function BusSolidarioSvg() {
         <circle cx="92" cy="51.5" r="2" fill="var(--text-muted)" />
       </g>
 
-      {/* Corazón solidario Carnaval */}
-      <g className="rq-heart-beat" transform="translate(135, 22)">
-        <circle cx="0" cy="7" r="14" fill="var(--carnaval)" fillOpacity="0.16" />
-        <path
-          d="M 0 4.5 C 0 -2.5 -10 -2.5 -10 4.5 C -10 10.5 0 16 0 16 C 0 16 10 10.5 10 4.5 C 10 -2.5 0 -2.5 0 4.5 Z"
-          fill="var(--carnaval)"
-        />
+      {/* Corazón solidario Carnaval (transform externo separado de la animación CSS scale) */}
+      <g transform="translate(135, 22)">
+        <g className="rq-heart-beat">
+          <circle cx="0" cy="7" r="14" fill="var(--carnaval)" fillOpacity="0.16" />
+          <path
+            d="M 0 4.5 C 0 -2.5 -10 -2.5 -10 4.5 C -10 10.5 0 16 0 16 C 0 16 10 10.5 10 4.5 C 10 -2.5 0 -2.5 0 4.5 Z"
+            fill="var(--carnaval)"
+          />
+        </g>
       </g>
     </svg>
   );

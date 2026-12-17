@@ -4,33 +4,33 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.0';
-export const LOCAL_ANDROID_VERSION_CODE = 27;
+export const LOCAL_APP_VERSION = '2.9.1';
+export const LOCAL_ANDROID_VERSION_CODE = 28;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.0 · Barranquilla cobra vida y tu perfil estrena estilo',
-  summary: 'Nuevas animaciones de Barranquilla en toda la app, más colores, degradados, marcos animados, banners de la ciudad y preferencias de viaje a tu medida.',
+  title: 'RutaQuilla 2.9.1 · Beneficios Impulsor Quilla y mejoras visuales',
+  summary: 'Estrenamos los beneficios para Impulsores Quilla que apoyan el proyecto y pulimos animaciones en Web y Android para una experiencia más fluida.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
   publishedAt: '2026-12-17',
   highlights: [
     {
-      category: 'Perfil',
-      text: 'Más colores y degradados animados para tu nombre, nuevos marcos vivos, 6 avatares caribeños, flairs y estilos desbloqueables por nivel XP.',
+      category: 'Comunidad',
+      text: 'Beneficios Impulsor Quilla: quienes apoyan el proyecto reciben insignia especial, acceso libre a todos los estilos de perfil y Quilla-Pass.',
     },
     {
-      category: 'Comunidad',
-      text: 'Estrena tu Passport Quilla con banners de Ventana al Mundo, Gran Malecón, Puente Pumarejo, Aleta del Tiburón y Carnaval al visitar perfiles.',
+      category: 'Perfil',
+      text: 'Estrena tu Passport Quilla con banners de Ventana al Mundo, Gran Malecón, Puente Pumarejo, Aleta del Tiburón y Carnaval.',
     },
     {
       category: 'Diseño',
-      text: 'Nuevas animaciones en la marca RutaQuilla, la Aleta del Tiburón en Comunidad, mini-recorrido vivo al buscar rutas y celebraciones al subir de nivel.',
+      text: 'Corregimos el encuadre de la animación solidaria en Android y optimizamos transiciones en todo el sistema.',
     },
     {
       category: 'Viaje',
-      text: 'Personaliza el color principal de tu app, elige tu marcador GPS en el mapa (Punto Caribe, Brújula o Mini-Bus) y ajusta voz, audio y animaciones desde Mi perfil.',
+      text: 'Personaliza el color de tu interfaz, tu marcador GPS en el mapa y tus preferencias de voz guía desde Mi perfil.',
     },
   ],
 };
