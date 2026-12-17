@@ -96,8 +96,71 @@ const ALLOWED_NAME_COLORS = new Set([
   '#8B5CF6',
   '#06B6D4',
   '#E5484D',
+  '#FF6B6B',
+  '#84CC16',
+  '#2DD4BF',
+  '#38BDF8',
+  '#818CF8',
+  '#FB923C',
+  'grad:oro',
+  'grad:carnaval',
+  'grad:malecon',
+  'grad:caribe',
+  'grad:neon',
 ]);
-const ALLOWED_AVATAR_FRAMES = new Set(['none', 'gold', 'caribe', 'mangle', 'carnaval', 'aurora']);
+const ALLOWED_AVATAR_FRAMES = new Set([
+  'none',
+  'gold',
+  'caribe',
+  'mangle',
+  'carnaval',
+  'aurora',
+  'aleta',
+  'atardecer',
+  'rio',
+  'esmeralda',
+  'cumbia',
+  'oro-pulse',
+  'carnaval-spin',
+  'neon-spin',
+]);
+const ALLOWED_PROFILE_BANNERS = new Set([
+  'none',
+  'ventana',
+  'malecon',
+  'pumarejo',
+  'carnaval',
+  'aleta',
+  'rutas',
+]);
+const ALLOWED_PROFILE_FLAIRS = new Set([
+  '',
+  'bus',
+  'palm',
+  'bolt',
+  'wave',
+  'star',
+  'compass',
+  'shield',
+  'heart',
+]);
+const UNLOCK_LEVEL_REQUIREMENTS = {
+  color: {
+    'grad:oro': 2,
+    'grad:carnaval': 3,
+    'grad:malecon': 3,
+    'grad:neon': 4,
+  },
+  frame: {
+    'oro-pulse': 2,
+    'carnaval-spin': 3,
+    'neon-spin': 4,
+  },
+  banner: {
+    aleta: 2,
+    rutas: 4,
+  },
+};
 
 function sanitizeAvatarInput(raw) {
   const val = String(raw || '').trim();
@@ -140,6 +203,8 @@ function serializeUser(user) {
     googleAvatar: user.googleAvatar || '',
     nameColor: user.nameColor || '',
     avatarFrame: user.avatarFrame || 'none',
+    profileBanner: user.profileBanner || 'none',
+    profileFlair: user.profileFlair || '',
     bio: user.bio || '',
     favoriteSector: user.favoriteSector || '',
     profileTitle: user.profileTitle || '',
@@ -796,7 +861,20 @@ async function updateProfile(req, res) {
       return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
     }
 
-    const { name, avatar, nameColor, avatarFrame, bio, favoriteSector, profileTitle } = req.body || {};
+    const {
+      name,
+      avatar,
+      nameColor,
+      avatarFrame,
+      profileBanner,
+      profileFlair,
+      bio,
+      favoriteSector,
+      profileTitle,
+    } = req.body || {};
+
+    const userLevel = Number(user.level) || 1;
+    const isAdminUser = user.role === 'admin';
 
     if (typeof name === 'string') {
       const cleanName = name.replace(/\s+/g, ' ').trim();
@@ -815,10 +893,21 @@ async function updateProfile(req, res) {
     }
 
     if (nameColor !== undefined) {
-      const cleanColor = String(nameColor || '').trim().toUpperCase();
-      const normalizedColor = cleanColor === '' ? '' : cleanColor;
+      const rawColor = String(nameColor || '').trim();
+      const normalizedColor = rawColor === ''
+        ? ''
+        : rawColor.toLowerCase().startsWith('grad:')
+          ? rawColor.toLowerCase()
+          : rawColor.toUpperCase();
       if (!ALLOWED_NAME_COLORS.has(normalizedColor)) {
         return res.status(400).json({ success: false, message: 'Color de nombre no permitido' });
+      }
+      const reqLevel = UNLOCK_LEVEL_REQUIREMENTS.color[normalizedColor] || 1;
+      if (!isAdminUser && userLevel < reqLevel) {
+        return res.status(403).json({
+          success: false,
+          message: `Este estilo de nombre se desbloquea en el Nivel ${reqLevel}`,
+        });
       }
       user.nameColor = normalizedColor;
     }
@@ -828,7 +917,37 @@ async function updateProfile(req, res) {
       if (!ALLOWED_AVATAR_FRAMES.has(cleanFrame)) {
         return res.status(400).json({ success: false, message: 'Marco de avatar no válido' });
       }
+      const reqLevel = UNLOCK_LEVEL_REQUIREMENTS.frame[cleanFrame] || 1;
+      if (!isAdminUser && userLevel < reqLevel) {
+        return res.status(403).json({
+          success: false,
+          message: `Este marco se desbloquea en el Nivel ${reqLevel}`,
+        });
+      }
       user.avatarFrame = cleanFrame;
+    }
+
+    if (profileBanner !== undefined) {
+      const cleanBanner = String(profileBanner || 'none').trim().toLowerCase();
+      if (!ALLOWED_PROFILE_BANNERS.has(cleanBanner)) {
+        return res.status(400).json({ success: false, message: 'Banner de perfil no válido' });
+      }
+      const reqLevel = UNLOCK_LEVEL_REQUIREMENTS.banner[cleanBanner] || 1;
+      if (!isAdminUser && userLevel < reqLevel) {
+        return res.status(403).json({
+          success: false,
+          message: `Este banner se desbloquea en el Nivel ${reqLevel}`,
+        });
+      }
+      user.profileBanner = cleanBanner;
+    }
+
+    if (profileFlair !== undefined) {
+      const cleanFlair = String(profileFlair || '').trim().toLowerCase();
+      if (!ALLOWED_PROFILE_FLAIRS.has(cleanFlair)) {
+        return res.status(400).json({ success: false, message: 'Insignia junto al nombre no válida' });
+      }
+      user.profileFlair = cleanFlair;
     }
 
     if (bio !== undefined) {
@@ -856,6 +975,7 @@ async function updateProfile(req, res) {
             authorNameColor: user.nameColor || '',
             authorAvatarFrame: user.avatarFrame || 'none',
             authorTitle: user.profileTitle || '',
+            authorFlair: user.profileFlair || '',
           },
         }
       ),
@@ -867,6 +987,7 @@ async function updateProfile(req, res) {
             'replies.$[elem].authorAvatar': user.avatar || '',
             'replies.$[elem].authorNameColor': user.nameColor || '',
             'replies.$[elem].authorAvatarFrame': user.avatarFrame || 'none',
+            'replies.$[elem].authorFlair': user.profileFlair || '',
           },
         },
         { arrayFilters: [{ 'elem.authorId': user._id }] }

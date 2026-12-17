@@ -38,6 +38,11 @@ import ForumThreadDetail from './community/ForumThreadDetail';
 import CreateForumPostModal from './community/CreateForumPostModal';
 import { RankingTab, FeedTab, ProfileTab } from './community/CommunityTabs';
 import { UserAvatar, StyledUserName } from './UserAvatar';
+import {
+  AletaTiburonBannerSvg,
+  ProfileBannerSvg,
+  ParaderoEmptySvg,
+} from './BarranquillaIllustrations';
 
 export default function CommunityHub({
   isOpen,
@@ -612,6 +617,18 @@ export default function CommunityHub({
       {/* Cuerpo con scroll */}
       <div style={{ flex: 1, overflowY: 'auto' }}>
         <div style={{ maxWidth: 820, margin: '0 auto', padding: '14px 14px calc(48px + env(safe-area-inset-bottom, 0px))' }}>
+          {!activePost && (
+            <div
+              className="rounded-2xl overflow-hidden mb-3.5"
+              style={{
+                border: '1px solid var(--border-color)',
+                background: 'var(--bg-surface)',
+              }}
+            >
+              <AletaTiburonBannerSvg compact />
+            </div>
+          )}
+
           {tab === 'forum' && !activePost && (
             <div>
               <div
@@ -791,40 +808,20 @@ export default function CommunityHub({
                 <div
                   className="rq-card"
                   style={{
-                    padding: '36px 20px',
+                    padding: '24px 18px 28px',
                     textAlign: 'center',
                     background: 'var(--bg-card)',
                   }}
                 >
-                  <MessageSquare
-                    size={28}
-                    color="var(--text-muted)"
-                    style={{ margin: '0 auto 10px' }}
+                  <ParaderoEmptySvg
+                    title="Aún no hay publicaciones aquí"
+                    subtitle="Pregunta qué bus tomar, reporta un desvío o comparte un tip con otros pasajeros."
                   />
-                  <p
-                    style={{
-                      margin: '0 0 6px',
-                      fontSize: 14,
-                      fontWeight: 700,
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    Aún no hay publicaciones aquí
-                  </p>
-                  <p
-                    style={{
-                      margin: '0 0 14px',
-                      fontSize: 12,
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    Pregunta qué bus tomar, reporta un desvío o comparte un tip con otros usuarios.
-                  </p>
                   <button
                     type="button"
                     onClick={handleOpenComposer}
                     className="rq-btn-primary rq-pressable"
-                    style={{ padding: '8px 14px', fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    style={{ padding: '8px 14px', fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6 }}
                   >
                     <Plus size={14} /> Abrir primer tema
                   </button>
@@ -992,7 +989,7 @@ export default function CommunityHub({
       )}
 
       {viewingUserProfile && (
-        <div className="fixed inset-0 z-[1250] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[1250] flex items-center justify-center p-3 sm:p-4">
           <div
             className="fixed inset-0"
             onClick={() => setViewingUserProfile(null)}
@@ -1001,146 +998,196 @@ export default function CommunityHub({
           <div
             className="relative z-10 w-full rq-card animate-spring-up"
             style={{
-              maxWidth: 380,
-              maxHeight: 'calc(100dvh - 48px)',
-              overflowY: 'auto',
-              padding: 18,
-              borderRadius: 18,
+              maxWidth: 400,
+              maxHeight: 'calc(100dvh - 40px)',
+              borderRadius: 20,
               background: 'var(--bg-card)',
               border: '1px solid var(--border-color)',
               boxShadow: 'var(--shadow-lg)',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
             }}
           >
             <button
               type="button"
               onClick={() => setViewingUserProfile(null)}
               className="rq-icon-btn"
-              style={{ position: 'absolute', top: 12, right: 12, width: 28, height: 28 }}
+              style={{
+                position: 'absolute',
+                top: 10,
+                right: 10,
+                zIndex: 10,
+                width: 28,
+                height: 28,
+                background: 'color-mix(in srgb, var(--bg-card) 85%, transparent)',
+                backdropFilter: 'blur(6px)',
+              }}
               aria-label="Cerrar perfil público"
             >
               <X size={14} />
             </button>
 
             {viewingUserLoading ? (
-              <div className="py-10 text-center">
+              <div className="py-12 text-center">
                 <Loader2 size={22} className="animate-spin mx-auto" color="var(--brand)" />
               </div>
             ) : (
-              <div>
-                <div className="flex flex-col items-center text-center">
-                  <UserAvatar
-                    avatar={viewingUserProfile.avatar}
-                    name={viewingUserProfile.name}
-                    frame={viewingUserProfile.avatarFrame}
-                    size={58}
-                    radius={16}
-                  />
-                  <h3 className="font-display mt-2.5 mb-1 text-[16px] font-extrabold">
-                    <StyledUserName name={viewingUserProfile.name} color={viewingUserProfile.nameColor} />
-                  </h3>
-                  <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                    <span
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
-                      style={{
-                        background: `${viewingUserProfile.levelColor || 'var(--brand)'}1E`,
-                        color: viewingUserProfile.levelColor || 'var(--brand)',
-                      }}
-                    >
-                      <Star size={10} /> {viewingUserProfile.levelName || `Nivel ${viewingUserProfile.level || 1}`}
-                    </span>
-                    {viewingUserProfile.profileTitle && (
+              <div className="overflow-y-auto">
+                {/* Banner SVG arquitectónico de Barranquilla (Passport Quilla M1) */}
+                <div style={{ position: 'relative' }}>
+                  <ProfileBannerSvg bannerId={viewingUserProfile.profileBanner || 'none'} height={90} />
+                  <span
+                    className="font-mono uppercase"
+                    style={{
+                      position: 'absolute',
+                      top: 10,
+                      left: 12,
+                      fontSize: 9,
+                      fontWeight: 700,
+                      letterSpacing: '0.08em',
+                      padding: '2.5px 7px',
+                      borderRadius: 6,
+                      background: 'rgba(13, 16, 20, 0.72)',
+                      color: '#FFC21A',
+                      border: '1px solid rgba(255, 194, 26, 0.32)',
+                    }}
+                  >
+                    Passport Quilla
+                  </span>
+                </div>
+
+                <div style={{ padding: '0 18px 18px' }}>
+                  <div className="flex flex-col items-center text-center">
+                    <div style={{ marginTop: -32, position: 'relative', zIndex: 2 }}>
+                      <UserAvatar
+                        avatar={viewingUserProfile.avatar}
+                        name={viewingUserProfile.name}
+                        frame={viewingUserProfile.avatarFrame}
+                        size={64}
+                        radius={17}
+                        style={{ boxShadow: '0 4px 14px rgba(0, 0, 0, 0.36)' }}
+                      />
+                    </div>
+                    <h3 className="font-display mt-2.5 mb-1 text-[16.5px] font-extrabold max-w-full">
+                      <StyledUserName
+                        name={viewingUserProfile.name}
+                        color={viewingUserProfile.nameColor}
+                        flair={viewingUserProfile.profileFlair}
+                        flairSize={14}
+                      />
+                    </h3>
+                    <div className="flex items-center justify-center gap-1.5 flex-wrap">
                       <span
-                        className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
                         style={{
-                          background: 'color-mix(in srgb, var(--brand) 16%, transparent)',
-                          color: 'var(--brand)',
+                          background: `${viewingUserProfile.levelColor || 'var(--brand)'}1E`,
+                          color: viewingUserProfile.levelColor || 'var(--brand)',
                         }}
                       >
-                        {viewingUserProfile.profileTitle}
+                        <Star size={10} /> {viewingUserProfile.levelName || `Nivel ${viewingUserProfile.level || 1}`}
                       </span>
+                      {viewingUserProfile.profileTitle && (
+                        <span
+                          className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold"
+                          style={{
+                            background: 'color-mix(in srgb, var(--brand) 16%, transparent)',
+                            color: 'var(--brand)',
+                          }}
+                        >
+                          {viewingUserProfile.profileTitle}
+                        </span>
+                      )}
+                    </div>
+
+                    {viewingUserProfile.bio && (
+                      <p className="mt-2.5 mb-0 text-[12px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                        {viewingUserProfile.bio}
+                      </p>
+                    )}
+
+                    {viewingUserProfile.favoriteSector && (
+                      <p className="mt-1.5 mb-0 text-[11px] font-semibold inline-flex items-center gap-1" style={{ color: 'var(--caribe)' }}>
+                        <MapPin size={11} /> {viewingUserProfile.favoriteSector}
+                      </p>
                     )}
                   </div>
 
-                  {viewingUserProfile.bio && (
-                    <p className="mt-2.5 mb-0 text-[12px]" style={{ color: 'var(--text-secondary)' }}>
-                      {viewingUserProfile.bio}
-                    </p>
-                  )}
-
-                  {viewingUserProfile.favoriteSector && (
-                    <p className="mt-1.5 mb-0 text-[11px] font-semibold inline-flex items-center gap-1" style={{ color: 'var(--caribe)' }}>
-                      <MapPin size={11} /> {viewingUserProfile.favoriteSector}
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 mt-4">
-                  <div className="p-2 rounded-xl text-center" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
-                    <div className="font-mono text-[13.5px] font-bold" style={{ color: 'var(--brand)' }}>{viewingUserProfile.xp || 0}</div>
-                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Quilla XP</div>
-                  </div>
-                  <div className="p-2 rounded-xl text-center" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
-                    <div className="font-mono text-[13.5px] font-bold" style={{ color: 'var(--caribe)' }}>#{viewingUserProfile.rank || '-'}</div>
-                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Rango</div>
-                  </div>
-                  <div className="p-2 rounded-xl text-center" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
-                    <div className="font-mono text-[13.5px] font-bold" style={{ color: 'var(--mangle)' }}>{viewingUserProfile.contributions || 0}</div>
-                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Aportes</div>
-                  </div>
-                </div>
-
-                {viewingUserProfile.badges?.length > 0 && (
-                  <div className="mt-3.5">
-                    <span className="block text-[10.5px] font-bold uppercase mb-1.5 inline-flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                      <Award size={11} /> Insignias
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {viewingUserProfile.badges.map((b) => (
-                        <span
-                          key={b.id}
-                          className="px-2 py-1 rounded-lg text-[10.5px]"
-                          style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
-                        >
-                          {b.label}
-                        </span>
-                      ))}
+                  {/* Franja estilo pase de abordaje */}
+                  <div
+                    className="grid grid-cols-3 gap-2 mt-4 p-2 rounded-2xl"
+                    style={{
+                      background: 'var(--bg-surface)',
+                      border: '1px dashed var(--border-color)',
+                    }}
+                  >
+                    <div className="p-1.5 rounded-xl text-center" style={{ background: 'var(--bg-card)' }}>
+                      <div className="font-mono text-[13.5px] font-bold" style={{ color: 'var(--brand)' }}>{viewingUserProfile.xp || 0}</div>
+                      <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Quilla XP</div>
+                    </div>
+                    <div className="p-1.5 rounded-xl text-center" style={{ background: 'var(--bg-card)' }}>
+                      <div className="font-mono text-[13.5px] font-bold" style={{ color: 'var(--caribe)' }}>#{viewingUserProfile.rank || '-'}</div>
+                      <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Rango</div>
+                    </div>
+                    <div className="p-1.5 rounded-xl text-center" style={{ background: 'var(--bg-card)' }}>
+                      <div className="font-mono text-[13.5px] font-bold" style={{ color: 'var(--mangle)' }}>{viewingUserProfile.contributions || 0}</div>
+                      <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Aportes</div>
                     </div>
                   </div>
-                )}
 
-                {viewingUserProfile.recentPosts?.length > 0 && (
-                  <div className="mt-3.5">
-                    <span className="block text-[10.5px] font-bold uppercase mb-1.5" style={{ color: 'var(--text-muted)' }}>
-                      Publicaciones recientes
-                    </span>
-                    <div className="space-y-1.5">
-                      {viewingUserProfile.recentPosts.map((rp) => (
-                        <button
-                          key={rp._id}
-                          type="button"
-                          onClick={() => {
-                            setViewingUserProfile(null);
-                            setTab('forum');
-                            handleOpenPost(rp);
-                          }}
-                          className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2"
-                          style={{
-                            background: 'var(--bg-surface)',
-                            border: '1px solid var(--border-color)',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <span className="text-[11.5px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-                            {rp.title}
+                  {viewingUserProfile.badges?.length > 0 && (
+                    <div className="mt-3.5">
+                      <span className="block text-[10.5px] font-bold uppercase mb-1.5 inline-flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                        <Award size={11} /> Insignias
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {viewingUserProfile.badges.map((b) => (
+                          <span
+                            key={b.id}
+                            className="px-2 py-1 rounded-lg text-[10.5px]"
+                            style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
+                          >
+                            {b.label}
                           </span>
-                          <span className="text-[10px] font-mono flex-shrink-0" style={{ color: 'var(--text-muted)' }}>
-                            {formatRelativeTime(rp.createdAt)}
-                          </span>
-                        </button>
-                      ))}
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+
+                  {viewingUserProfile.recentPosts?.length > 0 && (
+                    <div className="mt-3.5">
+                      <span className="block text-[10.5px] font-bold uppercase mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                        Publicaciones recientes
+                      </span>
+                      <div className="space-y-1.5">
+                        {viewingUserProfile.recentPosts.map((rp) => (
+                          <button
+                            key={rp._id}
+                            type="button"
+                            onClick={() => {
+                              setViewingUserProfile(null);
+                              setTab('forum');
+                              handleOpenPost(rp);
+                            }}
+                            className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2"
+                            style={{
+                              background: 'var(--bg-surface)',
+                              border: '1px solid var(--border-color)',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <span className="text-[11.5px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                              {rp.title}
+                            </span>
+                            <span className="text-[10px] font-mono flex-shrink-0" style={{ color: 'var(--text-muted)' }}>
+                              {formatRelativeTime(rp.createdAt)}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>

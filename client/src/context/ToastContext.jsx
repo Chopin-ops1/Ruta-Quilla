@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { motion as Motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, AlertTriangle, XCircle, Info, X } from 'lucide-react';
+import { CarnavalCelebrationBurst } from '../components/BarranquillaIllustrations';
 
 const ToastContext = createContext(null);
 
@@ -9,6 +10,7 @@ const TOAST_META = {
   error: { color: '#E5484D', icon: XCircle },
   warning: { color: '#D99B00', icon: AlertTriangle },
   info: { color: '#3B8BF0', icon: Info },
+  celebrate: { color: '#FFC21A', icon: null, isCelebrate: true },
 };
 
 export function ToastProvider({ children }) {
@@ -37,6 +39,7 @@ export function ToastProvider({ children }) {
       error: (msg, dur) => show(msg, 'error', dur),
       warning: (msg, dur) => show(msg, 'warning', dur),
       info: (msg, dur) => show(msg, 'info', dur),
+      celebrate: (msg, dur = 4400) => show(msg, 'celebrate', dur),
       dismiss,
     }),
     [show, dismiss]
@@ -91,7 +94,11 @@ export function ToastProvider({ children }) {
                   lineHeight: 1.4,
                 }}
               >
-                <Icon size={16} color={meta.color} style={{ flexShrink: 0 }} />
+                {meta.isCelebrate ? (
+                  <CarnavalCelebrationBurst />
+                ) : (
+                  <Icon size={16} color={meta.color} style={{ flexShrink: 0 }} />
+                )}
                 <span style={{ flex: 1 }}>{t.message}</span>
                 <button
                   type="button"

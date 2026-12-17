@@ -180,6 +180,7 @@ export default function App() {
   const [showCaptureConfig, setShowCaptureConfig] = useState(false);
 
   const {
+    user,
     isAuthenticated,
     isAdmin,
     loading: authLoading,
@@ -207,6 +208,29 @@ export default function App() {
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [communityInitialPostId, setCommunityInitialPostId] = useState(null);
+
+  // Micro-celebración Carnaval al subir de nivel XP o ganar nueva insignia (M3)
+  useEffect(() => {
+    const uid = user?.id || user?._id;
+    if (!isAuthenticated || !uid) return;
+    const currentLevel = Number(user?.level) || 1;
+    const badgeCount = Array.isArray(user?.badges) ? user.badges.length : 0;
+    const levelKey = `rq_seen_level_${uid}`;
+    const badgesKey = `rq_seen_badges_${uid}`;
+    try {
+      const prevLevelRaw = localStorage.getItem(levelKey);
+      const prevBadgesRaw = localStorage.getItem(badgesKey);
+      if (prevLevelRaw !== null && currentLevel > Number(prevLevelRaw)) {
+        toast.celebrate(`¡Subiste al Nivel ${currentLevel} en Quilla XP! Nuevos estilos disponibles.`);
+      } else if (prevBadgesRaw !== null && badgeCount > Number(prevBadgesRaw)) {
+        toast.celebrate('¡Ganaste una nueva insignia en Comunidad Quilla!');
+      }
+      localStorage.setItem(levelKey, String(currentLevel));
+      localStorage.setItem(badgesKey, String(badgeCount));
+    } catch {
+      // ignore storage errors
+    }
+  }, [isAuthenticated, user?.id, user?._id, user?.level, user?.badges, toast]);
 
   const refreshNotifications = useCallback(async () => {
     if (!isAuthenticated) return;

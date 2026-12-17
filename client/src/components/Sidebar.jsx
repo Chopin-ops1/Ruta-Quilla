@@ -48,6 +48,7 @@ import { safeColor } from '../utils/sanitize';
 import { isNativeApp } from '../utils/platform';
 import { getTodayBarranquillaFare, getEffectiveRouteFare, formatCop } from '../utils/colombiaFare';
 import RouteNavigator from './RouteNavigator';
+import { ParaderoEmptySvg } from './BarranquillaIllustrations';
 
 function ScheduleRow({ label, block }) {
   if (block === null || block === undefined) {
@@ -1429,11 +1430,11 @@ export default function Sidebar({
                       </button>
                     </div>
                   ) : nearbyRoutes.length === 0 ? (
-                    <div className="text-center py-8 px-4">
-                      <Bus size={28} style={{ color: 'var(--text-muted)', margin: '0 auto', opacity: 0.55 }} />
-                      <p className="text-xs font-semibold mt-2" style={{ color: 'var(--text-secondary)' }}>
-                        No hay rutas activas dentro de {nearbyRadius >= 1000 ? '1 km' : `${nearbyRadius} m`}
-                      </p>
+                    <div className="text-center py-4 px-3">
+                      <ParaderoEmptySvg
+                        title={`No hay rutas activas dentro de ${nearbyRadius >= 1000 ? '1 km' : `${nearbyRadius} m`}`}
+                        subtitle="Amplía el radio o mueve el mapa a otra vía principal"
+                      />
                       {nearbyRadius < 1000 && (
                         <button
                           type="button"
@@ -1441,7 +1442,7 @@ export default function Sidebar({
                             setNearbyRadius(1000);
                             fetchNearby(1000);
                           }}
-                          className="rq-btn-ghost mt-2 text-xs"
+                          className="rq-btn-ghost mt-1 text-xs"
                           style={{ padding: '5px 11px' }}
                         >
                           Ampliar a 1 km
@@ -1693,28 +1694,11 @@ export default function Sidebar({
                 const favRoutes = routes.filter((r) => isFavorite(r._id));
                 if (favRoutes.length === 0) {
                   return (
-                    <div className="text-center py-10 px-4">
-                      <div
-                        className="mx-auto mb-3 flex items-center justify-center"
-                        style={{
-                          width: 44,
-                          height: 44,
-                          borderRadius: 10,
-                          background: 'var(--bg-card)',
-                          border: '1px solid var(--border-color)',
-                        }}
-                      >
-                        <Star size={20} style={{ color: 'var(--brand)' }} />
-                      </div>
-                      <p className="font-display text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                        Sin rutas favoritas
-                      </p>
-                      <p
-                        className="text-xs mt-1 leading-relaxed"
-                        style={{ color: 'var(--text-muted)', maxWidth: 230, margin: '4px auto 0' }}
-                      >
-                        Marca con estrella cualquier ruta del catálogo para tenerla aquí a un toque.
-                      </p>
+                    <div className="text-center py-6 px-3">
+                      <ParaderoEmptySvg
+                        title="Sin rutas favoritas"
+                        subtitle="Marca con estrella cualquier ruta del catálogo para tenerla aquí a un toque."
+                      />
                     </div>
                   );
                 }

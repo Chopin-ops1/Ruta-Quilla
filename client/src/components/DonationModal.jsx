@@ -30,6 +30,7 @@ import { fxTap, fxRouteFound } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { mapsAPI } from '../services/api';
+import { BusSolidarioSvg } from './BarranquillaIllustrations';
 
 const DEFAULT_DONATION = {
   enabled: true,
@@ -241,9 +242,15 @@ function DonationModalContent({ donationConfig, onClose, onShowLegal }) {
         {/* Cuerpo con secciones bien separadas */}
         <div className="p-4 sm:p-5 space-y-4 max-h-[73vh] overflow-y-auto">
           <div className="space-y-3">
-            <p className="text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
-              {cfg.message}
-            </p>
+            <div
+              className="rounded-xl p-3 flex flex-col sm:flex-row items-center gap-3"
+              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+            >
+              <BusSolidarioSvg />
+              <p className="text-[12.5px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
+                {cfg.message}
+              </p>
+            </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div

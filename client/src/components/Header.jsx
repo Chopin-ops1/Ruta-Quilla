@@ -222,7 +222,7 @@ export default function Header({
             >
               <span>Ruta</span>
               <span
-                className="text-[13px] sm:text-[14px]"
+                className="rq-plate-shine text-[13px] sm:text-[14px]"
                 style={{
                   background: 'var(--plate-bg)',
                   color: 'var(--plate-fg)',
@@ -470,7 +470,27 @@ export default function Header({
             color: isDark ? 'var(--brand)' : 'var(--text-primary)',
           }}
         >
-          {isDark ? <Sun size={15} /> : <Moon size={15} />}
+          {isDark ? (
+            <Motion.span
+              key="sun"
+              initial={{ rotate: -65, scale: 0.7, opacity: 0 }}
+              animate={{ rotate: 0, scale: 1, opacity: 1 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              style={{ display: 'inline-flex' }}
+            >
+              <Sun size={15} />
+            </Motion.span>
+          ) : (
+            <Motion.span
+              key="moon"
+              initial={{ rotate: 65, scale: 0.7, opacity: 0 }}
+              animate={{ rotate: 0, scale: 1, opacity: 1 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              style={{ display: 'inline-flex' }}
+            >
+              <Moon size={15} />
+            </Motion.span>
+          )}
         </button>
 
         {/* Botón Admin (cuando es admin, 34px en móvil, chip en sm+) */}
@@ -736,7 +756,7 @@ export default function Header({
                   color: unreadNotifications > 0 ? 'var(--brand)' : 'var(--text-primary)',
                 }}
               >
-                <Bell size={15} />
+                <Bell size={15} className={unreadNotifications > 0 ? 'rq-bell-ring' : ''} />
                 {unreadNotifications > 0 && (
                   <span
                     className="font-mono tabular-nums"
@@ -928,7 +948,9 @@ export default function Header({
                   <StyledUserName
                     name={user?.name?.split(' ')[0]}
                     color={user?.nameColor}
-                    style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.15, display: 'block' }}
+                    flair={user?.profileFlair}
+                    flairSize={11}
+                    style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.15 }}
                   />
                   {isPremium && (
                     <div className="font-mono" style={{ fontSize: 8.5, color: 'var(--brand)', fontWeight: 700, letterSpacing: '0.05em' }}>
@@ -973,6 +995,8 @@ export default function Header({
                         <StyledUserName
                           name={user?.name}
                           color={user?.nameColor}
+                          flair={user?.profileFlair}
+                          flairSize={12}
                           className="font-display text-[13.5px] font-bold block truncate"
                         />
                         <p className="text-[11px] m-0 truncate" style={{ color: 'var(--text-muted)' }}>

@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.8.1', trim: true },
-      androidVersionCode: { type: Number, default: 26 },
-      title: { type: String, default: 'RutaQuilla 2.8.1 · Nuevas voces naturales para tu viaje', trim: true },
+      versionName: { type: String, default: '2.9.0', trim: true },
+      androidVersionCode: { type: Number, default: 27 },
+      title: { type: String, default: 'RutaQuilla 2.9.0 · Barranquilla cobra vida y tu perfil estrena estilo', trim: true },
       summary: {
         type: String,
-        default: 'Estrenamos las nuevas voces naturales Dalia, Andrea y Gonzalo para guiarte en cada parada durante tus recorridos en Modo GO.',
+        default: 'Nuevas animaciones de Barranquilla en toda la app, más colores, degradados, marcos animados, banners de la ciudad y preferencias de viaje a tu medida.',
         trim: true,
       },
       downloadUrl: {
@@ -183,28 +183,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.8.1',
-  androidVersionCode: 26,
-  title: 'RutaQuilla 2.8.1 · Nuevas voces naturales para tu viaje',
-  summary: 'Estrenamos las nuevas voces naturales Dalia, Andrea y Gonzalo para guiarte en cada parada durante tus recorridos en Modo GO.',
+  versionName: '2.9.0',
+  androidVersionCode: 27,
+  title: 'RutaQuilla 2.9.0 · Barranquilla cobra vida y tu perfil estrena estilo',
+  summary: 'Nuevas animaciones de Barranquilla en toda la app, más colores, degradados, marcos animados, banners de la ciudad y preferencias de viaje a tu medida.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-17',
   highlights: [
     {
-      category: 'Voz',
-      text: 'Nuevas voces de navegación naturales: Dalia (principal), Andrea y Gonzalo, elegibles desde el menú de usuario o en Modo GO.',
-    },
-    {
       category: 'Perfil',
-      text: 'Sube tu foto de perfil, usa tu foto de Google o elige un avatar, color de nombre, marco y distintivo propios.',
+      text: 'Más colores y degradados animados para tu nombre, nuevos marcos vivos, 6 avatares caribeños, flairs y estilos desbloqueables por nivel XP.',
     },
     {
       category: 'Comunidad',
-      text: 'Responde directamente debajo de cada comentario, vota respuestas útiles y visita perfiles de otros pasajeros.',
+      text: 'Estrena tu Passport Quilla con banners de Ventana al Mundo, Gran Malecón, Puente Pumarejo, Aleta del Tiburón y Carnaval al visitar perfiles.',
     },
     {
       category: 'Diseño',
-      text: 'Notificaciones en vivo más compactas y animaciones fluidas desde la pantalla de inicio hasta la navegación 3D.',
+      text: 'Nuevas animaciones en la marca RutaQuilla, la Aleta del Tiburón en Comunidad, mini-recorrido vivo al buscar rutas y celebraciones al subir de nivel.',
+    },
+    {
+      category: 'Viaje',
+      text: 'Personaliza el color principal de tu app, elige tu marcador GPS en el mapa (Punto Caribe, Brújula o Mini-Bus) y ajusta voz, audio y animaciones desde Mi perfil.',
     },
   ],
 };

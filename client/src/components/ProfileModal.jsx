@@ -11,35 +11,74 @@ import {
   Award,
   Shield,
   RotateCcw,
+  Lock,
+  Volume2,
+  VolumeX,
+  Compass,
+  Palette,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
-import { fxTap } from '../utils/soundAndHaptics';
+import {
+  fxTap,
+  isSoundMuted,
+  toggleSoundMuted,
+} from '../utils/soundAndHaptics';
+import {
+  VOICE_OPTIONS,
+  getVoiceProfile,
+  setVoiceProfile,
+  speak,
+} from '../utils/voiceGuide';
 import {
   NAME_COLOR_PRESETS,
   AVATAR_FRAME_PRESETS,
   AVATAR_PRESETS,
+  PROFILE_BANNER_PRESETS,
+  PROFILE_FLAIR_PRESETS,
   PROFILE_TITLE_PRESETS,
+  APP_ACCENT_PRESETS,
+  MAP_MARKER_PRESETS,
+  isItemUnlocked,
   compressAvatarFile,
 } from '../utils/profileCustomization';
-import { UserAvatar, StyledUserName } from './UserAvatar';
+import { UserAvatar, StyledUserName, UserFlairIcon } from './UserAvatar';
+import { ProfileBannerSvg } from './BarranquillaIllustrations';
 
 function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }) {
-  const { isDark } = useTheme();
+  const {
+    isDark,
+    appAccent,
+    setAppAccent,
+    mapMarkerStyle,
+    setMapMarkerStyle,
+    reduceMotion,
+    setReduceMotion,
+  } = useTheme();
   const toast = useToast();
   const fileInputRef = useRef(null);
+
+  const userLevel = Number(user?.level) || 1;
+  const isAdminUser = user?.role === 'admin';
 
   const [tab, setTab] = useState('personalize');
   const [name, setName] = useState(user?.name || '');
   const [avatar, setAvatar] = useState(user?.avatar || '');
   const [nameColor, setNameColor] = useState(user?.nameColor || '');
   const [avatarFrame, setAvatarFrame] = useState(user?.avatarFrame || 'none');
+  const [profileBanner, setProfileBanner] = useState(user?.profileBanner || 'none');
+  const [profileFlair, setProfileFlair] = useState(user?.profileFlair || '');
   const [profileTitle, setProfileTitle] = useState(user?.profileTitle || '');
   const [favoriteSector, setFavoriteSector] = useState(user?.favoriteSector || '');
   const [bio, setBio] = useState(user?.bio || '');
   const [compressing, setCompressing] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Preferencias locales de viaje y app (M2, M4)
+  const [activeVoiceId, setActiveVoiceId] = useState(() => getVoiceProfile());
+  const [soundMuted, setSoundMuted] = useState(() => isSoundMuted());
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -71,12 +110,14 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
         avatar,
         nameColor,
         avatarFrame,
+        profileBanner,
+        profileFlair,
         profileTitle,
         favoriteSector,
         bio,
       });
       fxTap();
-      toast.success('¡Perfil actualizado!');
+      toast.celebrate('¡Tu estilo en RutaQuilla ha sido actualizado!');
       onClose();
     } catch (err) {
       toast.error(err?.message || 'No pudimos guardar los cambios');
@@ -86,9 +127,11 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
   };
 
   const hasGooglePhoto = Boolean(user?.googleAvatar);
+  const solidColors = NAME_COLOR_PRESETS.filter((c) => !c.isGradient);
+  const gradientColors = NAME_COLOR_PRESETS.filter((c) => c.isGradient);
 
   return (
-    <div className="fixed inset-0 z-[2100] flex items-center justify-center p-3 sm:p-4">
+    <div className="fixed inset-0 z-[2100] flex items-center justify-center p-2.5 sm:p-4">
       <div
         className="fixed inset-0"
         onClick={onClose}
@@ -105,8 +148,8 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
         transition={{ type: 'spring', stiffness: 360, damping: 28 }}
         className="relative z-10 w-full flex flex-col rq-card"
         style={{
-          maxWidth: 460,
-          maxHeight: 'calc(100dvh - 28px)',
+          maxWidth: 480,
+          maxHeight: 'calc(100dvh - 24px)',
           borderRadius: 20,
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -116,12 +159,12 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
       >
         {/* Header del modal */}
         <div
-          className="flex items-center justify-between px-4 py-3.5"
+          className="flex items-center justify-between px-4 py-3"
           style={{ borderBottom: '1px solid var(--border-color)', background: 'var(--bg-surface)' }}
         >
-          <div className="flex items-center gap-2">
-            <Sparkles size={16} color="var(--brand)" />
-            <h2 className="font-display m-0 text-[15px] font-bold" style={{ color: 'var(--text-primary)' }}>
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles size={16} color="var(--brand)" className="flex-shrink-0" />
+            <h2 className="font-display m-0 text-[15px] font-bold truncate" style={{ color: 'var(--text-primary)' }}>
               Mi perfil y estilo
             </h2>
           </div>
@@ -130,15 +173,16 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
           </button>
         </div>
 
-        {/* Selector de pestañas */}
-        <div className="px-4 pt-3 pb-1">
+        {/* Selector de pestañas (3 tabs compactos y responsivos) */}
+        <div className="px-3.5 sm:px-4 pt-2.5 pb-1">
           <div
-            className="flex p-1 rounded-xl"
+            className="flex p-1 rounded-xl gap-1"
             style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
           >
             {[
               { id: 'personalize', label: 'Personalizar' },
-              { id: 'account', label: 'Cuenta y datos' },
+              { id: 'travel', label: 'Viaje y App' },
+              { id: 'account', label: 'Cuenta' },
             ].map((t) => (
               <button
                 key={t.id}
@@ -150,13 +194,14 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
                 style={{
                   position: 'relative',
                   flex: 1,
-                  padding: '7px 0',
+                  padding: '7px 4px',
                   borderRadius: 8,
                   border: 'none',
                   background: 'transparent',
                   cursor: 'pointer',
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: 700,
+                  whiteSpace: 'nowrap',
                   color: tab === t.id ? 'var(--plate-fg)' : 'var(--text-muted)',
                 }}
               >
@@ -179,65 +224,126 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
         </div>
 
         {tab === 'personalize' ? (
-          <form onSubmit={handleSave} className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
-            {/* Tarjeta de vista previa en vivo */}
+          <form onSubmit={handleSave} className="flex-1 overflow-y-auto px-3.5 sm:px-4 py-3 space-y-4">
+            {/* Tarjeta de vista previa en vivo estilo Passport Quilla */}
             <div
-              className="rounded-2xl p-3.5 flex items-center gap-3"
+              className="rounded-2xl overflow-hidden"
               style={{
                 background: 'var(--bg-surface)',
                 border: '1px solid var(--border-color)',
               }}
             >
-              <UserAvatar avatar={avatar} name={name || user?.name} frame={avatarFrame} size={54} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <StyledUserName
-                    name={name.trim() || user?.name || 'Pasajero'}
-                    color={nameColor}
-                    className="font-display text-[15px] font-extrabold truncate"
-                  />
-                  {profileTitle.trim() && (
-                    <span
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        padding: '1.5px 7px',
-                        borderRadius: 999,
-                        background: 'color-mix(in srgb, var(--brand) 16%, transparent)',
-                        color: 'var(--brand)',
-                      }}
-                    >
-                      {profileTitle.trim()}
-                    </span>
+              <ProfileBannerSvg bannerId={profileBanner} height={74} />
+              <div className="px-3.5 pb-3.5 flex items-start gap-3" style={{ marginTop: -22, position: 'relative', zIndex: 2 }}>
+                <UserAvatar
+                  avatar={avatar}
+                  name={name || user?.name}
+                  frame={avatarFrame}
+                  size={56}
+                  radius={15}
+                  style={{ boxShadow: '0 4px 12px rgba(0,0,0,0.34)' }}
+                />
+                <div className="min-w-0 flex-1 pt-6">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <StyledUserName
+                      name={name.trim() || user?.name || 'Pasajero'}
+                      color={nameColor}
+                      flair={profileFlair}
+                      flairSize={13}
+                      className="font-display text-[15px] font-extrabold max-w-full"
+                    />
+                    {profileTitle.trim() && (
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '1.5px 7px',
+                          borderRadius: 999,
+                          background: 'color-mix(in srgb, var(--brand) 16%, transparent)',
+                          color: 'var(--brand)',
+                        }}
+                      >
+                        {profileTitle.trim()}
+                      </span>
+                    )}
+                  </div>
+                  {bio.trim() ? (
+                    <p className="text-[11.5px] m-0 mt-0.5 line-clamp-2" style={{ color: 'var(--text-secondary)' }}>
+                      {bio.trim()}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] m-0 mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                      Así te verán en el foro y ranking comunitario
+                    </p>
                   )}
-                </div>
-                {bio.trim() ? (
-                  <p className="text-[11.5px] m-0 mt-0.5 line-clamp-2" style={{ color: 'var(--text-secondary)' }}>
-                    {bio.trim()}
-                  </p>
-                ) : (
-                  <p className="text-[11px] m-0 mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    Así te verán en el foro y ranking comunitario
-                  </p>
-                )}
-                <div className="flex items-center gap-2.5 mt-1 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-                  <span className="inline-flex items-center gap-1">
-                    <Award size={11} color="var(--brand)" /> Nivel {user?.level || 1} · {user?.xp || 0} XP
-                  </span>
-                  {favoriteSector.trim() && (
-                    <span className="inline-flex items-center gap-1 truncate">
-                      <MapPin size={10} color="var(--caribe)" /> {favoriteSector.trim()}
+                  <div className="flex items-center gap-2.5 mt-1 text-[10.5px] flex-wrap" style={{ color: 'var(--text-muted)' }}>
+                    <span className="inline-flex items-center gap-1">
+                      <Award size={11} color="var(--brand)" /> Nivel {userLevel} · {user?.xp || 0} XP
                     </span>
-                  )}
+                    {favoriteSector.trim() && (
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <MapPin size={10} color="var(--caribe)" /> {favoriteSector.trim()}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Foto de perfil y avatares */}
+            {/* Banner arquitectónico de Barranquilla (P3) */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-[11.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                  Banner de tarjeta pública
+                </label>
+                <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  Barranquilla
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {PROFILE_BANNER_PRESETS.map((b) => {
+                  const unlocked = isItemUnlocked(b, userLevel, isAdminUser);
+                  const active = profileBanner === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      title={unlocked ? b.desc : `Desbloquea en Nivel ${b.minLevel}`}
+                      onClick={() => {
+                        if (!unlocked) {
+                          toast.info(`Banner "${b.label}" se desbloquea en Nivel ${b.minLevel}`);
+                          return;
+                        }
+                        fxTap();
+                        setProfileBanner(b.id);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold"
+                      style={{
+                        cursor: unlocked ? 'pointer' : 'not-allowed',
+                        opacity: unlocked ? 1 : 0.56,
+                        background: active ? 'color-mix(in srgb, var(--brand) 16%, transparent)' : 'var(--bg-surface)',
+                        border: `1.5px solid ${active ? 'var(--brand)' : 'var(--border-color)'}`,
+                        color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {!unlocked && <Lock size={10} />}
+                      <span>{b.label}</span>
+                      {!unlocked && (
+                        <span className="font-mono text-[9.5px]" style={{ color: 'var(--fare-fg)' }}>
+                          Nv.{b.minLevel}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Foto de perfil y 14 avatares (P5) */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="text-[11.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                  Foto o avatar
+                  Foto o avatar caribeño
                 </label>
                 {avatar && (
                   <button
@@ -301,7 +407,7 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
                 )}
               </div>
 
-              <div className="grid grid-cols-8 gap-1.5">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                 {AVATAR_PRESETS.map((preset) => {
                   const selected = avatar === preset.id;
                   return (
@@ -322,30 +428,178 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
                         transform: selected ? 'scale(1.06)' : 'none',
                       }}
                     >
-                      <UserAvatar avatar={preset.id} name={name} size={34} />
+                      <UserAvatar avatar={preset.id} name={name} size={30} />
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Marco del avatar */}
+            {/* Marco del avatar (P2 + P6) */}
             <div>
               <label className="block text-[11.5px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>
                 Marco decorativo
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {AVATAR_FRAME_PRESETS.map((fr) => {
+                  const unlocked = isItemUnlocked(fr, userLevel, isAdminUser);
                   const active = avatarFrame === fr.id;
                   return (
                     <button
                       key={fr.id}
                       type="button"
+                      title={unlocked ? fr.label : `Desbloquea en Nivel ${fr.minLevel}`}
                       onClick={() => {
+                        if (!unlocked) {
+                          toast.info(`El marco animado "${fr.label}" se desbloquea en Nivel ${fr.minLevel}`);
+                          return;
+                        }
                         fxTap();
                         setAvatarFrame(fr.id);
                       }}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold"
+                      style={{
+                        cursor: unlocked ? 'pointer' : 'not-allowed',
+                        opacity: unlocked ? 1 : 0.56,
+                        background: active ? 'color-mix(in srgb, var(--brand) 16%, transparent)' : 'var(--bg-surface)',
+                        border: `1.5px solid ${active ? 'var(--brand)' : 'var(--border-color)'}`,
+                        color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {!unlocked ? (
+                        <Lock size={10} />
+                      ) : (
+                        <span
+                          style={{
+                            width: 10,
+                            height: 10,
+                            borderRadius: '50%',
+                            background: fr.id === 'none' ? 'var(--border-color)' : fr.gradient,
+                          }}
+                        />
+                      )}
+                      <span>{fr.label}</span>
+                      {fr.animated && unlocked && (
+                        <span className="text-[9px] font-mono uppercase" style={{ color: 'var(--fare-fg)' }}>
+                          vivo
+                        </span>
+                      )}
+                      {!unlocked && (
+                        <span className="font-mono text-[9.5px]" style={{ color: 'var(--fare-fg)' }}>
+                          Nv.{fr.minLevel}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Colores sólidos + degradados animados del nombre (P1 + P6) */}
+            <div className="space-y-2.5">
+              <div>
+                <label className="block text-[11.5px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+                  Color de tu nombre
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {solidColors.map((c) => {
+                    const active = nameColor.toUpperCase() === c.hex.toUpperCase();
+                    const displaySwatch = c.hex ? (isDark ? c.hex : (c.lightHex || c.hex)) : 'var(--text-primary)';
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        title={c.label}
+                        onClick={() => {
+                          fxTap();
+                          setNameColor(c.hex);
+                        }}
+                        aria-label={`Color ${c.label}`}
+                        style={{
+                          width: 26,
+                          height: 26,
+                          borderRadius: '50%',
+                          background: displaySwatch,
+                          border: active ? '2.5px solid var(--bg-card)' : '1px solid var(--border-color)',
+                          boxShadow: active ? `0 0 0 2px ${c.hex || 'var(--brand)'}` : 'none',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {active && <Check size={12} color={isDark && c.hex === '#FFC21A' ? '#0D1014' : '#FFFFFF'} strokeWidth={3} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-[10.5px] font-semibold mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                  Degradados animados
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {gradientColors.map((c) => {
+                    const unlocked = isItemUnlocked(c, userLevel, isAdminUser);
+                    const active = nameColor.toLowerCase() === c.hex.toLowerCase();
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        title={unlocked ? c.label : `Desbloquea en Nivel ${c.minLevel}`}
+                        onClick={() => {
+                          if (!unlocked) {
+                            toast.info(`El degradado "${c.label}" se desbloquea en Nivel ${c.minLevel}`);
+                            return;
+                          }
+                          fxTap();
+                          setNameColor(c.hex);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                        style={{
+                          cursor: unlocked ? 'pointer' : 'not-allowed',
+                          opacity: unlocked ? 1 : 0.56,
+                          background: active ? 'color-mix(in srgb, var(--brand) 16%, transparent)' : 'var(--bg-surface)',
+                          border: `1.5px solid ${active ? 'var(--brand)' : 'var(--border-color)'}`,
+                          color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                        }}
+                      >
+                        {!unlocked ? (
+                          <Lock size={10} />
+                        ) : (
+                          <span style={{ width: 10, height: 10, borderRadius: '50%', background: c.gradient }} />
+                        )}
+                        <span>{c.label}</span>
+                        {!unlocked && (
+                          <span className="font-mono text-[9.5px]" style={{ color: 'var(--fare-fg)' }}>
+                            Nv.{c.minLevel}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Insignia junto al nombre (Flair P4) */}
+            <div>
+              <label className="block text-[11.5px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+                Símbolo junto a tu nombre
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {PROFILE_FLAIR_PRESETS.map((fl) => {
+                  const active = profileFlair === fl.id;
+                  return (
+                    <button
+                      key={fl.id || 'none'}
+                      type="button"
+                      onClick={() => {
+                        fxTap();
+                        setProfileFlair(fl.id);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold"
                       style={{
                         cursor: 'pointer',
                         background: active ? 'color-mix(in srgb, var(--brand) 16%, transparent)' : 'var(--bg-surface)',
@@ -353,61 +607,15 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
                         color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
                       }}
                     >
-                      <span
-                        style={{
-                          width: 10,
-                          height: 10,
-                          borderRadius: '50%',
-                          background: fr.id === 'none' ? 'var(--border-color)' : fr.gradient,
-                        }}
-                      />
-                      {fr.label}
+                      {fl.iconName && <UserFlairIcon flair={fl.id} size={11} />}
+                      <span>{fl.label}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Color del nombre */}
-            <div>
-              <label className="block text-[11.5px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                Color de tu nombre
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                {NAME_COLOR_PRESETS.map((c) => {
-                  const active = nameColor.toUpperCase() === c.hex.toUpperCase();
-                  const displaySwatch = c.hex ? (isDark ? c.hex : (c.lightHex || c.hex)) : 'var(--text-primary)';
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      title={c.label}
-                      onClick={() => {
-                        fxTap();
-                        setNameColor(c.hex);
-                      }}
-                      aria-label={`Color ${c.label}`}
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: '50%',
-                        background: displaySwatch,
-                        border: active ? '2.5px solid var(--bg-card)' : '1px solid var(--border-color)',
-                        boxShadow: active ? `0 0 0 2px ${c.hex || 'var(--brand)'}` : 'none',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      {active && <Check size={13} color={isDark && c.hex === '#FFC21A' ? '#0D1014' : '#FFFFFF'} strokeWidth={3} />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Nombre, título y sector */}
+            {/* Nombre, sector y distintivos */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label htmlFor="profile-name-input" className="block text-[11px] font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
@@ -448,7 +656,7 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
               </div>
             </div>
 
-            {/* Título */}
+            {/* Distintivo */}
             <div>
               <label className="block text-[11px] font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
                 Distintivo junto a tu nombre
@@ -518,6 +726,200 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
               </button>
             </div>
           </form>
+        ) : tab === 'travel' ? (
+          <div className="flex-1 overflow-y-auto px-3.5 sm:px-4 py-3.5 space-y-4">
+            {/* Acento visual de la app (M2) */}
+            <div
+              className="rounded-2xl p-3.5 space-y-2.5"
+              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+            >
+              <div className="flex items-center gap-2">
+                <Palette size={14} color="var(--brand)" />
+                <span className="text-[12px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-primary)' }}>
+                  Color principal de tu interfaz
+                </span>
+              </div>
+              <p className="text-[11px] m-0" style={{ color: 'var(--text-muted)' }}>
+                Personaliza el color de acento en botones y placas de navegación (se guarda en este dispositivo).
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {APP_ACCENT_PRESETS.map((ac) => {
+                  const active = appAccent === ac.id;
+                  return (
+                    <button
+                      key={ac.id}
+                      type="button"
+                      onClick={() => {
+                        fxTap();
+                        setAppAccent(ac.id);
+                      }}
+                      className="flex items-center gap-2 px-3 py-2 rounded-xl text-[12px] font-semibold"
+                      style={{
+                        cursor: 'pointer',
+                        background: active ? 'color-mix(in srgb, var(--brand) 14%, var(--bg-card))' : 'var(--bg-card)',
+                        border: `1.5px solid ${active ? 'var(--brand)' : 'var(--border-color)'}`,
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 14,
+                          height: 14,
+                          borderRadius: '50%',
+                          background: ac.swatch,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span className="truncate">{ac.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Marcador GPS propio en el mapa (M2) */}
+            <div
+              className="rounded-2xl p-3.5 space-y-2.5"
+              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+            >
+              <div className="flex items-center gap-2">
+                <Compass size={14} color="var(--caribe)" />
+                <span className="text-[12px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-primary)' }}>
+                  Tu marcador GPS en el mapa
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {MAP_MARKER_PRESETS.map((mk) => {
+                  const active = mapMarkerStyle === mk.id;
+                  return (
+                    <button
+                      key={mk.id}
+                      type="button"
+                      onClick={() => {
+                        fxTap();
+                        setMapMarkerStyle(mk.id);
+                      }}
+                      className="text-left p-2.5 rounded-xl"
+                      style={{
+                        cursor: 'pointer',
+                        background: active ? 'color-mix(in srgb, var(--brand) 14%, var(--bg-card))' : 'var(--bg-card)',
+                        border: `1.5px solid ${active ? 'var(--brand)' : 'var(--border-color)'}`,
+                      }}
+                    >
+                      <div className="text-[12px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                        {mk.label}
+                      </div>
+                      <div className="text-[10.5px] mt-0.5 leading-snug" style={{ color: 'var(--text-muted)' }}>
+                        {mk.desc}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Voz guía y accesibilidad (M4) */}
+            <div
+              className="rounded-2xl p-3.5 space-y-3"
+              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+            >
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal size={14} color="var(--mangle)" />
+                <span className="text-[12px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-primary)' }}>
+                  Voz guía, audio y animaciones
+                </span>
+              </div>
+
+              <div>
+                <span className="block text-[11px] font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+                  Voz de navegación en Modo GO
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {VOICE_OPTIONS.map((v) => {
+                    const active = activeVoiceId === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => {
+                          fxTap();
+                          setVoiceProfile(v.id);
+                          setActiveVoiceId(v.id);
+                          speak(`Hola, soy ${v.label}. Te guiaré en tu ruta.`, { force: true });
+                        }}
+                        className="p-2 rounded-xl text-center"
+                        style={{
+                          cursor: 'pointer',
+                          background: active ? 'var(--plate-bg)' : 'var(--bg-card)',
+                          color: active ? 'var(--plate-fg)' : 'var(--text-primary)',
+                          border: `1.5px solid ${active ? 'var(--brand)' : 'var(--border-color)'}`,
+                        }}
+                      >
+                        <div className="text-[12px] font-bold">{v.label}</div>
+                        <div className="text-[9.5px] opacity-80">{v.tag}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-1 border-t" style={{ borderColor: 'var(--border-color)' }}>
+                <div className="min-w-0">
+                  <div className="text-[12px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+                    Efectos de sonido y vibración
+                  </div>
+                  <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                    Tonos sutiles al tocar botones o hallar rutas
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextMuted = toggleSoundMuted();
+                    setSoundMuted(nextMuted);
+                    if (!nextMuted) fxTap();
+                  }}
+                  className="rq-chip flex-shrink-0"
+                  style={{
+                    height: 32,
+                    padding: '0 10px',
+                    borderColor: !soundMuted ? 'var(--mangle)' : 'var(--border-color)',
+                    color: !soundMuted ? 'var(--mangle)' : 'var(--text-muted)',
+                  }}
+                >
+                  {soundMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                  <span className="text-[11px] font-bold">{soundMuted ? 'Silenciado' : 'Activo'}</span>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-1 border-t" style={{ borderColor: 'var(--border-color)' }}>
+                <div className="min-w-0">
+                  <div className="text-[12px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+                    Reducir animaciones
+                  </div>
+                  <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                    Desactiva efectos continuos para mayor comodidad visual
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    fxTap();
+                    setReduceMotion(!reduceMotion);
+                  }}
+                  className="rq-chip flex-shrink-0"
+                  style={{
+                    height: 32,
+                    padding: '0 10px',
+                    borderColor: reduceMotion ? 'var(--brand)' : 'var(--border-color)',
+                    color: reduceMotion ? 'var(--brand)' : 'var(--text-secondary)',
+                  }}
+                >
+                  <span className="text-[11px] font-bold">{reduceMotion ? 'Activado' : 'Normal'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
         ) : (
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
             <div
@@ -534,7 +936,7 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
               </div>
               <div className="grid grid-cols-3 gap-2 pt-1">
                 <div className="p-2 rounded-xl text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>
-                  <div className="font-mono text-[14px] font-bold" style={{ color: 'var(--brand)' }}>{user?.level || 1}</div>
+                  <div className="font-mono text-[14px] font-bold" style={{ color: 'var(--brand)' }}>{userLevel}</div>
                   <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Nivel</div>
                 </div>
                 <div className="p-2 rounded-xl text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>
@@ -601,7 +1003,7 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
 export default function ProfileModal({ isOpen, onClose, onDeleteAccount }) {
   const { user, updateUserProfile } = useAuth();
   if (!isOpen || !user) return null;
-  const resetKey = `${user.id || user._id || ''}-${user.avatar || ''}-${user.nameColor || ''}-${user.avatarFrame || ''}`;
+  const resetKey = `${user.id || user._id || ''}-${user.avatar || ''}-${user.nameColor || ''}-${user.avatarFrame || ''}-${user.profileBanner || ''}-${user.profileFlair || ''}`;
   return (
     <ProfileModalInner
       key={resetKey}

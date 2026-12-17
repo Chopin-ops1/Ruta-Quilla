@@ -110,6 +110,52 @@
   --window-shade: #CBD5E1;
 }
 
+/* Acentos de interfaz personalizables (M2) */
+[data-accent="caribe"] {
+  --brand: #3B8BF0;
+  --brand-ink: #FFFFFF;
+  --brand-soft: rgba(59, 139, 240, 0.16);
+  --plate-fg: #60A5FA;
+  --fare-fg: #60A5FA;
+}
+[data-theme="light"][data-accent="caribe"] {
+  --brand: #1D4ED8;
+  --brand-ink: #FFFFFF;
+  --brand-soft: rgba(29, 78, 216, 0.14);
+  --plate-fg: #60A5FA;
+  --fare-fg: #1D4ED8;
+}
+
+[data-accent="mangle"] {
+  --brand: #1F9D6B;
+  --brand-ink: #FFFFFF;
+  --brand-soft: rgba(31, 157, 107, 0.16);
+  --plate-fg: #34D399;
+  --fare-fg: #34D399;
+}
+[data-theme="light"][data-accent="mangle"] {
+  --brand: #047857;
+  --brand-ink: #FFFFFF;
+  --brand-soft: rgba(4, 120, 87, 0.14);
+  --plate-fg: #34D399;
+  --fare-fg: #047857;
+}
+
+[data-accent="carnaval"] {
+  --brand: #E5484D;
+  --brand-ink: #FFFFFF;
+  --brand-soft: rgba(229, 72, 77, 0.16);
+  --plate-fg: #FB7185;
+  --fare-fg: #FB7185;
+}
+[data-theme="light"][data-accent="carnaval"] {
+  --brand: #C81E2B;
+  --brand-ink: #FFFFFF;
+  --brand-soft: rgba(200, 30, 43, 0.14);
+  --plate-fg: #FDA4AF;
+  --fare-fg: #B91C1C;
+}
+
 @layer base {
   *, *::before, *::after {
     box-sizing: border-box;
@@ -2357,13 +2403,187 @@ textarea::placeholder,
   animation: rqHaloPulse 2.8s ease-in-out infinite;
 }
 
+/* ---- Nuevas Animaciones y Personalización RutaQuilla (A1-A6, P1-P2, M3-M4) ---- */
+@keyframes rqPlateLedSweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.72;
+  }
+  42% {
+    opacity: 0.72;
+  }
+  60%, 100% {
+    transform: translateX(240%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes rqGradientShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes rqSpinBorder {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rqFramePulseRing {
+  0%, 100% {
+    box-shadow: 0 0 0 0 var(--frame-ring, rgba(255, 194, 26, 0.55));
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(255, 194, 26, 0);
+  }
+}
+
+@keyframes rqBellRing {
+  0%, 78%, 100% { transform: rotate(0deg); }
+  82% { transform: rotate(13deg); }
+  86% { transform: rotate(-11deg); }
+  90% { transform: rotate(8deg); }
+  94% { transform: rotate(-5deg); }
+}
+
+@keyframes rqXpShimmer {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
+}
+
+@keyframes rqWaveDrift {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-40px); }
+}
+
+@keyframes rqBlinkSign {
+  0%, 44%, 56%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@keyframes rqFloatBus {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.5px); }
+}
+
+@keyframes rqHeartBeat {
+  0%, 100% { transform: scale(1); }
+  15% { transform: scale(1.16); }
+  30% { transform: scale(1); }
+  45% { transform: scale(1.12); }
+  75% { transform: scale(1); }
+}
+
+@keyframes rqConfettiSpark {
+  0% { transform: scale(0.4) translateY(4px); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: scale(1.1) translateY(-10px); opacity: 0; }
+}
+
+.rq-plate-shine {
+  position: relative;
+  overflow: hidden;
+}
+.rq-plate-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 44%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.48), transparent);
+  animation: rqPlateLedSweep 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.rq-grad-text {
+  background-size: 220% 220%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  animation: rqGradientShift 4.6s ease infinite;
+}
+
+.rq-frame-spin {
+  position: relative;
+  overflow: hidden;
+}
+.rq-frame-spin::before {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  background: var(--frame-bg);
+  animation: rqSpinBorder 4s linear infinite;
+  pointer-events: none;
+}
+
+.rq-frame-pulse {
+  animation: rqFramePulseRing 2.4s ease-in-out infinite;
+}
+
+.rq-bell-ring {
+  animation: rqBellRing 4.2s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.rq-xp-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.rq-xp-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  animation: rqXpShimmer 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.rq-wave-drift {
+  animation: rqWaveDrift 3.6s linear infinite;
+  will-change: transform;
+}
+
+.rq-blink-sign {
+  animation: rqBlinkSign 3.6s ease-in-out infinite;
+}
+
+.rq-float-bus {
+  animation: rqFloatBus 2.8s ease-in-out infinite;
+}
+
+.rq-heart-beat {
+  animation: rqHeartBeat 2.2s ease-in-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+.rq-confetti-spark {
+  animation: rqConfettiSpark 1.6s ease-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rq-hero-pan,
   .rq-btn-shimmer::after,
   .rq-eq-bar,
   .rq-compass-sway,
   .rq-route-dash,
-  .rq-halo-pulse {
+  .rq-halo-pulse,
+  .rq-plate-shine::after,
+  .rq-grad-text,
+  .rq-frame-spin::before,
+  .rq-frame-pulse,
+  .rq-bell-ring,
+  .rq-xp-shimmer::after,
+  .rq-wave-drift,
+  .rq-blink-sign,
+  .rq-float-bus,
+  .rq-heart-beat,
+  .rq-confetti-spark {
     animation: none !important;
   }
   *, *::before, *::after {
@@ -2371,6 +2591,14 @@ textarea::placeholder,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }
 
 

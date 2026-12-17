@@ -138,6 +138,8 @@ export default function ForumThreadDetail({
             <StyledUserName
               name={r.authorName}
               color={r.authorNameColor}
+              flair={r.authorFlair}
+              flairSize={11}
               className="truncate"
               style={{ fontSize: 12, fontWeight: 700 }}
             />
@@ -475,6 +477,8 @@ export default function ForumThreadDetail({
             <StyledUserName
               name={post.authorName}
               color={post.authorNameColor}
+              flair={post.authorFlair}
+              flairSize={11}
               style={{ fontSize: 11.5, fontWeight: 700 }}
             />
             <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>

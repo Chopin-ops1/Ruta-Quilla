@@ -1,6 +1,7 @@
 import { Trophy, Zap, Star, Award, MapPin, Pencil } from 'lucide-react';
 import { formatRelativeTime } from './communityMeta';
 import { UserAvatar, StyledUserName } from '../UserAvatar';
+import { ProfileBannerSvg } from '../BarranquillaIllustrations';
 
 export function RankingTab({ data, onOpenUserProfile }) {
   if (!data.length) {
@@ -77,6 +78,8 @@ export function RankingTab({ data, onOpenUserProfile }) {
             <StyledUserName
               name={u.name}
               color={u.nameColor}
+              flair={u.profileFlair}
+              flairSize={12}
               className="truncate"
               style={{ fontSize: 13, fontWeight: 700 }}
             />
@@ -85,7 +88,7 @@ export function RankingTab({ data, onOpenUserProfile }) {
             </span>
           </div>
           <div style={{ height: 4, borderRadius: 2, background: 'var(--bg-surface)', overflow: 'hidden' }}>
-            <div style={{ width: `${barW}%`, height: '100%', borderRadius: 2, background: u.levelColor, transition: 'width 0.4s ease' }} />
+            <div className="rq-xp-shimmer" style={{ width: `${barW}%`, height: '100%', borderRadius: 2, background: u.levelColor, transition: 'width 0.4s ease' }} />
           </div>
         </div>
         <div
@@ -154,15 +157,15 @@ export function ProfileTab({ data, onOpenEditProfile }) {
       <div
         className="rq-card"
         style={{
-          padding: 18,
           background: 'var(--bg-card)',
           borderColor: 'var(--border-color)',
-          borderTop: `3px solid ${data.levelColor}`,
           marginBottom: 16,
           textAlign: 'center',
           position: 'relative',
+          overflow: 'hidden',
         }}
       >
+        <ProfileBannerSvg bannerId={data.profileBanner || 'none'} height={84} />
         {onOpenEditProfile && (
           <button
             type="button"
@@ -170,32 +173,42 @@ export function ProfileTab({ data, onOpenEditProfile }) {
             className="rq-chip"
             style={{
               position: 'absolute',
-              top: 12,
-              right: 12,
+              top: 10,
+              right: 10,
+              zIndex: 5,
               height: 28,
               padding: '0 10px',
               fontSize: 11,
               fontWeight: 700,
               color: 'var(--text-primary)',
+              background: 'color-mix(in srgb, var(--bg-card) 86%, transparent)',
+              backdropFilter: 'blur(6px)',
             }}
           >
             <Pencil size={11} color="var(--brand)" /> Editar estilo
           </button>
         )}
 
-        <div style={{ margin: '4px auto 10px', display: 'flex', justifyContent: 'center' }}>
-          <UserAvatar
-            avatar={data.avatar}
-            name={data.name}
-            frame={data.avatarFrame}
-            size={60}
-            radius={16}
-          />
-        </div>
+        <div style={{ padding: '0 18px 18px', position: 'relative' }}>
+          <div style={{ marginTop: -30, marginBottom: 10, display: 'flex', justifyContent: 'center', position: 'relative', zIndex: 2 }}>
+            <UserAvatar
+              avatar={data.avatar}
+              name={data.name}
+              frame={data.avatarFrame}
+              size={64}
+              radius={17}
+              style={{ boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35)' }}
+            />
+          </div>
 
-        <h3 className="font-display" style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800 }}>
-          <StyledUserName name={data.name} color={data.nameColor} />
-        </h3>
+          <h3 className="font-display" style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800 }}>
+            <StyledUserName
+              name={data.name}
+              color={data.nameColor}
+              flair={data.profileFlair}
+              flairSize={14}
+            />
+          </h3>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
           <div
@@ -253,6 +266,7 @@ export function ProfileTab({ data, onOpenEditProfile }) {
           </div>
           <div style={{ height: 6, borderRadius: 3, background: 'var(--bg-surface)', border: '1px solid var(--border-color)', overflow: 'hidden' }}>
             <div
+              className="rq-xp-shimmer"
               style={{
                 width: `${levelProgress}%`,
                 height: '100%',
@@ -281,6 +295,7 @@ export function ProfileTab({ data, onOpenEditProfile }) {
               <p style={{ margin: '2px 0 0', fontSize: 10, color: 'var(--text-muted)' }}>{s.label}</p>
             </div>
           ))}
+        </div>
         </div>
       </div>
 

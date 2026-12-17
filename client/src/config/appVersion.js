@@ -4,33 +4,33 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.8.1';
-export const LOCAL_ANDROID_VERSION_CODE = 26;
+export const LOCAL_APP_VERSION = '2.9.0';
+export const LOCAL_ANDROID_VERSION_CODE = 27;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.8.1 · Nuevas voces naturales para tu viaje',
-  summary: 'Estrenamos las nuevas voces naturales Dalia, Andrea y Gonzalo para guiarte en cada parada durante tus recorridos en Modo GO.',
+  title: 'RutaQuilla 2.9.0 · Barranquilla cobra vida y tu perfil estrena estilo',
+  summary: 'Nuevas animaciones de Barranquilla en toda la app, más colores, degradados, marcos animados, banners de la ciudad y preferencias de viaje a tu medida.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
   publishedAt: '2026-12-17',
   highlights: [
     {
-      category: 'Voz',
-      text: 'Nuevas voces de navegación naturales: Dalia (principal), Andrea y Gonzalo, elegibles desde el menú de usuario o en Modo GO.',
-    },
-    {
       category: 'Perfil',
-      text: 'Sube tu foto de perfil, usa tu foto de Google o elige un avatar, color de nombre, marco y distintivo propios.',
+      text: 'Más colores y degradados animados para tu nombre, nuevos marcos vivos, 6 avatares caribeños, flairs y estilos desbloqueables por nivel XP.',
     },
     {
       category: 'Comunidad',
-      text: 'Responde directamente debajo de cada comentario, vota respuestas útiles y visita perfiles de otros pasajeros.',
+      text: 'Estrena tu Passport Quilla con banners de Ventana al Mundo, Gran Malecón, Puente Pumarejo, Aleta del Tiburón y Carnaval al visitar perfiles.',
     },
     {
       category: 'Diseño',
-      text: 'Notificaciones en vivo más compactas y animaciones fluidas desde la pantalla de inicio hasta la navegación 3D.',
+      text: 'Nuevas animaciones en la marca RutaQuilla, la Aleta del Tiburón en Comunidad, mini-recorrido vivo al buscar rutas y celebraciones al subir de nivel.',
+    },
+    {
+      category: 'Viaje',
+      text: 'Personaliza el color principal de tu app, elige tu marcador GPS en el mapa (Punto Caribe, Brújula o Mini-Bus) y ajusta voz, audio y animaciones desde Mi perfil.',
     },
   ],
 };

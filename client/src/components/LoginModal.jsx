@@ -753,13 +753,16 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
                   letterSpacing: '-0.02em', display: 'inline-flex', alignItems: 'center', gap: 3,
                 }}>
                   Ruta
-                  <span style={{
-                    background: 'var(--plate-bg)',
-                    color: 'var(--plate-fg)',
-                    padding: '1px 7px',
-                    borderRadius: 6,
-                    fontSize: 16,
-                  }}>
+                  <span
+                    className="rq-plate-shine"
+                    style={{
+                      background: 'var(--plate-bg)',
+                      color: 'var(--plate-fg)',
+                      padding: '1px 7px',
+                      borderRadius: 6,
+                      fontSize: 16,
+                    }}
+                  >
                     Quilla
                   </span>
                 </span>

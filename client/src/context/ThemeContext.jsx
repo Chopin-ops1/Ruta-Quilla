@@ -15,6 +15,12 @@ import { createContext, useContext, useState, useEffect, useCallback } from 'rea
 const ThemeContext = createContext(null);
 
 const THEME_KEY = 'rutaquilla_theme';
+const ACCENT_KEY = 'rutaquilla_accent';
+const MAP_MARKER_KEY = 'rutaquilla_map_marker';
+const REDUCE_MOTION_KEY = 'rutaquilla_reduce_motion';
+
+const VALID_ACCENTS = new Set(['gold', 'caribe', 'mangle', 'carnaval']);
+const VALID_MARKERS = new Set(['classic', 'compass', 'bus']);
 
 /**
  * Determine initial theme:
@@ -32,8 +38,25 @@ function getInitialTheme() {
   return 'dark';
 }
 
+function getInitialAccent() {
+  const stored = localStorage.getItem(ACCENT_KEY);
+  return VALID_ACCENTS.has(stored) ? stored : 'gold';
+}
+
+function getInitialMapMarker() {
+  const stored = localStorage.getItem(MAP_MARKER_KEY);
+  return VALID_MARKERS.has(stored) ? stored : 'classic';
+}
+
+function getInitialReduceMotion() {
+  return localStorage.getItem(REDUCE_MOTION_KEY) === 'true';
+}
+
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(getInitialTheme);
+  const [appAccent, setAppAccentState] = useState(getInitialAccent);
+  const [mapMarkerStyle, setMapMarkerStyleState] = useState(getInitialMapMarker);
+  const [reduceMotion, setReduceMotionState] = useState(getInitialReduceMotion);
 
   // Apply the theme to <html> whenever it changes
   useEffect(() => {
@@ -41,14 +64,60 @@ export function ThemeProvider({ children }) {
     localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
 
+  useEffect(() => {
+    if (appAccent === 'gold') {
+      document.documentElement.removeAttribute('data-accent');
+    } else {
+      document.documentElement.setAttribute('data-accent', appAccent);
+    }
+    localStorage.setItem(ACCENT_KEY, appAccent);
+  }, [appAccent]);
+
+  useEffect(() => {
+    localStorage.setItem(MAP_MARKER_KEY, mapMarkerStyle);
+  }, [mapMarkerStyle]);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      document.documentElement.setAttribute('data-reduce-motion', 'true');
+    } else {
+      document.documentElement.removeAttribute('data-reduce-motion');
+    }
+    localStorage.setItem(REDUCE_MOTION_KEY, reduceMotion ? 'true' : 'false');
+  }, [reduceMotion]);
+
   const toggleTheme = useCallback(() => {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
+  }, []);
+
+  const setAppAccent = useCallback((next) => {
+    if (VALID_ACCENTS.has(next)) setAppAccentState(next);
+  }, []);
+
+  const setMapMarkerStyle = useCallback((next) => {
+    if (VALID_MARKERS.has(next)) setMapMarkerStyleState(next);
+  }, []);
+
+  const setReduceMotion = useCallback((next) => {
+    setReduceMotionState(Boolean(next));
   }, []);
 
   const isDark = theme === 'dark';
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, isDark }}>
+    <ThemeContext.Provider
+      value={{
+        theme,
+        toggleTheme,
+        isDark,
+        appAccent,
+        setAppAccent,
+        mapMarkerStyle,
+        setMapMarkerStyle,
+        reduceMotion,
+        setReduceMotion,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

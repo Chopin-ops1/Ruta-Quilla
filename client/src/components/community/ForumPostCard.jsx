@@ -227,6 +227,8 @@ export default function ForumPostCard({
           <StyledUserName
             name={post.authorName}
             color={post.authorNameColor}
+            flair={post.authorFlair}
+            flairSize={11}
             className="truncate"
             style={{ fontSize: 11.5, fontWeight: 700 }}
           />

@@ -31,6 +31,10 @@ const forumReplySchema = new mongoose.Schema(
       type: String,
       default: 'none',
     },
+    authorFlair: {
+      type: String,
+      default: '',
+    },
     authorRole: {
       type: String,
       default: 'free',
@@ -100,7 +104,15 @@ const forumPostSchema = new mongoose.Schema(
       type: String,
       default: 'none',
     },
+    authorFlair: {
+      type: String,
+      default: '',
+    },
     authorTitle: {
+      type: String,
+      default: '',
+    },
+    authorFlair: {
       type: String,
       default: '',
     },

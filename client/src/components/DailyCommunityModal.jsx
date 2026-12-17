@@ -13,6 +13,7 @@ import { useState, useEffect } from 'react';
 import { X, Heart, ExternalLink, Sparkles, Target } from 'lucide-react';
 import { mapsAPI } from '../services/api';
 import { fxTap, fxRouteFound } from '../utils/soundAndHaptics';
+import { BusSolidarioSvg } from './BarranquillaIllustrations';
 
 export const DAILY_REMINDER_KEY = 'rutaquilla_daily_prompt_v2';
 const LEGACY_DAILY_KEY = 'rutaquilla_daily_prompt_date_v1';
@@ -221,9 +222,15 @@ export default function DailyCommunityModal({
 
         {/* Cuerpo */}
         <div className="p-4 sm:p-5 space-y-4">
-          <p className="text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
-            {cfg.message}
-          </p>
+          <div
+            className="rounded-xl p-3 flex flex-col sm:flex-row items-center gap-3"
+            style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+          >
+            <BusSolidarioSvg />
+            <p className="text-[12.5px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
+              {cfg.message}
+            </p>
+          </div>
 
           {/* Tarjeta Instagram */}
           <div

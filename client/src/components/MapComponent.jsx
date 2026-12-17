@@ -294,14 +294,15 @@ function findClosestPointOnLatLng(lat, lng, coordsLatLng) {
   return bestPt;
 }
 
-function createUserElement(navMode = false) {
+function createUserElement(navMode = false, markerStyle = 'classic') {
   const el = document.createElement('div');
   if (navMode) {
+    const puckBorder = markerStyle === 'bus' ? '#FFC21A' : '#FFFFFF';
     el.innerHTML = `<div class="rq-nav-chevron-puck">
       <div class="rq-nav-chevron-halo"></div>
       <div data-nav-heading-arrow="true" style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center;transition:transform 0.06s linear;will-change:transform;">
         <div class="rq-nav-chevron-cone"></div>
-        <div style="width:28px;height:28px;border-radius:50%;background:#2471D6;border:2.5px solid #FFFFFF;box-shadow:0 3px 12px rgba(0,0,0,0.46);display:flex;align-items:center;justify-content:center;position:relative;z-index:2;">
+        <div style="width:28px;height:28px;border-radius:50%;background:#2471D6;border:2.5px solid ${puckBorder};box-shadow:0 3px 12px rgba(0,0,0,0.46);display:flex;align-items:center;justify-content:center;position:relative;z-index:2;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
             <polygon points="12 3 20 20 12 16 4 20 12 3" />
           </svg>
@@ -310,6 +311,33 @@ function createUserElement(navMode = false) {
     </div>`;
     return el;
   }
+
+  if (markerStyle === 'bus') {
+    el.innerHTML = `<div style="position:relative;">
+      <div style="position:absolute;top:-5px;left:-5px;width:36px;height:36px;border:1.5px solid rgba(255,194,26,0.48);border-radius:12px;animation:origin-pulse-1 2.4s ease-out infinite;"></div>
+      <div style="width:26px;height:26px;background:#FFC21A;border:2.2px solid #14171C;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#14171C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>
+        </svg>
+      </div>
+      <div style="position:absolute;top:29px;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--font-mono);font-size:9px;font-weight:700;background:#14171C;color:#FFC21A;padding:1px 5px;border-radius:4px;border:1px solid rgba(255,194,26,0.45);">TÚ</div>
+    </div>`;
+    return el;
+  }
+
+  if (markerStyle === 'compass') {
+    el.innerHTML = `<div style="position:relative;">
+      <div style="position:absolute;top:-6px;left:-6px;width:36px;height:36px;border:1.5px solid rgba(255,194,26,0.45);border-radius:50%;animation:origin-pulse-1 2.4s ease-out infinite;"></div>
+      <div style="width:24px;height:24px;background:#14171C;border:2.2px solid #FFC21A;border-radius:50%;box-shadow:0 3px 10px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="#FFC21A" stroke="#FFC21A" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 3 19 20 12 16 5 20 12 3" />
+        </svg>
+      </div>
+      <div style="position:absolute;top:27px;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--font-mono);font-size:9px;font-weight:700;background:#14171C;color:#FFC21A;padding:1px 5px;border-radius:4px;border:1px solid rgba(255,194,26,0.45);">TÚ</div>
+    </div>`;
+    return el;
+  }
+
   el.innerHTML = `<div style="position:relative;">
     <div style="position:absolute;top:-6px;left:-6px;width:28px;height:28px;border:1.5px solid rgba(59,139,240,0.35);border-radius:50%;animation:origin-pulse-1 2.4s ease-out infinite;"></div>
     <div style="width:16px;height:16px;background:#3B8BF0;border:2.5px solid #FFFFFF;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,0.4);"></div>
@@ -371,7 +399,7 @@ export default function MapComponent({
   onRequestGPS,
   onUseLocationAsOrigin,
 }) {
-  const { isDark } = useTheme();
+  const { isDark, mapMarkerStyle } = useTheme();
 
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -2576,7 +2604,8 @@ export default function MapComponent({
     }
 
     const desiredNavMarker = Boolean(isLiveNav);
-    if (userMarkerRef.current && navMarkerModeRef.current !== desiredNavMarker) {
+    const desiredMarkerKey = `${desiredNavMarker ? 'nav' : 'idle'}:${mapMarkerStyle || 'classic'}`;
+    if (userMarkerRef.current && navMarkerModeRef.current !== desiredMarkerKey) {
       userMarkerRef.current.remove();
       userMarkerRef.current = null;
     }
@@ -2585,9 +2614,9 @@ export default function MapComponent({
     const popupHtml = `<div><strong>Tu posición</strong><div style="font-size:11px;color:var(--text-secondary);margin-top:4px">Precisión: ±${acc}m</div></div>`;
 
     if (!userMarkerRef.current) {
-      navMarkerModeRef.current = desiredNavMarker;
+      navMarkerModeRef.current = desiredMarkerKey;
       const marker = new maplibregl.Marker({
-        element: createUserElement(desiredNavMarker),
+        element: createUserElement(desiredNavMarker, mapMarkerStyle),
         anchor: 'center',
       })
         .setLngLat([userPosition.lng, userPosition.lat])
@@ -2651,7 +2680,7 @@ export default function MapComponent({
     }
 
     prevUserPosRef.current = { lat: userPosition.lat, lng: userPosition.lng };
-  }, [userPosition, isLiveNav, resolveNavBearing, syncUserPuckArrowRotation]);
+  }, [userPosition, isLiveNav, mapMarkerStyle, resolveNavBearing, syncUserPuckArrowRotation]);
 
   // ---- Camera Fit: Preview Origin / Destination ----
   useEffect(() => {

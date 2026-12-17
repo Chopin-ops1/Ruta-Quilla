@@ -111,7 +111,7 @@ async function getLeaderboard(req, res) {
     const limit = Math.min(parseInt(req.query.limit) || 10, 25);
 
     const users = await User.find({ contributions: { $gt: 0 } })
-      .select('name avatar nameColor avatarFrame profileTitle xp level badges contributions')
+      .select('name avatar nameColor avatarFrame profileBanner profileFlair profileTitle xp level badges contributions')
       .sort({ xp: -1, contributions: -1 })
       .limit(limit)
       .lean();
@@ -129,6 +129,8 @@ async function getLeaderboard(req, res) {
         avatar: u.avatar || '',
         nameColor: u.nameColor || '',
         avatarFrame: u.avatarFrame || 'none',
+        profileBanner: u.profileBanner || 'none',
+        profileFlair: u.profileFlair || '',
         profileTitle: u.profileTitle || '',
         xp: u.xp || 0,
         level: u.level || 1,
@@ -161,7 +163,7 @@ async function getMyProfile(req, res) {
     const { XP_LEVELS, BADGE_DEFINITIONS } = User;
 
     const user = await User.findById(req.user._id)
-      .select('name email avatar googleAvatar nameColor avatarFrame bio favoriteSector profileTitle xp level badges contributions role isPremium createdAt')
+      .select('name email avatar googleAvatar nameColor avatarFrame profileBanner profileFlair bio favoriteSector profileTitle xp level badges contributions role isPremium createdAt')
       .lean();
 
     if (!user) {
@@ -190,6 +192,8 @@ async function getMyProfile(req, res) {
         googleAvatar: user.googleAvatar || '',
         nameColor: user.nameColor || '',
         avatarFrame: user.avatarFrame || 'none',
+        profileBanner: user.profileBanner || 'none',
+        profileFlair: user.profileFlair || '',
         bio: user.bio || '',
         favoriteSector: user.favoriteSector || '',
         profileTitle: user.profileTitle || '',
@@ -236,7 +240,7 @@ async function getPublicProfile(req, res) {
     const { XP_LEVELS, BADGE_DEFINITIONS } = User;
 
     const user = await User.findById(req.params.id)
-      .select('name avatar nameColor avatarFrame bio favoriteSector profileTitle xp level badges contributions createdAt')
+      .select('name avatar nameColor avatarFrame profileBanner profileFlair bio favoriteSector profileTitle xp level badges contributions createdAt')
       .lean();
 
     if (!user) {
@@ -266,6 +270,8 @@ async function getPublicProfile(req, res) {
         avatar: user.avatar || '',
         nameColor: user.nameColor || '',
         avatarFrame: user.avatarFrame || 'none',
+        profileBanner: user.profileBanner || 'none',
+        profileFlair: user.profileFlair || '',
         bio: user.bio || '',
         favoriteSector: user.favoriteSector || '',
         profileTitle: user.profileTitle || '',
@@ -481,6 +487,7 @@ async function createForumPost(req, res) {
       authorNameColor: req.user.nameColor || '',
       authorAvatarFrame: req.user.avatarFrame || 'none',
       authorTitle: req.user.profileTitle || '',
+      authorFlair: req.user.profileFlair || '',
       authorRole: req.user.role || 'free',
       authorLevel: req.user.level || 1,
       category: cleanCat,
@@ -548,6 +555,7 @@ async function replyForumPost(req, res) {
       authorAvatar: req.user.avatar || '',
       authorNameColor: req.user.nameColor || '',
       authorAvatarFrame: req.user.avatarFrame || 'none',
+      authorFlair: req.user.profileFlair || '',
       authorRole: req.user.role || 'free',
       authorLevel: req.user.level || 1,
       parentReplyId: resolvedParentId,

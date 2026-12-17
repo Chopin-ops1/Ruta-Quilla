@@ -27,6 +27,7 @@ import { shareRouteSummary } from '../utils/platform';
 import { getEffectiveRouteFare, getTodayBarranquillaFare, formatCop } from '../utils/colombiaFare';
 import { fxTap } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
+import { MiniRouteJourneySvg } from './BarranquillaIllustrations';
 
 function RouteResultBarContent({
   navigationResult,
@@ -284,7 +285,12 @@ function RouteResultBarContent({
           </div>
         </div>
 
-        {/* Nivel 2 (R1): Barra proporcional animada + itinerario completo sin cortes */}
+        {/* Nivel 2 (R1): Mini-recorrido vivo + barra proporcional animada */}
+        <MiniRouteJourneySvg
+          routeColor={routeCol}
+          isTransfer={Boolean(selectedOpt.isTransfer)}
+          secondRouteColor={selectedOpt.transfer?.secondRoute?.color || '#8B7CF6'}
+        />
         <div
           style={{
             padding: '7px 9px',

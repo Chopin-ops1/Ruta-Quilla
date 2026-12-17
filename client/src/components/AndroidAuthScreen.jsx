@@ -605,6 +605,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
               >
                 <span>Ruta</span>
                 <span
+                  className="rq-plate-shine"
                   style={{
                     background: 'var(--plate-bg)',
                     color: 'var(--plate-fg)',
