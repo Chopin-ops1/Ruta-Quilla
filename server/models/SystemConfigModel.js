@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.8.0', trim: true },
-      androidVersionCode: { type: Number, default: 25 },
-      title: { type: String, default: 'RutaQuilla 2.8.0 · Perfil a tu estilo y comunidad activa', trim: true },
+      versionName: { type: String, default: '2.8.1', trim: true },
+      androidVersionCode: { type: Number, default: 26 },
+      title: { type: String, default: 'RutaQuilla 2.8.1 · Nuevas voces naturales para tu viaje', trim: true },
       summary: {
         type: String,
-        default: 'Personaliza tu foto o usa tu avatar de Google, elige color de nombre y marco, responde directamente a otros viajeros y recibe notificaciones en vivo.',
+        default: 'Estrenamos las nuevas voces naturales Dalia, Andrea y Gonzalo para guiarte en cada parada durante tus recorridos en Modo GO.',
         trim: true,
       },
       downloadUrl: {
@@ -100,7 +100,7 @@ const SystemConfigSchema = new mongoose.Schema(
         default: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-16', trim: true },
+      publishedAt: { type: String, default: '2026-12-17', trim: true },
       highlights: {
         type: [
           {
@@ -183,28 +183,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.8.0',
-  androidVersionCode: 25,
-  title: 'RutaQuilla 2.8.0 · Perfil a tu estilo y comunidad activa',
-  summary: 'Personaliza tu foto o usa tu avatar de Google, elige color de nombre y marco, responde directamente a otros viajeros y recibe notificaciones en vivo.',
+  versionName: '2.8.1',
+  androidVersionCode: 26,
+  title: 'RutaQuilla 2.8.1 · Nuevas voces naturales para tu viaje',
+  summary: 'Estrenamos las nuevas voces naturales Dalia, Andrea y Gonzalo para guiarte en cada parada durante tus recorridos en Modo GO.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
-  publishedAt: '2026-12-16',
+  publishedAt: '2026-12-17',
   highlights: [
+    {
+      category: 'Voz',
+      text: 'Nuevas voces de navegación naturales: Dalia (principal), Andrea y Gonzalo, elegibles desde el menú de usuario o en Modo GO.',
+    },
     {
       category: 'Perfil',
       text: 'Sube tu foto de perfil, usa tu foto de Google o elige un avatar, color de nombre, marco y distintivo propios.',
     },
     {
       category: 'Comunidad',
-      text: 'Responde directamente debajo de cada comentario, vota respuestas útiles, marca respuestas verificadas y visita perfiles de otros pasajeros.',
+      text: 'Responde directamente debajo de cada comentario, vota respuestas útiles y visita perfiles de otros pasajeros.',
     },
     {
       category: 'Diseño',
-      text: 'Nuevo botón de notificaciones compacto y menú de usuario reorganizado por categorías para encontrar tus ajustes más rápido.',
-    },
-    {
-      category: 'Rutas',
-      text: 'Modo GO en 3D con brújula en vivo, voces colombianas naturales y video continuo al abrir la app en Android y Web.',
+      text: 'Notificaciones en vivo más compactas y animaciones fluidas desde la pantalla de inicio hasta la navegación 3D.',
     },
   ],
 };

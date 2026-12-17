@@ -4,33 +4,33 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.8.0';
-export const LOCAL_ANDROID_VERSION_CODE = 25;
+export const LOCAL_APP_VERSION = '2.8.1';
+export const LOCAL_ANDROID_VERSION_CODE = 26;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.8.0 · Perfil a tu estilo y comunidad activa',
-  summary: 'Personaliza tu foto o usa tu avatar de Google, elige color de nombre y marco, responde directamente a otros viajeros y recibe notificaciones en vivo.',
+  title: 'RutaQuilla 2.8.1 · Nuevas voces naturales para tu viaje',
+  summary: 'Estrenamos las nuevas voces naturales Dalia, Andrea y Gonzalo para guiarte en cada parada durante tus recorridos en Modo GO.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-12-16',
+  publishedAt: '2026-12-17',
   highlights: [
+    {
+      category: 'Voz',
+      text: 'Nuevas voces de navegación naturales: Dalia (principal), Andrea y Gonzalo, elegibles desde el menú de usuario o en Modo GO.',
+    },
     {
       category: 'Perfil',
       text: 'Sube tu foto de perfil, usa tu foto de Google o elige un avatar, color de nombre, marco y distintivo propios.',
     },
     {
       category: 'Comunidad',
-      text: 'Responde directamente debajo de cada comentario, vota respuestas útiles, marca respuestas verificadas y visita perfiles de otros pasajeros.',
+      text: 'Responde directamente debajo de cada comentario, vota respuestas útiles y visita perfiles de otros pasajeros.',
     },
     {
       category: 'Diseño',
-      text: 'Nuevo botón de notificaciones compacto y menú de usuario reorganizado por categorías para encontrar tus ajustes más rápido.',
-    },
-    {
-      category: 'Rutas',
-      text: 'Modo GO en 3D con brújula en vivo, voces colombianas naturales y video continuo al abrir la app en Android y Web.',
+      text: 'Notificaciones en vivo más compactas y animaciones fluidas desde la pantalla de inicio hasta la navegación 3D.',
     },
   ],
 };

@@ -1182,8 +1182,8 @@ function recordPresenceHeartbeat(req, res) {
 }
 
 /**
- * GET /api/maps/tts?text=...&voice=ximena|gonzalo|salome
- * Genera audio MP3 con voz neuronal colombiana natural (96 kbps) para guía de navegación.
+ * GET /api/maps/tts?text=...&voice=dalia|andrea|gonzalo
+ * Genera audio MP3 con voz neuronal natural en español (96 kbps) para guía de navegación.
  */
 async function synthesizeSpeech(req, res) {
   try {

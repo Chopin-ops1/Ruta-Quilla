@@ -1,39 +1,39 @@
 /**
  * ============================================
- * RutaQuilla - Servicio de Voz Neuronal Colombiana
+ * RutaQuilla - Servicio de Voz Neuronal Natural
  * ============================================
  *
- * Sintetiza audio MP3 natural en español colombiano de alta calidad (96 kbps)
- * con perfiles seleccionables (Ximena, Gonzalo, Salomé), caché LRU y deduplicación.
+ * Sintetiza audio MP3 natural en español latinoamericano de alta calidad (96 kbps)
+ * con perfiles seleccionables (Dalia, Andrea, Gonzalo), caché LRU y deduplicación.
  */
 
 const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
 
-const DEFAULT_VOICE_ID = 'ximena';
+const DEFAULT_VOICE_ID = 'dalia';
 
 const VOICE_PROFILES = {
-  ximena: {
-    id: 'ximena',
-    voice: 'es-ES-XimenaNeural',
-    label: 'Ximena (Femenina · Natural)',
+  dalia: {
+    id: 'dalia',
+    voice: 'es-MX-DaliaNeural',
+    label: 'Dalia (Femenina · Natural)',
     gender: 'female',
-    rate: '+4%',
+    rate: '+2%',
+    pitch: '+0Hz',
+  },
+  andrea: {
+    id: 'andrea',
+    voice: 'es-EC-AndreaNeural',
+    label: 'Andrea (Femenina · Andina)',
+    gender: 'female',
+    rate: '+2%',
     pitch: '+0Hz',
   },
   gonzalo: {
     id: 'gonzalo',
     voice: 'es-CO-GonzaloNeural',
-    label: 'Gonzalo (Masculina · Natural)',
+    label: 'Gonzalo (Masculina · Colombia)',
     gender: 'male',
     rate: '+2%',
-    pitch: '+0Hz',
-  },
-  salome: {
-    id: 'salome',
-    voice: 'es-CO-SalomeNeural',
-    label: 'Salomé (Femenina · Clásica)',
-    gender: 'female',
-    rate: '+3%',
     pitch: '+0Hz',
   },
 };

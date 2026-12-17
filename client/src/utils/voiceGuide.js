@@ -1,6 +1,6 @@
 /**
  * ============================================
- * RutaQuilla - Guía de Voz Colombiana Natural (Ximena, Gonzalo y Salomé)
+ * RutaQuilla - Guía de Voz Natural (Dalia, Andrea y Gonzalo)
  * ============================================
  *
  * Estrategia sin atrasos ("zero-lag"):
@@ -17,27 +17,30 @@ import { mapsAPI } from '../services/api';
 const NativeLocation = registerPlugin('NativeLocation');
 const VOICE_ENABLED_KEY = 'rutaquilla_voice_enabled';
 const VOICE_PROFILE_KEY = 'rutaquilla_voice_profile';
-const DEFAULT_VOICE_PROFILE = 'ximena';
+const DEFAULT_VOICE_PROFILE = 'dalia';
 const MAX_BLOB_CACHE = 72;
 
 export const VOICE_OPTIONS = [
   {
-    id: 'ximena',
-    name: 'Ximena',
-    subtitle: 'Femenina · Natural CO',
+    id: 'dalia',
+    name: 'Dalia',
+    shortLabel: 'Dalia',
+    subtitle: 'Femenina · Natural',
+    gender: 'female',
+  },
+  {
+    id: 'andrea',
+    name: 'Andrea',
+    shortLabel: 'Andrea',
+    subtitle: 'Femenina · Andina',
     gender: 'female',
   },
   {
     id: 'gonzalo',
     name: 'Gonzalo',
-    subtitle: 'Masculina · Natural CO',
+    shortLabel: 'Gonzalo',
+    subtitle: 'Masculina · Colombia',
     gender: 'male',
-  },
-  {
-    id: 'salome',
-    name: 'Salomé',
-    subtitle: 'Femenina · Clásica CO',
-    gender: 'female',
   },
 ];
 
@@ -102,7 +105,7 @@ export function setVoiceProfile(profileId) {
 
 export function getStaticClipUrl(clipKey, profileId = getVoiceProfile()) {
   const profile = VALID_VOICE_IDS.has(profileId) ? profileId : DEFAULT_VOICE_PROFILE;
-  if (profile === 'ximena') {
+  if (profile === 'dalia') {
     return `/audio/voice/${clipKey}.mp3`;
   }
   return `/audio/voice/${profile}/${clipKey}.mp3`;
@@ -157,7 +160,7 @@ function pickSpanishVoice() {
   const hints =
     profile === 'gonzalo'
       ? ['gonzalo', 'alonso', 'jorge', 'tomas', 'alvaro', 'male']
-      : ['ximena', 'salome', 'andrea', 'paulina', 'sabina', 'paloma', 'monica', 'google español'];
+      : ['dalia', 'andrea', 'paulina', 'sabina', 'paloma', 'monica', 'google español'];
 
   for (const hint of hints) {
     const match = esVoices.find((v) => String(v.name || '').toLowerCase().includes(hint));
@@ -420,9 +423,9 @@ export function speak(text, { interrupt = false, clipKey = null, voiceProfile = 
 export function playVoiceSample(profileId = null) {
   const chosen = profileId ? setVoiceProfile(profileId) : getVoiceProfile();
   setVoiceEnabled(true);
-  const label = VOICE_OPTIONS.find((v) => v.id === chosen)?.name || 'Ximena';
+  const label = VOICE_OPTIONS.find((v) => v.id === chosen)?.name || 'Dalia';
   speak(
-    `Hola, soy ${label}, tu guía de voz colombiana en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.`,
+    `Hola, soy ${label}, tu guía de voz en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.`,
     { interrupt: true, clipKey: 'voice_test', voiceProfile: chosen }
   );
 }

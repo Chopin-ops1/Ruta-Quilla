@@ -494,11 +494,11 @@ export const mapsAPI = {
     return apiRequest('/maps/heartbeat', { method: 'POST', body: '{}' }, 1, 5000);
   },
 
-  /** URL de audio MP3 con voz neuronal colombiana seleccionable */
-  getTtsUrl: (text, voiceId = 'ximena') => {
+  /** URL de audio MP3 con voz neuronal seleccionable */
+  getTtsUrl: (text, voiceId = 'dalia') => {
     const q = new URLSearchParams({
       text: String(text || '').trim(),
-      voice: String(voiceId || 'ximena').trim(),
+      voice: String(voiceId || 'dalia').trim(),
     });
     return `${API_BASE}/maps/tts?${q.toString()}`;
   },

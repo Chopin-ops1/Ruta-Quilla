@@ -203,7 +203,7 @@ public class LocationCaptureService extends Service {
                                     if ("CO".equalsIgnoreCase(vLoc.getCountry())) score += 100;
                                     else if ("MX".equalsIgnoreCase(vLoc.getCountry()) || "US".equalsIgnoreCase(vLoc.getCountry())) score += 40;
                                     if (!v.isNetworkConnectionRequired()) score += 20;
-                                    if (name.contains("ximena") || name.contains("salome") || name.contains("female") || name.contains("sfg") || name.contains("es-co")) score += 30;
+                                    if (name.contains("dalia") || name.contains("andrea") || name.contains("female") || name.contains("sfg") || name.contains("es-co")) score += 30;
                                     if (score > bestScore) {
                                         bestScore = score;
                                         bestVoice = v;

@@ -1,9 +1,9 @@
 /**
  * Genera los clips estáticos MP3 de alta calidad (96 kbps) para las voces
- * colombianas naturales de RutaQuilla:
- * - ximena (default en /audio/voice/*.mp3)
+ * naturales de RutaQuilla:
+ * - dalia (default en /audio/voice/*.mp3)
+ * - andrea (/audio/voice/andrea/*.mp3)
  * - gonzalo (/audio/voice/gonzalo/*.mp3)
- * - salome (/audio/voice/salome/*.mp3)
  */
 
 const fs = require('fs');
@@ -29,15 +29,15 @@ const BASE_CLIPS = {
 };
 
 const VOICE_TESTS = {
-  ximena: 'Hola, soy Ximena, tu guía de voz colombiana en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.',
+  dalia: 'Hola, soy Dalia, tu guía de voz en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.',
+  andrea: 'Hola, soy Andrea, tu guía de voz en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.',
   gonzalo: 'Hola, soy Gonzalo, tu guía de voz colombiana en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.',
-  salome: 'Hola, soy Salomé, tu guía de voz colombiana en RutaQuilla. Te avisaré a tiempo dónde bajarte y cómo llegar a tu destino.',
 };
 
 const TARGET_PROFILES = [
-  { id: 'ximena', dir: BASE_OUT_DIR },
+  { id: 'dalia', dir: BASE_OUT_DIR },
+  { id: 'andrea', dir: path.join(BASE_OUT_DIR, 'andrea') },
   { id: 'gonzalo', dir: path.join(BASE_OUT_DIR, 'gonzalo') },
-  { id: 'salome', dir: path.join(BASE_OUT_DIR, 'salome') },
 ];
 
 async function main() {
