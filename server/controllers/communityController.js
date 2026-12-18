@@ -804,7 +804,7 @@ async function toggleVerifiedReply(req, res) {
     if (!isValidObjectId(req.params.replyId)) {
       return res.status(400).json({ success: false, message: 'ID de respuesta inválido', code: 'INVALID_ID' });
     }
-    const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' });
+    const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' }).select('+rewardedVerifiedReplies');
     if (!post) {
       return res.status(404).json({ success: false, message: 'Publicación no encontrada' });
     }
@@ -822,7 +822,11 @@ async function toggleVerifiedReply(req, res) {
     } else {
       post.verifiedReplyId = reply._id;
       post.isResolved = true;
-      if (String(reply.authorId) !== String(req.user._id)) {
+      const alreadyRewarded = (post.rewardedVerifiedReplies || []).some(
+        (rid) => String(rid) === String(reply._id)
+      );
+      if (String(reply.authorId) !== String(req.user._id) && !alreadyRewarded) {
+        post.rewardedVerifiedReplies = [...(post.rewardedVerifiedReplies || []), reply._id];
         await awardCommunityXP(reply.authorId, 10);
         await createSafeNotification({
           userId: reply.authorId,

@@ -16,6 +16,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -44,8 +45,26 @@ public class NativeUpdaterPlugin extends Plugin {
         if (url == null) return false;
         if (!"https".equalsIgnoreCase(url.getProtocol())) return false;
         String host = url.getHost();
-        if (host == null) return false;
-        return ALLOWED_UPDATE_HOSTS.contains(host.toLowerCase(Locale.ROOT));
+        if (host == null || !ALLOWED_UPDATE_HOSTS.contains(host.toLowerCase(Locale.ROOT))) {
+            return false;
+        }
+        String path = url.getPath();
+        return path != null && path.toLowerCase(Locale.ROOT).endsWith(".apk");
+    }
+
+    private boolean hasValidApkMagicBytes(File file) {
+        if (file == null || !file.exists() || file.length() < 4) return false;
+        byte[] header = new byte[4];
+        try (FileInputStream fis = new FileInputStream(file)) {
+            int read = fis.read(header);
+            return read == 4
+                && header[0] == 0x50
+                && header[1] == 0x4B
+                && header[2] == 0x03
+                && header[3] == 0x04;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private File getApkFile() {
@@ -106,6 +125,12 @@ public class NativeUpdaterPlugin extends Plugin {
         File apkFile = getApkFile();
         if (!apkFile.exists() || apkFile.length() < 100_000L) {
             call.reject("No hay ninguna actualización descargada lista para instalar.");
+            return;
+        }
+        if (!hasValidApkMagicBytes(apkFile)) {
+            //noinspection ResultOfMethodCallIgnored
+            apkFile.delete();
+            call.reject("El archivo descargado no es un paquete APK válido.");
             return;
         }
         if (!canRequestInstalls()) {
@@ -231,6 +256,10 @@ public class NativeUpdaterPlugin extends Plugin {
 
                 if (!tmpFile.exists() || tmpFile.length() < 100_000L) {
                     throw new IllegalStateException("El archivo descargado está incompleto.");
+                }
+
+                if (!hasValidApkMagicBytes(tmpFile)) {
+                    throw new IllegalStateException("El archivo descargado no corresponde a un paquete APK válido.");
                 }
 
                 if (!tmpFile.renameTo(apkFile)) {

@@ -14,16 +14,19 @@ function isValidObjectId(id) {
 }
 
 /**
- * Express middleware: validate :id param is a valid ObjectId.
+ * Express middleware: validate :id and :*Id params are valid ObjectIds.
  * Returns 400 if invalid, preventing CastError crashes.
  */
 function validateObjectId(req, res, next) {
-  if (req.params.id && !isValidObjectId(req.params.id)) {
-    return res.status(400).json({
-      success: false,
-      message: 'ID inválido',
-      code: 'INVALID_ID',
-    });
+  const params = req.params || {};
+  for (const [key, value] of Object.entries(params)) {
+    if ((key === 'id' || key.endsWith('Id')) && value !== undefined && !isValidObjectId(String(value))) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID inválido',
+        code: 'INVALID_ID',
+      });
+    }
   }
   next();
 }

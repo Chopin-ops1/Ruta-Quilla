@@ -112,10 +112,6 @@ const forumPostSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
-    authorFlair: {
-      type: String,
-      default: '',
-    },
     authorRole: {
       type: String,
       default: 'free',
@@ -166,6 +162,15 @@ const forumPostSchema = new mongoose.Schema(
         {
           type: mongoose.Schema.Types.ObjectId,
           ref: 'User',
+        },
+      ],
+      default: [],
+      select: false,
+    },
+    rewardedVerifiedReplies: {
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
         },
       ],
       default: [],

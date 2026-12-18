@@ -39,6 +39,9 @@ function rutaquillaCspPlugin() {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), rutaquillaCspPlugin()],
+  build: {
+    sourcemap: false,
+  },
   // Load .env from the root directory (parent of client/)
   envDir: '..',
   server: {

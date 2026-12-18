@@ -195,7 +195,7 @@ export function resolveAccessibleNameColor(rawHex, isDark) {
   const match = NAME_COLOR_PRESETS.find((p) => p.hex && p.hex.toUpperCase() === upper);
   if (!match) {
     if (trimmed.toLowerCase().startsWith('grad:')) return null;
-    return upper;
+    return /^#([0-9A-F]{3}|[0-9A-F]{6})$/.test(upper) ? upper : null;
   }
   if (match.isGradient) return null;
   return isDark ? match.hex : (match.lightHex || match.hex);
@@ -229,11 +229,13 @@ export function getFlairMeta(flairId = '') {
   return PROFILE_FLAIR_PRESETS.find((f) => f.id === flairId) || PROFILE_FLAIR_PRESETS[0];
 }
 
+const ALLOWED_AVATAR_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
 /**
  * Recorta al centro (1:1) y comprime una imagen subida a WebP/JPEG <= 60 KB.
  */
 export async function compressAvatarFile(file) {
-  if (!file || !file.type?.startsWith('image/')) {
+  if (!file || !ALLOWED_AVATAR_MIMES.has(file.type)) {
     throw new Error('Selecciona una imagen válida (JPG, PNG o WebP)');
   }
   if (file.size > 8 * 1024 * 1024) {

@@ -20,8 +20,30 @@ const Route = require('../models/RouteModel');
 const User = require('../models/UserModel');
 const seedData = require('./seed.json');
 
+function isRemoteMongoUri(uri) {
+  if (!uri || typeof uri !== 'string') return false;
+  const trimmed = uri.trim();
+  if (/^mongodb\+srv:\/\//i.test(trimmed)) return true;
+  try {
+    const parsed = new URL(trimmed);
+    const host = (parsed.hostname || '').toLowerCase();
+    return host !== 'localhost' && host !== '127.0.0.1' && host !== '::1';
+  } catch {
+    return !/^mongodb:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed);
+  }
+}
+
 async function seed() {
   try {
+    if (
+      process.env.ALLOW_DESTRUCTIVE_SEED !== 'true' &&
+      (process.env.NODE_ENV === 'production' || isRemoteMongoUri(process.env.MONGO_URI))
+    ) {
+      console.error('❌ BLOQUEADO: seed.js borra toda la base de datos y está deshabilitado en producción o contra MONGO_URI remoto.');
+      console.error('   Define ALLOW_DESTRUCTIVE_SEED=true solo si deseas sobrescribir intencionalmente.');
+      process.exit(1);
+    }
+
     console.log('🌱 Iniciando seed de datos...\n');
 
     // Conectar a MongoDB en memoria

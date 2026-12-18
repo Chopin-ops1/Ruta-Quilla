@@ -14,7 +14,9 @@
  */
 
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const sharp = require('sharp');
 const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/UserModel');
 const Report = require('../models/ReportModel');
@@ -38,6 +40,11 @@ const {
 const { logAuthEvent, isValidObjectId } = require('../middleware/security');
 
 const { JWT_SECRET, JWT_EXPIRES_IN, ADMIN_JWT_EXPIRES_IN } = require('../config/jwt');
+
+// Hash bcrypt precalculado para igualar tiempos de respuesta en login cuando el usuario no existe
+const DUMMY_BCRYPT_HASH = bcrypt.hashSync('rutaquilla_timing_guard_dummy_9x!', 12);
+const DEFAULT_SEED_EMAILS = new Set(['admin@rutaquilla.me', 'demo@rutaquilla.me']);
+const DEFAULT_SEED_PASSWORDS = new Set(['admin123456', 'demo123456']);
 
 // Check email delivery on startup (for diagnostic logging & warm cache)
 verifyConnection();
@@ -162,7 +169,7 @@ const UNLOCK_LEVEL_REQUIREMENTS = {
   },
 };
 
-function sanitizeAvatarInput(raw) {
+async function sanitizeAvatarInput(raw) {
   const val = String(raw || '').trim();
   if (!val) return { ok: true, value: '' };
   if (/^preset:[a-z0-9_-]{2,24}$/i.test(val)) {
@@ -182,11 +189,42 @@ function sanitizeAvatarInput(raw) {
   }
   const dataMatch = val.match(/^data:image\/(webp|jpeg|jpg|png);base64,([A-Za-z0-9+/=]+)$/);
   if (dataMatch) {
-    const byteLen = Buffer.from(dataMatch[2], 'base64').length;
-    if (byteLen > 68000) {
+    const buf = Buffer.from(dataMatch[2], 'base64');
+    if (buf.length < 16) {
+      return { ok: false, message: 'El contenido del archivo no corresponde a una imagen válida' };
+    }
+    if (buf.length > 90000) {
       return { ok: false, message: 'La imagen es demasiado pesada (máximo 65 KB comprimida)' };
     }
-    return { ok: true, value: val };
+
+    const isJpeg = buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF;
+    const isPng =
+      buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47 &&
+      buf[4] === 0x0D && buf[5] === 0x0A && buf[6] === 0x1A && buf[7] === 0x0A;
+    const isWebp =
+      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buf.subarray(8, 12).toString('ascii') === 'WEBP';
+
+    if (!isJpeg && !isPng && !isWebp) {
+      return { ok: false, message: 'El contenido del archivo no corresponde a una imagen válida' };
+    }
+
+    try {
+      // Decodificar píxeles y re-codificar desde cero destruye payloads políglotas y metadatos EXIF
+      const cleanBuf = await sharp(buf, { failOn: 'error', limitInputPixels: 4096 * 4096 })
+        .rotate()
+        .resize(256, 256, { fit: 'cover', withoutEnlargement: true })
+        .webp({ quality: 80 })
+        .toBuffer();
+
+      if (cleanBuf.length > 68000) {
+        return { ok: false, message: 'La imagen es demasiado pesada (máximo 65 KB comprimida)' };
+      }
+
+      return { ok: true, value: `data:image/webp;base64,${cleanBuf.toString('base64')}` };
+    } catch {
+      return { ok: false, message: 'El contenido del archivo no corresponde a una imagen válida' };
+    }
   }
   return { ok: false, message: 'Formato de foto de perfil no soportado' };
 }
@@ -523,19 +561,11 @@ async function verifyEmail(req, res) {
     const user = await User.findOne({ email: normalizedEmail })
       .select('+verificationCode +verificationCodeExpiry +verificationAttempts +password');
 
-    if (!user) {
+    if (!user || user.isVerified) {
       return res.status(400).json({
         success: false,
         message: 'Código inválido o expirado',
         code: 'INVALID_CODE',
-      });
-    }
-
-    if (user.isVerified) {
-      return res.status(400).json({
-        success: false,
-        message: 'Esta cuenta ya está verificada. Puedes iniciar sesión.',
-        code: 'ALREADY_VERIFIED',
       });
     }
 
@@ -554,8 +584,8 @@ async function verifyEmail(req, res) {
     if (!user.verificationCode || !user.verificationCodeExpiry || user.verificationCodeExpiry < new Date()) {
       return res.status(400).json({
         success: false,
-        message: 'El código ha expirado. Solicita uno nuevo.',
-        code: 'CODE_EXPIRED',
+        message: 'Código inválido o expirado',
+        code: 'INVALID_CODE',
       });
     }
 
@@ -694,10 +724,25 @@ async function login(req, res) {
 
     const normalizedEmail = email.trim().toLowerCase();
 
+    if (
+      process.env.NODE_ENV === 'production' &&
+      DEFAULT_SEED_EMAILS.has(normalizedEmail) &&
+      DEFAULT_SEED_PASSWORDS.has(password)
+    ) {
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+      logAuthEvent('LOGIN_BLOCKED_DEFAULT_SEED', normalizedEmail, req.ip, false);
+      return res.status(401).json({
+        success: false,
+        message: 'Credenciales incorrectas',
+        code: 'INVALID_CREDENTIALS',
+      });
+    }
+
     // Buscar usuario incluyendo la contraseña
     const user = await User.findByCredentials(normalizedEmail);
 
     if (!user) {
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
       logAuthEvent('LOGIN_FAIL_USER_NOT_FOUND', normalizedEmail, req.ip, false);
       return res.status(401).json({
         success: false,
@@ -885,7 +930,7 @@ async function updateProfile(req, res) {
     }
 
     if (avatar !== undefined) {
-      const avatarCheck = sanitizeAvatarInput(avatar);
+      const avatarCheck = await sanitizeAvatarInput(avatar);
       if (!avatarCheck.ok) {
         return res.status(400).json({ success: false, message: avatarCheck.message });
       }
@@ -1223,8 +1268,8 @@ async function resetPassword(req, res) {
     if (!user.resetCode || !user.resetCodeExpiry || user.resetCodeExpiry < new Date()) {
       return res.status(400).json({
         success: false,
-        message: 'El código ha expirado. Solicita uno nuevo.',
-        code: 'CODE_EXPIRED',
+        message: 'Código inválido o expirado',
+        code: 'INVALID_RESET_CODE',
       });
     }
 
@@ -1282,7 +1327,7 @@ async function verifyLogin2FA(req, res) {
     const user = await User.findOne({ email: normalizedEmail })
       .select('+loginOtpCode +loginOtpExpiry +loginOtpAttempts');
 
-    if (!user || user.role !== 'admin') {
+    if (!user || user.role !== 'admin' || !user.loginOtpCode || !user.loginOtpExpiry || user.loginOtpExpiry < new Date()) {
       return res.status(400).json({
         success: false,
         message: 'Código inválido o expirado',
@@ -1301,20 +1346,12 @@ async function verifyLogin2FA(req, res) {
       });
     }
 
-    if (!user.loginOtpCode || !user.loginOtpExpiry || user.loginOtpExpiry < new Date()) {
-      return res.status(400).json({
-        success: false,
-        message: 'El código 2FA ha expirado. Inicia sesión nuevamente.',
-        code: 'CODE_EXPIRED',
-      });
-    }
-
     if (!compareVerificationCode(code.trim(), user.loginOtpCode)) {
       user.loginOtpAttempts = (user.loginOtpAttempts || 0) + 1;
       await user.save();
       return res.status(400).json({
         success: false,
-        message: 'Código 2FA incorrecto',
+        message: 'Código inválido o expirado',
         code: 'INVALID_2FA_CODE',
       });
     }
@@ -1657,4 +1694,5 @@ module.exports = {
   forgotPassword,
   resetPassword,
   deleteOwnAccount,
+  sanitizeAvatarInput,
 };

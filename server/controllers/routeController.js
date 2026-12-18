@@ -106,17 +106,17 @@ async function captureRoute(req, res) {
       });
     }
 
-    // Validate coordinate format [lng, lat]
+    // Validate coordinate format [lng, lat] within Barranquilla / Atlántico metro area
     const validCoordinates = coordinates.filter(coord => {
       return Array.isArray(coord) &&
              coord.length === 2 &&
-             isValidCoord(coord[1], coord[0]);
+             isValidCoord(coord[1], coord[0], true);
     });
 
     if (validCoordinates.length < 2) {
       return res.status(400).json({
         success: false,
-        message: 'Coordenadas inválidas. Formato esperado: [[longitud, latitud], ...]',
+        message: 'Coordenadas inválidas o fuera del área metropolitana de Barranquilla / Atlántico.',
       });
     }
 
@@ -125,6 +125,16 @@ async function captureRoute(req, res) {
       Math.round(coord[0] * 1e6) / 1e6,
       Math.round(coord[1] * 1e6) / 1e6,
     ]);
+
+    const rawAccuracy = Number(averageAccuracy);
+    const safeAccuracy = Number.isFinite(rawAccuracy) && rawAccuracy >= 1 && rawAccuracy <= 500
+      ? Math.round(rawAccuracy * 10) / 10
+      : 50;
+
+    const rawDuration = Number(durationSeconds);
+    const safeDuration = Number.isFinite(rawDuration) && rawDuration >= 0 && rawDuration <= 86400
+      ? Math.round(rawDuration)
+      : 0;
 
     // First coordinate = boarding point
     const boardingCoord = cleanedCoordinates[0];
@@ -142,8 +152,8 @@ async function captureRoute(req, res) {
         coordinates: cleanedCoordinates,
       },
       pointCount: cleanedCoordinates.length,
-      averageAccuracy: averageAccuracy || 0,
-      durationSeconds: durationSeconds || 0,
+      averageAccuracy: safeAccuracy,
+      durationSeconds: safeDuration,
       userId: req.user._id,
       userName: req.user.name,
       status: 'pending',
@@ -163,7 +173,7 @@ async function captureRoute(req, res) {
         captureId: capture._id,
         userId: req.user._id,
         userName: req.user.name,
-        averageAccuracy: averageAccuracy || 0,
+        averageAccuracy: safeAccuracy,
         pointCount: cleanedCoordinates.length,
       });
 
@@ -356,7 +366,8 @@ async function getAllRoutes(req, res) {
 
     // Construir filtro dinámico (esquema v5 + dataset 2026)
     const filter = {};
-    if (includeInactive !== 'true') {
+    const isAdminViewer = req.user?.role === 'admin';
+    if (!isAdminViewer || includeInactive !== 'true') {
       filter.activa = true;
     }
     if (typeof type === 'string' && ['official', 'community'].includes(type)) {
@@ -450,7 +461,7 @@ async function getRouteById(req, res) {
   try {
     const route = await Route.findById(req.params.id).lean();
 
-    if (!route) {
+    if (!route || (route.activa === false && req.user?.role !== 'admin')) {
       return res.status(404).json({
         success: false,
         message: 'Ruta no encontrada',

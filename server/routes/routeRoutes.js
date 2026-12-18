@@ -39,7 +39,7 @@ const adminRouteWriteLimiter = rateLimit({
 // ---- Public endpoints ----
 
 // GET /api/routes - Listar todas las rutas (público)
-router.get('/', getAllRoutes);
+router.get('/', optionalAuth, getAllRoutes);
 
 // GET /api/routes/auditoria - Auditoría de rutas (solo admin)
 router.get('/auditoria', verifyToken, requireAdmin, getRouteAudit);
@@ -71,6 +71,6 @@ router.put('/:id', adminRouteWriteLimiter, validateObjectId, verifyToken, requir
 router.delete('/:id', adminRouteWriteLimiter, validateObjectId, verifyToken, requireAdmin, deleteRoute);
 
 // GET /api/routes/:id - Detalle de una ruta (público)
-router.get('/:id', validateObjectId, getRouteById);
+router.get('/:id', validateObjectId, optionalAuth, getRouteById);
 
 module.exports = router;

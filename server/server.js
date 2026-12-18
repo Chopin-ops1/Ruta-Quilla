@@ -110,6 +110,8 @@ app.use(helmet({
       frameSrc: ['https://challenges.cloudflare.com', 'https://accounts.google.com'],
       frameAncestors: ["'none'"],
       objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
     },
   },
   crossOriginEmbedderPolicy: false,
@@ -319,6 +321,7 @@ app.get('/api/health', (req, res) => {
 const clientDistIndex = path.join(__dirname, '..', 'client', 'dist', 'index.html');
 if (process.env.NODE_ENV === 'production' && fs.existsSync(clientDistIndex)) {
   app.use(express.static(path.join(__dirname, '..', 'client', 'dist'), {
+    dotfiles: 'deny',
     setHeaders: (res, filePath) => {
       if (/[\\/](assets)[\\/]/i.test(filePath)) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -363,6 +366,18 @@ app.use((req, res) => {
 
 // Error handler global
 app.use((err, req, res, next) => {
+  if (err instanceof URIError || (err instanceof SyntaxError && err.status === 400 && 'body' in err)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Solicitud malformada',
+    });
+  }
+  if (err?.type === 'entity.too.large' || err?.status === 413) {
+    return res.status(413).json({
+      success: false,
+      message: 'El contenido enviado excede el tamaño permitido',
+    });
+  }
   console.error('Error no manejado:', err);
   res.status(500).json({
     success: false,
