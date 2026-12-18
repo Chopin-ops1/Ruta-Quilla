@@ -234,7 +234,7 @@ async function captureRoute(req, res) {
  */
 async function getNearbyRoutes(req, res) {
   try {
-    const { lat, lng, radius = 500, limit = 10, includeGeometry = 'true' } = req.query;
+    const { lat, lng, radius = 500, limit = 10, includeGeometry = 'false' } = req.query;
 
     // Validar parámetros requeridos
     if (lat === undefined || lng === undefined) {
@@ -244,10 +244,14 @@ async function getNearbyRoutes(req, res) {
       });
     }
 
+    const isAdminViewer = req.user?.role === 'admin';
+    const maxRadiusLimit = isAdminViewer ? 5000 : 1500;
+    const maxResultsLimit = isAdminViewer ? 50 : 25;
+
     const latitude = parseFloat(lat);
     const longitude = parseFloat(lng);
-    const searchRadius = Math.min(Math.max(parseInt(radius, 10) || 500, 50), 5000);
-    const maxResults = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 50);
+    const searchRadius = Math.min(Math.max(parseInt(radius, 10) || 500, 50), maxRadiusLimit);
+    const maxResults = Math.min(Math.max(parseInt(limit, 10) || 10, 1), maxResultsLimit);
 
     // Validar rangos
     if (!isValidCoord(latitude, longitude)) {
@@ -278,7 +282,7 @@ async function getNearbyRoutes(req, res) {
       distance: { $round: ['$distance', 0] },
     };
 
-    if (includeGeometry !== 'false') {
+    if (isAdminViewer && includeGeometry === 'true') {
       projectFields.ida = 1;
       projectFields.regreso = 1;
     }
@@ -387,13 +391,17 @@ async function getAllRoutes(req, res) {
       filter.operador = operatorFilter;
     }
 
-    const baseFields =
+    const publicFields =
       'externalId nombre codigo descripcion operador sistema tipoVehiculo tipoRecorrido esIntermunicipal ' +
       'distanciaKm tieneRegreso tieneParadas origen destino barriosCubiertos recorridoTextual ' +
-      'horarios metodosPago color geometriaOSM activa trazadoIncompleto type fare createdAt ' +
-      'actualizadoFuente resolucionPdf codigoAMBQ';
+      'horarios metodosPago color geometriaOSM activa trazadoIncompleto type fare createdAt';
 
-    const selectFields = includeGeometry === 'true' ? `${baseFields} ida regreso paradas` : baseFields;
+    const baseFields = isAdminViewer
+      ? `${publicFields} actualizadoFuente resolucionPdf codigoAMBQ`
+      : publicFields;
+
+    const allowGeometry = isAdminViewer && includeGeometry === 'true';
+    const selectFields = allowGeometry ? `${baseFields} ida regreso paradas` : baseFields;
 
     const routes = await Route.find(filter)
       .select(selectFields)
@@ -480,6 +488,14 @@ async function getRouteById(req, res) {
     }
 
     recordRouteViewTelemetry(route);
+
+    if (req.user?.role !== 'admin') {
+      delete route.audit;
+      delete route.resolucionPdf;
+      delete route.codigoAMBQ;
+      delete route.actualizadoFuente;
+      res.setHeader('Cache-Control', 'private, no-store');
+    }
 
     res.json({
       success: true,

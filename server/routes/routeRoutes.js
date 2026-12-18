@@ -11,6 +11,7 @@ const {
 } = require('../controllers/routeController');
 const { verifyToken, requireAdmin, optionalAuth } = require('../middleware/authMiddleware');
 const { validateObjectId } = require('../middleware/security');
+const { routeHarvestingGuard } = require('../middleware/antiScraping');
 
 const navigateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -36,16 +37,42 @@ const adminRouteWriteLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const catalogLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 35 : 300,
+  skip: (req) => req.user?.role === 'admin',
+  message: {
+    success: false,
+    message: 'Demasiadas consultas al catálogo de rutas. Intenta más tarde.',
+    code: 'CATALOG_RATE_LIMIT',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const routeDetailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 35 : 300,
+  skip: (req) => req.user?.role === 'admin',
+  message: {
+    success: false,
+    message: 'Demasiadas consultas de detalle de rutas. Intenta más tarde.',
+    code: 'ROUTE_DETAIL_RATE_LIMIT',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // ---- Public endpoints ----
 
 // GET /api/routes - Listar todas las rutas (público)
-router.get('/', optionalAuth, getAllRoutes);
+router.get('/', optionalAuth, catalogLimiter, getAllRoutes);
 
 // GET /api/routes/auditoria - Auditoría de rutas (solo admin)
 router.get('/auditoria', verifyToken, requireAdmin, getRouteAudit);
 
 // GET /api/routes/nearby - Búsqueda radial geoespacial (público)
-router.get('/nearby', getNearbyRoutes);
+router.get('/nearby', optionalAuth, catalogLimiter, getNearbyRoutes);
 
 // POST /api/routes/navigate - Buscar ruta entre dos puntos (público)
 router.post('/navigate', navigateLimiter, navigateRoute);
@@ -71,6 +98,6 @@ router.put('/:id', adminRouteWriteLimiter, validateObjectId, verifyToken, requir
 router.delete('/:id', adminRouteWriteLimiter, validateObjectId, verifyToken, requireAdmin, deleteRoute);
 
 // GET /api/routes/:id - Detalle de una ruta (público)
-router.get('/:id', validateObjectId, optionalAuth, getRouteById);
+router.get('/:id', validateObjectId, optionalAuth, routeDetailLimiter, routeHarvestingGuard, getRouteById);
 
 module.exports = router;

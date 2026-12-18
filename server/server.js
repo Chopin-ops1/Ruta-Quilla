@@ -44,6 +44,7 @@ const marketingRoutes = require('./routes/marketingRoutes');
 const { trafficTracker, flushTelemetry } = require('./middleware/trafficTracker');
 const { startSocialScheduler } = require('./services/socialScheduler');
 const { stripDangerousKeys, preventParamPollution, noStoreHeaders } = require('./middleware/security');
+const { apiRobotsHeader, antiScrapingGuard } = require('./middleware/antiScraping');
 
 const app = express();
 app.disable('x-powered-by');
@@ -238,6 +239,17 @@ const captureLimiter = rateLimit({
   standardHeaders: true, legacyHeaders: false,
 });
 
+// Rate limit para catálogos públicos y datos de mapa anti-scraping
+const catalogDataLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 35 : 300,
+  message: { success: false, message: 'Demasiadas consultas al catálogo. Intenta más tarde.', code: 'CATALOG_RATE_LIMIT' },
+  standardHeaders: true, legacyHeaders: false,
+});
+
+app.use('/api/', apiRobotsHeader);
+app.use('/api/', antiScrapingGuard);
+
 app.use('/api/users/login', authLimiter);
 app.use('/api/users/google', authLimiter);
 app.use('/api/users/register', authLimiter);
@@ -253,8 +265,11 @@ app.use('/api/maps/public-config', geocodeLimiter);
 app.use('/api/maps/geocode', geocodeLimiter);
 app.use('/api/maps/reverse', geocodeLimiter);
 app.use('/api/maps/pois', geocodeLimiter);
-app.use('/api/maps/transmetro-stops', geocodeLimiter);
-app.use('/api/maps/road-safety', geocodeLimiter);
+app.use('/api/maps/transmetro-stops', catalogDataLimiter);
+app.use('/api/maps/road-safety', catalogDataLimiter);
+app.get('/api/maps/risk-zones', catalogDataLimiter);
+app.use('/api/community/leaderboard', catalogDataLimiter);
+app.use('/api/community/feed', catalogDataLimiter);
 app.use('/api/admin', adminWriteLimiter);
 app.use('/api/', limiter);
 
