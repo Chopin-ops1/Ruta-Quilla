@@ -211,7 +211,7 @@ export function buildCuratedPoisGeoJSON(places = []) {
             id: `curated-${idx}`,
             name: p.name,
             category,
-            priority: getCategoryMeta(category).priority,
+            priority: Number.isFinite(p.priority) ? p.priority : getCategoryMeta(category).priority,
             subtitle: p.subtitle || 'Barranquilla, Atlántico',
             source: 'RutaQuilla',
           },

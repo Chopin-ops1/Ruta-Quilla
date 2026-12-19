@@ -133,6 +133,71 @@ export const BARRANQUILLA_PLACES = [
   { name: 'Barrio La Victoria', aliases: ['la victoria'], subtitle: 'Localidad Metropolitana', lat: 10.95287, lng: -74.79768, category: 'neighborhood' },
   { name: 'Barrio El Santuario', aliases: ['santuario', 'el santuario'], subtitle: 'Localidad Metropolitana', lat: 10.94519, lng: -74.80365, category: 'neighborhood' },
   { name: 'Puerto Colombia (Centro)', aliases: ['puerto colombia', 'muelle de puerto colombia'], subtitle: 'Puerto Colombia, Atlántico', lat: 10.98913, lng: -74.95541, category: 'neighborhood' },
+
+  // ---- Entidades Públicas y Trámites (Curados) ----
+  { name: 'Alcaldía Municipal de Soledad', aliases: ['alcaldia de soledad', 'alcaldia soledad'], subtitle: 'Soledad, Atlántico', lat: 10.91328, lng: -74.77901, category: 'landmark', priority: 4 },
+  { name: 'Alcaldía de Puerto Colombia', aliases: ['alcaldia puerto colombia'], subtitle: 'Puerto Colombia, Atlántico', lat: 10.98808, lng: -74.95944, category: 'landmark', priority: 4 },
+  { name: 'Alcaldía Local Metropolitana', aliases: ['alcaldia metropolitana'], subtitle: 'Localidad Metropolitana, Barranquilla', lat: 10.92495, lng: -74.81115, category: 'landmark', priority: 4 },
+  { name: 'Alcaldía Local Suroriente', aliases: ['alcaldia suroriente'], subtitle: 'Localidad Suroriente, Barranquilla', lat: 10.95019, lng: -74.77430, category: 'landmark', priority: 4 },
+  { name: 'Alcaldía Local Riomar', aliases: ['alcaldia riomar'], subtitle: 'Localidad Riomar, Barranquilla', lat: 11.01522, lng: -74.82649, category: 'landmark', priority: 4 },
+  { name: 'DIAN Barranquilla', aliases: ['dian', 'dian barranquilla'], subtitle: 'Entidad Pública · Barranquilla', lat: 10.96808, lng: -74.76529, category: 'landmark', priority: 4 },
+  { name: 'Fiscalía General de la Nación', aliases: ['fiscalia', 'fiscalia barranquilla'], subtitle: 'Entidad Pública · Centro Histórico', lat: 10.98387, lng: -74.77740, category: 'landmark', priority: 4 },
+  { name: 'URI Fiscalía General', aliases: ['uri', 'uri fiscalia'], subtitle: 'Unidad de Reacción Inmediata · Centro', lat: 10.98146, lng: -74.78298, category: 'landmark', priority: 4 },
+  { name: 'Migración Colombia', aliases: ['migracion', 'migracion colombia barranquilla'], subtitle: 'Trámites · Barranquilla', lat: 10.98429, lng: -74.79361, category: 'landmark', priority: 4 },
+  { name: 'Registraduría Nacional del Estado Civil', aliases: ['registraduria', 'registraduria barranquilla'], subtitle: 'Trámites · Barranquilla', lat: 11.00644, lng: -74.80145, category: 'landmark', priority: 4 },
+  { name: 'Registraduría Soledad', aliases: ['registraduria de soledad', 'sede registraduria soledad'], subtitle: 'Trámites · Soledad, Atlántico', lat: 10.90334, lng: -74.80135, category: 'landmark', priority: 4 },
+
+  // ---- Estaciones Intermunicipales y Nevadas (Curados) ----
+  { name: 'Terminal Berlinas de la 93', aliases: ['berlinas', 'berlinas de la 93', 'berlinas 93'], subtitle: 'Estación Intermunicipal · Norte', lat: 11.00584, lng: -74.82618, category: 'transit', priority: 4 },
+  { name: 'Estación Berlinas Simón Bolívar', aliases: ['berlinas simon bolivar', 'estacion berlinas'], subtitle: 'Estación Intermunicipal · Simón Bolívar', lat: 10.94189, lng: -74.77817, category: 'transit', priority: 4 },
+  { name: 'Estación Brasilia Simón Bolívar', aliases: ['brasilia', 'estacion brasilia', 'expreso brasilia'], subtitle: 'Estación Intermunicipal · Simón Bolívar', lat: 10.94499, lng: -74.77611, category: 'transit', priority: 4 },
+  { name: 'Nevada Coolitoral (Vía 40)', aliases: ['nevada coolitoral via 40', 'coolitoral via 40'], subtitle: 'Despacho de Buses · Vía 40', lat: 10.99367, lng: -74.77993, category: 'transit', priority: 4 },
+  { name: 'Nevada Coolitoral (El Pueblito)', aliases: ['nevada coolitoral pueblito', 'coolitoral pueblito'], subtitle: 'Despacho de Buses · El Pueblito', lat: 10.95766, lng: -74.84262, category: 'transit', priority: 4 },
+  { name: 'Nevada Alianza Sodis', aliases: ['alianza sodis nevada', 'sodis nevada', 'nevada sodis'], subtitle: 'Despacho de Buses · Soledad', lat: 10.90520, lng: -74.77141, category: 'transit', priority: 4 },
+  { name: 'Nevada Coochofal (Granabastos)', aliases: ['coochofal granabastos', 'nevada coochofal'], subtitle: 'Despacho de Buses · Granabastos', lat: 10.89321, lng: -74.80590, category: 'transit', priority: 4 },
+  { name: 'Nevada Sobusa', aliases: ['sobusa', 'nevada sobusa', 'despacho sobusa'], subtitle: 'Despacho de Buses · Soledad', lat: 10.88871, lng: -74.80494, category: 'transit', priority: 4 },
+  { name: 'Nevada Transmecar', aliases: ['transmecar', 'nevada transmecar'], subtitle: 'Despacho de Buses · Soledad', lat: 10.88272, lng: -74.76983, category: 'transit', priority: 4 },
+  { name: 'Nevada Excolcar (Puerto Colombia)', aliases: ['excolcar', 'nevada excolcar', 'excolcar puerto colombia'], subtitle: 'Despacho Intermunicipal · Puerto Colombia', lat: 10.99463, lng: -74.94956, category: 'transit', priority: 4 },
+
+  // ---- Universidades, Corporaciones y Sedes SENA (Curados) ----
+  { name: 'Universidad Sergio Arboleda (Barranquilla)', aliases: ['sergio arboleda', 'usa barranquilla'], subtitle: 'Corredor Universitario, Puerto Colombia', lat: 11.01331, lng: -74.86884, category: 'university', priority: 4 },
+  { name: 'Universidad Santo Tomás (Barranquilla)', aliases: ['santo tomas', 'usta barranquilla'], subtitle: 'El Prado, Barranquilla', lat: 10.98769, lng: -74.79172, category: 'university', priority: 4 },
+  { name: 'Universidad del Litoral', aliases: ['del litoral', 'unilitoral'], subtitle: 'Educación Superior · Barranquilla', lat: 10.99498, lng: -74.81366, category: 'university', priority: 4 },
+  { name: 'Corporación Universitaria Reformada (CUR)', aliases: ['reformada', 'cur', 'unireformada'], subtitle: 'Educación Superior · Barranquilla', lat: 10.98574, lng: -74.81579, category: 'university', priority: 4 },
+  { name: 'Corporación Universitaria Latinoamericana (CUL)', aliases: ['cul', 'latinoamericana'], subtitle: 'Educación Superior · El Prado', lat: 10.99459, lng: -74.79095, category: 'university', priority: 4 },
+  { name: 'Corporación Universitaria Empresarial de Salamanca', aliases: ['cues', 'salamanca'], subtitle: 'Alto Prado, Barranquilla', lat: 11.00111, lng: -74.81177, category: 'university', priority: 4 },
+  { name: 'Politécnico Costa Atlántica', aliases: ['politecnico costa atlantica', 'pca'], subtitle: 'Educación Superior · Barranquilla', lat: 10.98654, lng: -74.81901, category: 'university', priority: 4 },
+  { name: 'IUB / ITSA (Sede Barranquilla)', aliases: ['itsa barranquilla', 'iub barranquilla'], subtitle: 'Educación Superior · Barranquilla', lat: 10.98674, lng: -74.78764, category: 'university', priority: 4 },
+  { name: 'SENA Comercio y Servicios', aliases: ['sena comercio'], subtitle: 'Sede SENA · Barranquilla', lat: 10.98270, lng: -74.78373, category: 'university', priority: 4 },
+  { name: 'SENA Hotelería y Turismo', aliases: ['sena hoteleria', 'sena turismo'], subtitle: 'Sede SENA · Barrio Abajo', lat: 10.98945, lng: -74.78011, category: 'university', priority: 4 },
+  { name: 'SENA Sede TIC (El Prado)', aliases: ['sena tic', 'sena prado'], subtitle: 'Sede SENA · El Prado', lat: 10.99785, lng: -74.79820, category: 'university', priority: 4 },
+  { name: 'SENA Construcción e Infraestructura', aliases: ['sena construccion'], subtitle: 'Sede SENA · Suroccidente', lat: 10.96152, lng: -74.85867, category: 'university', priority: 4 },
+
+  // ---- Hospitales, Clínicas y Red CAMINO (Curados) ----
+  { name: 'Hospital General de Barranquilla', aliases: ['hospital general', 'hospital barranquilla'], subtitle: 'Salud Pública · Barranquilla', lat: 10.97324, lng: -74.78049, category: 'hospital', priority: 4 },
+  { name: 'Hospital Universitario CARI (Alta Complejidad)', aliases: ['cari', 'hospital cari', 'ese cari'], subtitle: 'Salud Pública · Barranquilla', lat: 10.97058, lng: -74.80053, category: 'hospital', priority: 4 },
+  { name: 'Hospital Niño Jesús', aliases: ['nino jesus', 'hospital nino jesus'], subtitle: 'Salud · Norte', lat: 11.01899, lng: -74.80352, category: 'hospital', priority: 4 },
+  { name: 'Hospital Departamental Juan Domínguez Romero (Soledad)', aliases: ['juan dominguez romero', 'hospital soledad'], subtitle: 'Salud Pública · Soledad', lat: 10.91707, lng: -74.76298, category: 'hospital', priority: 4 },
+  { name: 'Hospital Materno Infantil Costa Hermosa', aliases: ['materno infantil costa hermosa', 'costa hermosa hospital'], subtitle: 'Salud Pública · Soledad', lat: 10.93752, lng: -74.77784, category: 'hospital', priority: 4 },
+  { name: 'Clínica La Merced', aliases: ['la merced', 'clinica la merced'], subtitle: 'Clínica · El Recreo', lat: 10.98372, lng: -74.79852, category: 'hospital', priority: 4 },
+  { name: 'Clínica Centro', aliases: ['clinica centro'], subtitle: 'Clínica · Centro', lat: 10.98128, lng: -74.78186, category: 'hospital', priority: 4 },
+  { name: 'Fundación Clínica Campbell', aliases: ['campbell', 'clinica campbell'], subtitle: 'Clínica · Suroriente', lat: 10.95265, lng: -74.78737, category: 'hospital', priority: 4 },
+  { name: 'Clínica de la Policía Regional Caribe', aliases: ['clinica de la policia', 'hospital policia'], subtitle: 'Clínica · Soledad', lat: 10.92811, lng: -74.78751, category: 'hospital', priority: 4 },
+  { name: 'CAMINO Murillo', aliases: ['camino murillo'], subtitle: 'Red Pública de Salud · Av. Murillo', lat: 10.94913, lng: -74.79928, category: 'hospital', priority: 4 },
+  { name: 'CAMINO Metropolitano', aliases: ['camino metropolitano'], subtitle: 'Red Pública de Salud · Metropolitana', lat: 10.93081, lng: -74.81927, category: 'hospital', priority: 4 },
+  { name: 'CAMINO Bosque de María', aliases: ['camino bosque de maria', 'camino bosque'], subtitle: 'Red Pública de Salud · El Bosque', lat: 10.95674, lng: -74.81727, category: 'hospital', priority: 4 },
+  { name: 'CAMINO La Luz - Chinita', aliases: ['camino la luz', 'camino chinita'], subtitle: 'Red Pública de Salud · Suroriente', lat: 10.95611, lng: -74.77201, category: 'hospital', priority: 4 },
+  { name: 'CAMINO Suroccidente El Pueblito', aliases: ['camino el pueblito', 'camino suroccidente'], subtitle: 'Red Pública de Salud · El Pueblito', lat: 10.96322, lng: -74.83929, category: 'hospital', priority: 4 },
+
+  // ---- Centros Comerciales (Curados) ----
+  { name: 'C.C. Gran Centro', aliases: ['gran centro', 'cc gran centro'], subtitle: 'Centro Comercial · El Prado', lat: 10.99662, lng: -74.80039, category: 'mall', priority: 4 },
+  { name: 'C.C. Palmas Mall', aliases: ['palmas mall', 'cc palmas mall'], subtitle: 'Centro Comercial · Alto Prado', lat: 11.00515, lng: -74.81520, category: 'mall', priority: 4 },
+  { name: 'C.C. LeChamp', aliases: ['lechamp', 'le champ', 'cc lechamp'], subtitle: 'Centro Comercial · Villa Campestre', lat: 11.01836, lng: -74.86472, category: 'mall', priority: 4 },
+  { name: 'C.C. Puerta Dorada', aliases: ['puerta dorada', 'cc puerta dorada'], subtitle: 'Centro Comercial · Suroccidente', lat: 10.92914, lng: -74.83163, category: 'mall', priority: 4 },
+  { name: 'C.C. Sol Real (Soledad)', aliases: ['sol real', 'cc sol real'], subtitle: 'Centro Comercial · Soledad', lat: 10.91741, lng: -74.77173, category: 'mall', priority: 4 },
+  { name: 'C.C. Tu Plaza Soledad', aliases: ['tu plaza', 'tu plaza soledad'], subtitle: 'Centro Comercial · Soledad', lat: 10.90295, lng: -74.80192, category: 'mall', priority: 4 },
+  { name: 'C.C. Mi Plaza Los Robles', aliases: ['mi plaza', 'mi plaza los robles'], subtitle: 'Centro Comercial · Soledad', lat: 10.91276, lng: -74.81212, category: 'mall', priority: 4 },
+  { name: 'C.C. Puerto Colombia', aliases: ['cc puerto colombia', 'centro comercial puerto colombia'], subtitle: 'Centro Comercial · Puerto Colombia', lat: 10.98885, lng: -74.95842, category: 'mall', priority: 4 },
 ];
 
 function normalizeText(str) {

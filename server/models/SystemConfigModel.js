@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.2', trim: true },
-      androidVersionCode: { type: Number, default: 29 },
-      title: { type: String, default: 'RutaQuilla 2.9.2 · Menús y audio corregidos en Comunidad', trim: true },
+      versionName: { type: String, default: '2.9.3', trim: true },
+      androidVersionCode: { type: Number, default: 30 },
+      title: { type: String, default: 'RutaQuilla 2.9.3 · Nuevas rutas, tarifas 2026 y más lugares en el mapa', trim: true },
       summary: {
         type: String,
-        default: 'Corregimos el acceso al menú de usuario, controles de audio y notificaciones desde Comunidad Quilla, junto con mejoras de estabilidad y rendimiento en Web y Android.',
+        default: 'Sumamos nuevas rutas y paraderos Transmetro, actualizamos trazados y tarifas intermunicipales 2026, y ampliamos el buscador y mapa con cientos de barrios y lugares clave.',
         trim: true,
       },
       downloadUrl: {
@@ -183,28 +183,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.2',
-  androidVersionCode: 29,
-  title: 'RutaQuilla 2.9.2 · Menús y audio corregidos en Comunidad',
-  summary: 'Corregimos el acceso al menú de usuario, controles de audio y notificaciones desde Comunidad Quilla, junto con mejoras de estabilidad y rendimiento en Web y Android.',
+  versionName: '2.9.3',
+  androidVersionCode: 30,
+  title: 'RutaQuilla 2.9.3 · Nuevas rutas, tarifas 2026 y más lugares en el mapa',
+  summary: 'Sumamos nuevas rutas y paraderos Transmetro, actualizamos trazados y tarifas intermunicipales 2026, y ampliamos el buscador y mapa con cientos de barrios y lugares clave.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
   publishedAt: '2026-12-18',
   highlights: [
     {
-      category: 'Comunidad',
-      text: 'Ahora puedes abrir el menú de usuario, los controles de sonido y voz guía y la campana de notificaciones sin bloqueos mientras navegas en Comunidad Quilla.',
+      category: 'Rutas',
+      text: 'Nuevas rutas disponibles: Transmetro VM (Ventana al Mundo) y A4-1 (Malambo), A16 Miramar Express y B9, junto con 35 paraderos nuevos de la ruta A3-31.',
     },
     {
-      category: 'Diseño',
-      text: 'Ajustamos la superposición de ventanas y paneles (novedades, guía Android y menú lateral) para que todo se visualice correctamente en escritorio, móvil y app.',
+      category: 'Tarifas',
+      text: 'Tarifas 2026 actualizadas para rutas intermunicipales (Excolcar Puerto Colombia, Cootransoriente y Cootransa Manatí), manteniendo el ajuste automático urbano en domingos y festivos.',
     },
     {
-      category: 'Estabilidad',
-      text: 'Mejoras de rendimiento y confiabilidad en el inicio de sesión, subida de foto de perfil y consulta de rutas.',
+      category: 'Mapa',
+      text: 'Más de 50 nuevos puntos de interés curados en el mapa (entidades públicas, terminales intermunicipales, sedes SENA, universidades, hospitales, CAMINOs y centros comerciales).',
     },
     {
-      category: 'Viaje',
-      text: 'Cambia tu voz guía o silencia los sonidos de la app al instante desde cualquier pantalla, sin tener que salir de Comunidad.',
+      category: 'Búsqueda',
+      text: 'Buscador local ampliado con cientos de barrios, clínicas, colegios, nevadas y lugares del Área Metropolitana para encontrar tu destino al instante.',
     },
   ],
 };
