@@ -7422,5 +7422,285 @@
   "parada": "Est. Joe Arroyo",
   "lat": 10.994752,
   "lng": -74.807818
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 1,
+  "parada": "Carrera 14 con Calle 62 Soledad",
+  "lat": 10.909228,
+  "lng": -74.798492
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 2,
+  "parada": "Carrera 14 con Calle 59 Ent. Nuevo Milenio Soledad",
+  "lat": 10.908877,
+  "lng": -74.795947
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 3,
+  "parada": "Terminal de Transportes",
+  "lat": 10.908393,
+  "lng": -74.792738
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 4,
+  "parada": "Calle 54 con Carrera 14 El Percal Lado Occidental",
+  "lat": 10.906455,
+  "lng": -74.791893
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 5,
+  "parada": "Calle 54 Con Carrera 11B Lado Occidental Soledad",
+  "lat": 10.905077,
+  "lng": -74.791623
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 6,
+  "parada": "Carrera 11 con Calle 52 Siete Bocas Soledad",
+  "lat": 10.905058,
+  "lng": -74.789035
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 7,
+  "parada": "Carrera 11 con Calle 49 Polideportivo Soledad 2000",
+  "lat": 10.905652,
+  "lng": -74.78593
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 8,
+  "parada": "Carrera 11 con Calle 46 Soledad",
+  "lat": 10.906155,
+  "lng": -74.783343
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 9,
+  "parada": "Carrera 11 con Calle 44 Col.Club de Leones Soledad",
+  "lat": 10.906417,
+  "lng": -74.781622
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 10,
+  "parada": "Carrera 11 No. 41-45 Soledad",
+  "lat": 10.90564,
+  "lng": -74.780105
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 11,
+  "parada": "Carrera 11 No. 39-33 Iglesia San Luis B. Soledad",
+  "lat": 10.905064,
+  "lng": -74.778243
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 12,
+  "parada": "Carrera 11 con Calle 37",
+  "lat": 10.904495,
+  "lng": -74.776799
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 13,
+  "parada": "Calle 37 con Carrera 12A Lado Oriente Soledad",
+  "lat": 10.905908,
+  "lng": -74.775387
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 14,
+  "parada": "Aeropuerto Ernesto Cortissoz",
+  "lat": 10.886290196229826,
+  "lng": -74.77592647075654
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 15,
+  "parada": "Centro Comercial Carnaval Lado Norte Soledad",
+  "lat": 10.905113,
+  "lng": -74.773522
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 16,
+  "parada": "Calle 37 con Carrera 12A Lado Occidente Soledad",
+  "lat": 10.905955,
+  "lng": -74.775405
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 17,
+  "parada": "Calle 37 con Carrera 9B Lado Norte Soledad",
+  "lat": 10.903383,
+  "lng": -74.777146
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 18,
+  "parada": "Calle 37 con Carrera 7C Lado Norte Soledad",
+  "lat": 10.901928,
+  "lng": -74.778096
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 19,
+  "parada": "Calle 37 con Carrera 7 Lado Norte Soledad",
+  "lat": 10.900393,
+  "lng": -74.779341
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 20,
+  "parada": "Calle 36E con Carrera 6 Lado Norte Soledad",
+  "lat": 10.89935,
+  "lng": -74.780785
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 21,
+  "parada": "Carrera 5A con Calle 40A Lado Norte Soledad",
+  "lat": 10.898984,
+  "lng": -74.782103
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 22,
+  "parada": "Calle 47 No. 5B-16 Lado Oriental Soledad",
+  "lat": 10.899358,
+  "lng": -74.782847
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 23,
+  "parada": "Calle 47 No. 6A-22 Lado Oriental Soledad",
+  "lat": 10.900828,
+  "lng": -74.783167
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 24,
+  "parada": "Carrera 6C No. 47C-08 Lado Norte Soledad",
+  "lat": 10.90098,
+  "lng": -74.784192
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 25,
+  "parada": "Calle 49 No. 6E-22 Lado Nororiental Soledad",
+  "lat": 10.9017,
+  "lng": -74.785527
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 26,
+  "parada": "Calle 50 con Carrera 8 Soledad",
+  "lat": 10.903081,
+  "lng": -74.786663
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 27,
+  "parada": "Calle 50 con Carrera 10 Soledad",
+  "lat": 10.904729,
+  "lng": -74.787036
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 28,
+  "parada": "Calle 50 con Carrera 11B Soledad",
+  "lat": 10.906072,
+  "lng": -74.78727
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 29,
+  "parada": "Calle 50 con Carrera 13A Soledad",
+  "lat": 10.907761,
+  "lng": -74.787615
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 30,
+  "parada": "Carrera 14 con Calle 50 Soledad",
+  "lat": 10.908898,
+  "lng": -74.787952
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 31,
+  "parada": "Carrera 14 con Calle 52 Soledad",
+  "lat": 10.908058,
+  "lng": -74.789332
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 32,
+  "parada": "Calle 54 con Carrera 14 El Percal Lado Oriental",
+  "lat": 10.906856,
+  "lng": -74.791828
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 33,
+  "parada": "Calle 54 No. 14-3-110 Compraventa Express Soledad",
+  "lat": 10.910017,
+  "lng": -74.792017
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 34,
+  "parada": "Carrera 15 con Calle 59 Barrio Pta De Oro Soledad",
+  "lat": 10.910698,
+  "lng": -74.79516
+ },
+ {
+  "ruta": "A3-31",
+  "ruta_oficial": "A3-31 Soledad",
+  "orden": 35,
+  "parada": "Carrera 15 con Calle 57 Villa Linda Soledad",
+  "lat": 10.911055,
+  "lng": -74.797862
  }
 ]
