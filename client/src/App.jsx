@@ -1170,7 +1170,14 @@ export default function App() {
       {!liveNavOption && (
       <Header
         onLoginClick={() => handleOpenLogin()}
-        onMenuToggle={() => setMenuOpen(!menuOpen)}
+        onMenuToggle={() => {
+          if (showCommunity) {
+            setShowCommunity(false);
+            setMenuOpen(true);
+          } else {
+            setMenuOpen((prev) => !prev);
+          }
+        }}
         menuOpen={menuOpen}
         onShowLegal={setShowLegal}
         onAdminClick={isAdmin ? goToAdmin : undefined}

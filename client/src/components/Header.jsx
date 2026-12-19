@@ -152,7 +152,7 @@ export default function Header({
         top: 0,
         left: 0,
         right: 0,
-        zIndex: 1100,
+        zIndex: 1250,
         height: 56,
         display: 'flex',
         alignItems: 'center',
@@ -564,6 +564,7 @@ export default function Header({
                   borderRadius: 12,
                   overflow: 'hidden',
                   background: 'var(--bg-card)',
+                  zIndex: 1260,
                 }}
               >
                 {/* Estado compacto de búsquedas gratuitas */}
@@ -795,7 +796,7 @@ export default function Header({
                     borderRadius: 14,
                     overflow: 'hidden',
                     background: 'var(--bg-card)',
-                    zIndex: 1200,
+                    zIndex: 1260,
                   }}
                 >
                   <div
@@ -977,6 +978,7 @@ export default function Header({
                     overflowY: 'auto',
                     borderRadius: 14,
                     background: 'var(--bg-card)',
+                    zIndex: 1260,
                   }}
                 >
                   {/* Cabecera compacta de perfil */}

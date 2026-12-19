@@ -67,7 +67,7 @@ export default function CreateForumPostModal({ routes = [], onClose, onCreated }
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1250,
+        zIndex: 2050,
         background: 'rgba(13, 16, 20, 0.72)',
         backdropFilter: 'blur(6px)',
         display: 'flex',

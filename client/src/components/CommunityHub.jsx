@@ -11,6 +11,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Trophy,
   X,
@@ -974,7 +975,7 @@ export default function CommunityHub({
         </div>
       </div>
 
-      {showCreateModal && (
+      {showCreateModal && createPortal(
         <CreateForumPostModal
           routes={routes}
           onClose={() => setShowCreateModal(false)}
@@ -985,11 +986,12 @@ export default function CommunityHub({
             setPosts((prev) => [newPost, ...prev]);
             loadCommunityMeta();
           }}
-        />
+        />,
+        document.body
       )}
 
-      {viewingUserProfile && (
-        <div className="fixed inset-0 z-[1250] flex items-center justify-center p-3 sm:p-4">
+      {viewingUserProfile && createPortal(
+        <div className="fixed inset-0 z-[2050] flex items-center justify-center p-3 sm:p-4">
           <div
             className="fixed inset-0"
             onClick={() => setViewingUserProfile(null)}
@@ -1191,7 +1193,8 @@ export default function CommunityHub({
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </section>
   );

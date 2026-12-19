@@ -264,7 +264,7 @@ export default function UpdateChangelogModal({
 
   return (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 animate-fade-in"
+      className="fixed inset-0 z-[2250] flex items-center justify-center p-4 animate-fade-in"
       style={{ background: 'rgba(15, 23, 42, 0.58)', backdropFilter: 'blur(6px)' }}
       role="dialog"
       aria-modal="true"

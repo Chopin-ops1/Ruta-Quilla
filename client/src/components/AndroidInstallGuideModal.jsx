@@ -166,7 +166,7 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[2250] flex items-center justify-center p-3 sm:p-4 animate-fade-in"
       style={{ background: 'rgba(13, 16, 20, 0.72)', backdropFilter: 'blur(6px)' }}
       role="dialog"
       aria-modal="true"

@@ -4,33 +4,33 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.1';
-export const LOCAL_ANDROID_VERSION_CODE = 28;
+export const LOCAL_APP_VERSION = '2.9.2';
+export const LOCAL_ANDROID_VERSION_CODE = 29;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.1 · Beneficios Impulsor Quilla y mejoras visuales',
-  summary: 'Estrenamos los beneficios para Impulsores Quilla que apoyan el proyecto y pulimos animaciones en Web y Android para una experiencia más fluida.',
+  title: 'RutaQuilla 2.9.2 · Menús y audio corregidos en Comunidad',
+  summary: 'Corregimos el acceso al menú de usuario, controles de audio y notificaciones desde Comunidad Quilla, junto con mejoras de estabilidad y rendimiento en Web y Android.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-12-17',
+  publishedAt: '2026-12-18',
   highlights: [
     {
       category: 'Comunidad',
-      text: 'Beneficios Impulsor Quilla: quienes apoyan el proyecto reciben insignia especial, acceso libre a todos los estilos de perfil y Quilla-Pass.',
-    },
-    {
-      category: 'Perfil',
-      text: 'Estrena tu Passport Quilla con banners de Ventana al Mundo, Gran Malecón, Puente Pumarejo, Aleta del Tiburón y Carnaval.',
+      text: 'Ahora puedes abrir el menú de usuario, los controles de sonido y voz guía y la campana de notificaciones sin bloqueos mientras navegas en Comunidad Quilla.',
     },
     {
       category: 'Diseño',
-      text: 'Corregimos el encuadre de la animación solidaria en Android y optimizamos transiciones en todo el sistema.',
+      text: 'Ajustamos la superposición de ventanas y paneles (novedades, guía Android y menú lateral) para que todo se visualice correctamente en escritorio, móvil y app.',
+    },
+    {
+      category: 'Estabilidad',
+      text: 'Mejoras de rendimiento y confiabilidad en el inicio de sesión, subida de foto de perfil y consulta de rutas.',
     },
     {
       category: 'Viaje',
-      text: 'Personaliza el color de tu interfaz, tu marcador GPS en el mapa y tus preferencias de voz guía desde Mi perfil.',
+      text: 'Cambia tu voz guía o silencia los sonidos de la app al instante desde cualquier pantalla, sin tener que salir de Comunidad.',
     },
   ],
 };
