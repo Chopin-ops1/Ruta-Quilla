@@ -166,14 +166,14 @@ export default function DailyCommunityModal({
 
   return (
     <div
-      className="fixed inset-0 z-[2190] flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[2190] flex items-center justify-center rq-modal-backdrop animate-fade-in"
       style={{ background: 'rgba(13, 16, 20, 0.72)', backdropFilter: 'blur(6px)' }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="rq-daily-reminder-title"
     >
       <div
-        className="w-full max-w-[440px] max-h-[90dvh] flex flex-col rounded-2xl overflow-hidden animate-slide-up"
+        className="w-full max-w-[440px] rounded-2xl rq-modal-dialog animate-slide-up"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -181,7 +181,7 @@ export default function DailyCommunityModal({
         }}
       >
         {/* Barra tricolor de señalética */}
-        <div style={{ display: 'flex', height: 3 }}>
+        <div style={{ display: 'flex', height: 3, flexShrink: 0 }}>
           <div style={{ width: '46%', background: 'var(--brand)' }} />
           <div style={{ width: '28%', background: 'var(--mangle)' }} />
           <div style={{ width: '26%', background: 'var(--caribe)' }} />
@@ -189,7 +189,7 @@ export default function DailyCommunityModal({
 
         {/* Cabecera */}
         <div
-          className="px-5 py-4 flex items-start justify-between gap-3"
+          className="px-5 py-4 flex items-start justify-between gap-3 flex-shrink-0"
           style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-color)' }}
         >
           <div className="min-w-0">
@@ -221,7 +221,7 @@ export default function DailyCommunityModal({
         </div>
 
         {/* Cuerpo */}
-        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+        <div className="p-4 sm:p-5 space-y-4 rq-modal-body">
           <div
             className="rounded-xl p-3 flex flex-col sm:flex-row items-center gap-3"
             style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}

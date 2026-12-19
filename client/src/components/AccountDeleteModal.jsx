@@ -61,28 +61,28 @@ function AccountDeleteModalContent({ onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[2700] flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[2700] flex items-center justify-center rq-modal-backdrop animate-fade-in"
       style={{ background: 'rgba(13, 16, 20, 0.74)', backdropFilter: 'blur(6px)' }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="rq-delete-account-title"
     >
       <div
-        className="w-full max-w-[430px] rounded-2xl overflow-hidden animate-slide-up"
+        className="w-full max-w-[430px] rounded-2xl rq-modal-dialog animate-slide-up"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
           boxShadow: 'var(--shadow-lg)',
         }}
       >
-        <div style={{ display: 'flex', height: 3 }}>
+        <div style={{ display: 'flex', height: 3, flexShrink: 0 }}>
           <div style={{ width: '46%', background: 'var(--carnaval)' }} />
           <div style={{ width: '28%', background: 'var(--brand)' }} />
           <div style={{ width: '26%', background: 'var(--caribe)' }} />
         </div>
 
         <div
-          className="px-5 py-4 flex items-start justify-between gap-3"
+          className="px-5 py-4 flex items-start justify-between gap-3 flex-shrink-0"
           style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-color)' }}
         >
           <div className="min-w-0">
@@ -117,7 +117,7 @@ function AccountDeleteModalContent({ onClose }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-3.5">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-3.5 rq-modal-body">
           <div
             className="p-3 rounded-xl text-[12px] leading-relaxed flex items-start gap-2.5"
             style={{

@@ -131,7 +131,7 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
   const gradientColors = NAME_COLOR_PRESETS.filter((c) => c.isGradient);
 
   return (
-    <div className="fixed inset-0 z-[2100] flex items-center justify-center p-2.5 sm:p-4">
+    <div className="fixed inset-0 z-[2100] flex items-center justify-center rq-modal-backdrop">
       <div
         className="fixed inset-0"
         onClick={onClose}
@@ -146,20 +146,18 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-        className="relative z-10 w-full flex flex-col rq-card"
+        className="relative z-10 w-full rq-card rq-modal-dialog"
         style={{
           maxWidth: 480,
-          maxHeight: 'calc(100dvh - 24px)',
           borderRadius: 20,
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
           boxShadow: 'var(--shadow-lg)',
-          overflow: 'hidden',
         }}
       >
         {/* Header del modal */}
         <div
-          className="flex items-center justify-between px-4 py-3"
+          className="flex items-center justify-between px-4 py-3 flex-shrink-0"
           style={{ borderBottom: '1px solid var(--border-color)', background: 'var(--bg-surface)' }}
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -174,7 +172,7 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
         </div>
 
         {/* Selector de pestañas (3 tabs compactos y responsivos) */}
-        <div className="px-3.5 sm:px-4 pt-2.5 pb-1">
+        <div className="px-3.5 sm:px-4 pt-2.5 pb-1 flex-shrink-0">
           <div
             className="flex p-1 rounded-xl gap-1"
             style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
@@ -224,7 +222,7 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
         </div>
 
         {tab === 'personalize' ? (
-          <form onSubmit={handleSave} className="flex-1 overflow-y-auto px-3.5 sm:px-4 py-3 space-y-4">
+          <form onSubmit={handleSave} className="rq-modal-body px-3.5 sm:px-4 py-3 space-y-4">
             {/* Tarjeta de vista previa en vivo estilo Passport Quilla */}
             <div
               className="rounded-2xl overflow-hidden"
@@ -727,7 +725,7 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
             </div>
           </form>
         ) : tab === 'travel' ? (
-          <div className="flex-1 overflow-y-auto px-3.5 sm:px-4 py-3.5 space-y-4">
+          <div className="rq-modal-body px-3.5 sm:px-4 py-3.5 space-y-4">
             {/* Acento visual de la app (M2) */}
             <div
               className="rounded-2xl p-3.5 space-y-2.5"
@@ -921,7 +919,7 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
             </div>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+          <div className="rq-modal-body px-4 py-4 space-y-3">
             <div
               className="rounded-2xl p-3.5 space-y-2.5"
               style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}

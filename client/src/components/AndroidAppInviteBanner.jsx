@@ -155,7 +155,7 @@ export default function AndroidAppInviteBanner({
       aria-label="Invitación a instalar la app oficial Android de RutaQuilla"
       style={{
         position: 'fixed',
-        bottom: Math.max(14, bottomOffset),
+        bottom: `calc(${Math.max(14, bottomOffset)}px + var(--safe-bottom))`,
         left: 12,
         right: 12,
         zIndex: 1140,

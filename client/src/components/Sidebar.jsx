@@ -956,12 +956,13 @@ export default function Sidebar({
     <aside
       style={{
         position: 'fixed',
-        top: 56,
+        top: 'var(--header-total)',
         left: 0,
         bottom: 0,
         zIndex: 1050,
         width: '88vw',
         maxWidth: '22.5rem',
+        paddingLeft: 'var(--safe-left)',
         overflow: 'hidden',
         transition: 'transform 0.25s cubic-bezier(0.2, 0, 0, 1)',
         transform: isOpen ? 'translateX(0)' : 'translateX(-100%)',
@@ -970,7 +971,13 @@ export default function Sidebar({
         boxShadow: isOpen ? 'var(--shadow-lg)' : 'none',
       }}
     >
-      <div className="h-full flex flex-col">
+      <div
+        className="h-full flex flex-col"
+        style={{
+          paddingBottom:
+            onOpenFaq || (donationEnabled && onOpenDonation) ? 0 : 'var(--safe-bottom)',
+        }}
+      >
         {/* Tabs — Riel editorial con indicador sólido */}
         <div
           style={{
@@ -1944,8 +1951,13 @@ export default function Sidebar({
 
         {(onOpenFaq || (donationEnabled && onOpenDonation)) && (
           <div
-            className="px-3 py-2 flex items-center gap-2"
-            style={{ borderTop: '1px solid var(--border-color)', background: 'var(--bg-surface)' }}
+            className="px-3 flex items-center gap-2"
+            style={{
+              paddingTop: 8,
+              paddingBottom: 'calc(10px + var(--safe-bottom))',
+              borderTop: '1px solid var(--border-color)',
+              background: 'var(--bg-surface)',
+            }}
           >
             {onOpenFaq && (
               <button

@@ -657,6 +657,24 @@ export const adminAPI = {
     apiRequest(`/admin/risk-zones/${id}`, {
       method: 'DELETE',
     }),
+
+  /** List donations and pending Quilla-Pass claims */
+  getDonations: (status = 'all') =>
+    apiRequest(`/admin/donations?status=${encodeURIComponent(status)}`),
+
+  /** Approve a donation and activate Quilla-Pass + badge */
+  approveDonation: (id, data = {}) =>
+    apiRequest(`/admin/donations/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  /** Reject a donation claim */
+  rejectDonation: (id, data = {}) =>
+    apiRequest(`/admin/donations/${id}/reject`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 };
 
 // ---- Community (Quilla XP + Foro) ----
@@ -754,4 +772,13 @@ export const marketingAPI = {
   getVideoUrl: (id) => `${API_BASE}/marketing/media/${id}/video.mp4`,
 };
 
-export default { routesAPI, usersAPI, mapsAPI, healthAPI, adminAPI, communityAPI, reportAPI, marketingAPI };
+// ---- Donations ----
+export const donationsAPI = {
+  submitClaim: (data) =>
+    apiRequest('/donations/claim', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }, 1, 15000),
+};
+
+export default { routesAPI, usersAPI, mapsAPI, healthAPI, adminAPI, communityAPI, reportAPI, marketingAPI, donationsAPI };

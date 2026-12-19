@@ -4,33 +4,29 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.3';
-export const LOCAL_ANDROID_VERSION_CODE = 30;
+export const LOCAL_APP_VERSION = '2.9.4';
+export const LOCAL_ANDROID_VERSION_CODE = 31;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.3 · Nuevas rutas, tarifas 2026 y más lugares en el mapa',
-  summary: 'Sumamos nuevas rutas y paraderos Transmetro, actualizamos trazados y tarifas intermunicipales 2026, y ampliamos el buscador y mapa con cientos de barrios y lugares clave.',
+  title: 'RutaQuilla 2.9.4 · Mejor adaptación en pantalla y aportes más claros',
+  summary: 'Mejoramos la adaptación en celulares con notch o barra inferior, sumamos acceso directo para apoyar el proyecto y facilitamos el aviso de tu aporte para activar Quilla-Pass.',
   downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-12-18',
+  publishedAt: '2026-12-19',
   highlights: [
     {
-      category: 'Rutas',
-      text: 'Nuevas rutas disponibles: Transmetro VM (Ventana al Mundo) y A4-1 (Malambo), A16 Miramar Express y B9, junto con 35 paraderos nuevos de la ruta A3-31.',
+      category: 'Diseño',
+      text: 'Mejor adaptación en celulares con notch y barra de navegación inferior para que ningún botón ni ventana aparezca cortado o tapado.',
     },
     {
-      category: 'Tarifas',
-      text: 'Tarifas 2026 actualizadas para rutas intermunicipales (Excolcar Puerto Colombia, Cootransoriente y Cootransa Manatí), manteniendo el ajuste automático urbano en domingos y festivos.',
+      category: 'Tu cuenta',
+      text: 'Verificación de seguridad más rápida y estable al iniciar sesión o crear cuenta desde web y Android.',
     },
     {
-      category: 'Mapa',
-      text: 'Más de 50 nuevos puntos de interés curados en el mapa (entidades públicas, terminales intermunicipales, sedes SENA, universidades, hospitales, CAMINOs y centros comerciales).',
-    },
-    {
-      category: 'Búsqueda',
-      text: 'Buscador local ampliado con cientos de barrios, clínicas, colegios, nevadas y lugares del Área Metropolitana para encontrar tu destino al instante.',
+      category: 'Mejoras',
+      text: 'Nuevo acceso directo en la barra superior para ver beneficios de Impulsores Quilla y reportar tu aporte por Bre-B/Nequi o Ko-fi para activar Quilla-Pass.',
     },
   ],
 };

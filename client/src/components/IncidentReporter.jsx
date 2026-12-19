@@ -179,7 +179,7 @@ export default function IncidentReporter({
         type="button"
         onClick={handleOpen}
         style={{
-          position: 'fixed', bottom: bottomOffset, right: compact ? 10 : 16, zIndex: 1100,
+          position: 'fixed', bottom: `calc(${bottomOffset}px + var(--safe-bottom))`, right: compact ? 10 : 16, zIndex: 1100,
           width: compact ? 40 : 44, height: compact ? 40 : 44, borderRadius: compact ? 10 : 12,
           background: 'var(--brand)',
           color: 'var(--brand-ink)',
@@ -201,7 +201,7 @@ export default function IncidentReporter({
         <div
           className="animate-fade-in"
           style={{
-            position: 'fixed', bottom: bottomOffset + (compact ? 48 : 56), right: compact ? 10 : 16, zIndex: 1200,
+            position: 'fixed', bottom: `calc(${bottomOffset + (compact ? 48 : 56)}px + var(--safe-bottom))`, right: compact ? 10 : 16, zIndex: 1200,
             padding: '10px 14px', borderRadius: 10, maxWidth: 260,
             background: 'var(--bg-card)',
             border: '1px solid var(--border-color)',
@@ -230,10 +230,10 @@ export default function IncidentReporter({
             onClick={(e) => e.stopPropagation()}
             className="rq-sheet animate-slide-up"
             style={{
-              width: '100%', maxWidth: 420, maxHeight: '88vh', overflowY: 'auto',
+              width: '100%', maxWidth: 420, maxHeight: 'calc(100dvh - var(--safe-top) - 20px)', overflowY: 'auto',
               borderBottomLeftRadius: 0, borderBottomRightRadius: 0,
               borderBottom: 'none',
-              padding: '10px 20px 24px',
+              padding: '10px 20px calc(24px + var(--safe-bottom))',
             }}
           >
             <div className="sheet-handle" />

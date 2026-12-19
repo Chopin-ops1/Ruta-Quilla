@@ -264,7 +264,7 @@ export default function UpdateChangelogModal({
 
   return (
     <div
-      className="fixed inset-0 z-[2250] flex items-center justify-center p-4 animate-fade-in"
+      className="fixed inset-0 z-[2250] flex items-center justify-center rq-modal-backdrop animate-fade-in"
       style={{ background: 'rgba(15, 23, 42, 0.58)', backdropFilter: 'blur(6px)' }}
       role="dialog"
       aria-modal="true"
@@ -274,7 +274,7 @@ export default function UpdateChangelogModal({
         initial={{ opacity: 0, y: 18, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-        className="w-full max-w-[440px] rounded-2xl shadow-2xl overflow-hidden"
+        className="w-full max-w-[440px] rounded-2xl shadow-2xl rq-modal-dialog"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -286,7 +286,7 @@ export default function UpdateChangelogModal({
           initial={{ scaleX: 0 }}
           animate={{ scaleX: 1 }}
           transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-          style={{ display: 'flex', height: 3, transformOrigin: 'left center' }}
+          style={{ display: 'flex', height: 3, flexShrink: 0, transformOrigin: 'left center' }}
         >
           <div style={{ width: '46%', background: 'var(--brand)' }} />
           <div style={{ width: '28%', background: 'var(--mangle)' }} />
@@ -295,7 +295,7 @@ export default function UpdateChangelogModal({
 
         {/* Cabecera */}
         <div
-          className="px-5 pt-4 pb-4 flex items-start justify-between gap-3"
+          className="px-5 pt-4 pb-4 flex items-start justify-between gap-3 flex-shrink-0"
           style={{
             background: isUpdateMode
               ? 'linear-gradient(135deg, rgba(235, 169, 42, 0.14), rgba(20, 184, 166, 0.08))'
@@ -346,7 +346,7 @@ export default function UpdateChangelogModal({
         </div>
 
         {/* Contenido */}
-        <div className="p-5 space-y-3.5 max-h-[62vh] overflow-y-auto">
+        <div className="p-5 space-y-3.5 rq-modal-body">
           {data.summary && (
             <p className="text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
               {data.summary}
@@ -513,7 +513,7 @@ export default function UpdateChangelogModal({
 
         {/* Acciones */}
         <div
-          className="px-5 py-3.5 flex items-center justify-between gap-2.5 flex-wrap"
+          className="px-5 py-3.5 flex items-center justify-between gap-2.5 flex-wrap flex-shrink-0"
           style={{ borderTop: '1px solid var(--border-color)', background: 'var(--bg-surface)' }}
         >
           {isUpdateMode ? (

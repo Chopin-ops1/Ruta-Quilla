@@ -146,18 +146,21 @@ export default function Header({
 
   return (
     <header
-      className="px-3 sm:px-4"
+      className="px-2.5 sm:px-4"
       style={{
         position: 'fixed',
         top: 0,
         left: 0,
         right: 0,
         zIndex: 1250,
-        height: 56,
+        height: 'var(--header-total)',
+        paddingTop: 'var(--safe-top)',
+        paddingLeft: 'max(10px, var(--safe-left))',
+        paddingRight: 'max(10px, var(--safe-right))',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: 10,
+        gap: 8,
         background: 'color-mix(in srgb, var(--header-bg) 96%, transparent)',
         backdropFilter: 'blur(12px)',
         WebkitBackdropFilter: 'blur(12px)',
@@ -316,7 +319,7 @@ export default function Header({
       </div>
 
       {/* Right: Acciones desktop (md/lg+) + Acciones móviles cómodas y sin amontonar */}
-      <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
         {/* App / Android APK (solo md+) */}
         {!isNativeApp() && (
           canInstallPWA ? (
@@ -514,6 +517,37 @@ export default function Header({
           </button>
         )}
 
+        {/* Botón Apoyar proyecto (usuarios no-admin, entre tema y notificaciones) */}
+        {!onAdminClick && donationEnabled && onOpenDonation && (
+          <button
+            type="button"
+            id="header-donate-btn"
+            onClick={() => {
+              fxTap();
+              onOpenDonation();
+            }}
+            aria-label="Apoyar a RutaQuilla"
+            title="Apoyar a RutaQuilla"
+            className="rq-chip w-[34px] sm:w-auto justify-center px-0 sm:px-2.5"
+            style={{
+              height: 34,
+              borderRadius: 9,
+              borderColor: 'color-mix(in srgb, var(--mangle) 48%, var(--border-color))',
+              background: 'color-mix(in srgb, var(--mangle) 10%, var(--bg-card))',
+              color: 'var(--mangle)',
+            }}
+          >
+            <Heart
+              size={14}
+              className="rq-heart-beat"
+              fill="color-mix(in srgb, var(--mangle) 24%, transparent)"
+            />
+            <span className="hidden sm:inline" style={{ fontSize: 12, fontWeight: 700 }}>
+              Apoyar
+            </span>
+          </button>
+        )}
+
         {/* Menú rápido compacto [⋯] en móvil/tablet para visitantes (!isAuthenticated) */}
         {!isAuthenticated && (
           <div ref={guestMenuRef} className="md:hidden" style={{ position: 'relative' }}>
@@ -561,8 +595,9 @@ export default function Header({
                   right: 0,
                   top: 'calc(100% + 8px)',
                   width: 248,
+                  maxHeight: 'calc(100dvh - var(--header-total) - var(--safe-bottom) - 18px)',
+                  overflowY: 'auto',
                   borderRadius: 12,
-                  overflow: 'hidden',
                   background: 'var(--bg-card)',
                   zIndex: 1260,
                 }}
@@ -793,6 +828,9 @@ export default function Header({
                     right: -44,
                     top: 'calc(100% + 8px)',
                     width: 'min(312px, calc(100vw - 24px))',
+                    maxHeight: 'calc(100dvh - var(--header-total) - var(--safe-bottom) - 18px)',
+                    display: 'flex',
+                    flexDirection: 'column',
                     borderRadius: 14,
                     overflow: 'hidden',
                     background: 'var(--bg-card)',
@@ -808,6 +846,7 @@ export default function Header({
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 8,
+                      flexShrink: 0,
                     }}
                   >
                     <span className="font-display text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>
@@ -834,7 +873,14 @@ export default function Header({
                     )}
                   </div>
 
-                  <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+                  <div
+                    style={{
+                      flex: 1,
+                      minHeight: 0,
+                      maxHeight: 'min(320px, calc(100dvh - var(--header-total) - var(--safe-bottom) - 72px))',
+                      overflowY: 'auto',
+                    }}
+                  >
                     {notifications.length === 0 ? (
                       <div className="px-4 py-6 text-center">
                         <Bell size={22} color="var(--text-muted)" style={{ margin: '0 auto 6px', opacity: 0.65 }} />
@@ -974,7 +1020,7 @@ export default function Header({
                     right: 0,
                     top: 'calc(100% + 8px)',
                     width: 266,
-                    maxHeight: 'calc(100dvh - 74px)',
+                    maxHeight: 'calc(100dvh - var(--header-total) - var(--safe-bottom) - 18px)',
                     overflowY: 'auto',
                     borderRadius: 14,
                     background: 'var(--bg-card)',
@@ -1347,9 +1393,8 @@ export default function Header({
           <button
             onClick={onLoginClick}
             id="login-btn"
-            className="rq-btn-primary"
+            className="rq-btn-primary px-2.5 sm:px-3"
             style={{
-              padding: '0 12px',
               fontSize: 12.5,
               fontWeight: 700,
               height: 34,

@@ -64,6 +64,7 @@ export default function CreateForumPostModal({ routes = [], onClose, onCreated }
   return (
     <div
       onClick={onClose}
+      className="rq-modal-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
@@ -73,7 +74,6 @@ export default function CreateForumPostModal({ routes = [], onClose, onCreated }
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '14px 14px calc(14px + env(safe-area-inset-bottom, 0px))',
       }}
     >
       <Motion.div
@@ -85,8 +85,9 @@ export default function CreateForumPostModal({ routes = [], onClose, onCreated }
         style={{
           width: '100%',
           maxWidth: 480,
-          maxHeight: '90vh',
+          maxHeight: 'calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom))',
           overflowY: 'auto',
+          overscrollBehavior: 'contain',
           padding: 18,
           background: 'var(--bg-card)',
         }}

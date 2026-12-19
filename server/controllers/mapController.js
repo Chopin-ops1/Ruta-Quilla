@@ -1057,7 +1057,10 @@ async function getPublicConfig(req, res) {
           text: cfg.bannerText,
         },
         appRelease: cfg.appRelease,
-        donation: cfg.donation,
+        donation: (() => {
+          const { kofiWebhookToken: _omitKofiToken, ...publicDonation } = cfg.donation || {};
+          return publicDonation;
+        })(),
         dailyReminder: cfg.dailyReminder,
         formToken: issueFormToken(),
       },

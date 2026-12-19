@@ -28,7 +28,7 @@ import {
   AlertTriangle,
   Check,
   Compass,
-  Volume2,
+  Bus,
   WifiOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -37,6 +37,7 @@ import { usersAPI } from '../services/api';
 import { fxTap, fxLoginSuccess } from '../utils/soundAndHaptics';
 import { getGoogleClientId, signInWithGoogleNative } from '../utils/googleAuth';
 import HeroVideoBanner from './HeroVideoBanner';
+import TurnstileWidget from './TurnstileWidget';
 
 const COMMON_EMAIL_TYPOS = {
   'gmai.com': 'gmail.com',
@@ -161,9 +162,9 @@ export default function AndroidAuthScreen({ onShowLegal }) {
   const [honeypotWebsite] = useState('');
   const [formToken, setFormToken] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
-  const turnstileRef = useRef(null);
-  const turnstileWidgetIdRef = useRef(null);
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [activeFeatureIdx, setActiveFeatureIdx] = useState(0);
 
   const {
     login,
@@ -196,55 +197,11 @@ export default function AndroidAuthScreen({ onShowLegal }) {
   }, []);
 
   useEffect(() => {
-    if (
-      verifyStep ||
-      forgotStep ||
-      resetStep ||
-      !publicConfig?.turnstileEnabled ||
-      !publicConfig?.turnstileSiteKey
-    ) {
-      setTurnstileToken('');
-      return;
-    }
-
-    let cancelled = false;
-    const renderWidget = () => {
-      if (cancelled || !turnstileRef.current || !window.turnstile) return;
-      try {
-        if (turnstileWidgetIdRef.current !== null) {
-          window.turnstile.remove(turnstileWidgetIdRef.current);
-        }
-        turnstileWidgetIdRef.current = window.turnstile.render(turnstileRef.current, {
-          sitekey: publicConfig.turnstileSiteKey,
-          callback: (token) => setTurnstileToken(token || ''),
-          'expired-callback': () => setTurnstileToken(''),
-          'error-callback': () => setTurnstileToken(''),
-        });
-      } catch { /* ignore */ }
-    };
-
-    if (window.turnstile) {
-      renderWidget();
-    } else if (!document.getElementById('cf-turnstile-script')) {
-      const s = document.createElement('script');
-      s.id = 'cf-turnstile-script';
-      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      s.async = true;
-      s.defer = true;
-      s.onload = renderWidget;
-      document.head.appendChild(s);
-    }
-
-    return () => {
-      cancelled = true;
-      try {
-        if (window.turnstile && turnstileWidgetIdRef.current !== null) {
-          window.turnstile.remove(turnstileWidgetIdRef.current);
-          turnstileWidgetIdRef.current = null;
-        }
-      } catch { /* ignore */ }
-    };
-  }, [mode, verifyStep, forgotStep, resetStep, publicConfig?.turnstileEnabled, publicConfig?.turnstileSiteKey]);
+    const timer = setInterval(() => {
+      setActiveFeatureIdx((idx) => (idx + 1) % 3);
+    }, 2800);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -368,12 +325,8 @@ export default function AndroidAuthScreen({ onShowLegal }) {
       }
     } catch (err) {
       setLocalError(err.message || 'No pudimos iniciar sesión. Verifica tus datos.');
-      if (window.turnstile && turnstileWidgetIdRef.current !== null) {
-        try {
-          window.turnstile.reset(turnstileWidgetIdRef.current);
-        } catch { /* ignore */ }
-        setTurnstileToken('');
-      }
+      setTurnstileToken('');
+      setTurnstileResetSignal((n) => n + 1);
       usersAPI
         .getFormToken()
         .then((res) => {
@@ -945,7 +898,11 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                           type="button"
                           onClick={() => {
                             fxTap();
-                            setMode(m.id);
+                            if (mode !== m.id) {
+                              setMode(m.id);
+                              setTurnstileToken('');
+                              setTurnstileResetSignal((n) => n + 1);
+                            }
                             setLocalError('');
                           }}
                           style={{
@@ -1151,7 +1108,11 @@ export default function AndroidAuthScreen({ onShowLegal }) {
 
                 {publicConfig?.turnstileEnabled && publicConfig?.turnstileSiteKey && (
                   <div className="my-2.5 flex justify-center">
-                    <div ref={turnstileRef} />
+                    <TurnstileWidget
+                      siteKey={publicConfig.turnstileSiteKey}
+                      onTokenChange={setTurnstileToken}
+                      resetSignal={turnstileResetSignal}
+                    />
                   </div>
                 )}
 
@@ -1266,118 +1227,158 @@ export default function AndroidAuthScreen({ onShowLegal }) {
         {/* Vitrina animada inferior con ventajas clave en 3 tarjetas compactas */}
         <div className="px-4 pt-4">
           <div
-            className="w-full mx-auto grid gap-2"
+            className="w-full mx-auto grid gap-2.5"
             style={{
               maxWidth: 420,
               gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
             }}
           >
-            <Motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.14 }}
-              className="flex flex-col items-center text-center rounded-2xl px-2 py-2.5"
-              style={{
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                boxShadow: 'var(--shadow-sm)',
-              }}
-            >
-              <div
-                className="flex items-center justify-center rounded-xl mb-1.5"
-                style={{
-                  width: 30,
-                  height: 30,
-                  background: 'color-mix(in srgb, var(--caribe) 14%, transparent)',
-                  color: 'var(--caribe)',
-                }}
-              >
-                <Compass size={15} className="rq-compass-sway" />
-              </div>
-              <span className="text-[11px] font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>
-                Modo GO 3D
-              </span>
-              <span className="text-[10px] mt-0.5 leading-tight" style={{ color: 'var(--text-muted)' }}>
-                Brújula en vivo
-              </span>
-            </Motion.div>
-
-            <Motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.21 }}
-              className="flex flex-col items-center text-center rounded-2xl px-2 py-2.5"
-              style={{
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                boxShadow: 'var(--shadow-sm)',
-              }}
-            >
-              <div
-                className="flex items-center justify-center gap-1 rounded-xl mb-1.5"
-                style={{
-                  width: 34,
-                  height: 30,
-                  background: 'color-mix(in srgb, var(--brand) 15%, transparent)',
-                  color: 'var(--brand)',
-                }}
-              >
-                <Volume2 size={14} />
-                <span className="inline-flex items-end gap-[2px]" style={{ height: 11 }} aria-hidden="true">
-                  <span className="rq-eq-bar" style={{ width: 2, height: 8, borderRadius: 2, background: 'var(--brand)', animationDelay: '0s' }} />
-                  <span className="rq-eq-bar" style={{ width: 2, height: 11, borderRadius: 2, background: 'var(--brand)', animationDelay: '0.2s' }} />
-                  <span className="rq-eq-bar" style={{ width: 2, height: 7, borderRadius: 2, background: 'var(--brand)', animationDelay: '0.4s' }} />
-                </span>
-              </div>
-              <span className="text-[11px] font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>
-                Voz natural
-              </span>
-              <span className="text-[10px] mt-0.5 leading-tight" style={{ color: 'var(--text-muted)' }}>
-                Guía colombiana
-              </span>
-            </Motion.div>
-
-            <Motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.28 }}
-              className="flex flex-col items-center text-center rounded-2xl px-2 py-2.5"
-              style={{
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                boxShadow: 'var(--shadow-sm)',
-              }}
-            >
-              <div
-                className="relative flex items-center justify-center rounded-xl mb-1.5"
-                style={{
-                  width: 30,
-                  height: 30,
-                  background: 'color-mix(in srgb, var(--mangle) 15%, transparent)',
-                  color: 'var(--mangle)',
-                }}
-              >
-                <WifiOff size={14} />
-                <span
-                  className="animate-pulse"
-                  style={{
-                    position: 'absolute',
-                    top: 3,
-                    right: 3,
-                    width: 5,
-                    height: 5,
-                    borderRadius: '50%',
-                    background: 'var(--mangle)',
+            {[
+              {
+                id: 'go3d',
+                title: 'Modo GO 3D',
+                subtitle: 'Guía GPS en vivo',
+                accent: 'var(--caribe)',
+                delay: 0.14,
+                floatDelay: '0s',
+                icon: (
+                  <div
+                    className="relative flex items-center justify-center rounded-xl mb-1.5"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      background: 'color-mix(in srgb, var(--caribe) 16%, transparent)',
+                      color: 'var(--caribe)',
+                      border: '1px solid color-mix(in srgb, var(--caribe) 28%, transparent)',
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="rq-radar-ring"
+                      style={{
+                        position: 'absolute',
+                        inset: 1,
+                        borderRadius: 10,
+                        border: '1.5px solid color-mix(in srgb, var(--caribe) 55%, transparent)',
+                        pointerEvents: 'none',
+                      }}
+                    />
+                    <Compass size={16} className="rq-compass-sway" style={{ position: 'relative', zIndex: 1 }} />
+                  </div>
+                ),
+              },
+              {
+                id: 'routes',
+                title: 'Rutas y TM',
+                subtitle: 'Buses y paradas',
+                accent: 'var(--brand)',
+                delay: 0.21,
+                floatDelay: '0.55s',
+                icon: (
+                  <div
+                    className="rq-plate-shine flex items-center justify-center rounded-xl mb-1.5"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      background: 'color-mix(in srgb, var(--brand) 16%, transparent)',
+                      color: 'var(--brand)',
+                      border: '1px solid color-mix(in srgb, var(--brand) 32%, transparent)',
+                    }}
+                  >
+                    <Bus size={16} className="rq-bus-cruise" />
+                  </div>
+                ),
+              },
+              {
+                id: 'offline',
+                title: 'Sin conexión',
+                subtitle: 'Rutas guardadas',
+                accent: 'var(--mangle)',
+                delay: 0.28,
+                floatDelay: '1.1s',
+                icon: (
+                  <div
+                    className="relative flex items-center justify-center rounded-xl mb-1.5"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      background: 'color-mix(in srgb, var(--mangle) 16%, transparent)',
+                      color: 'var(--mangle)',
+                      border: '1px solid color-mix(in srgb, var(--mangle) 30%, transparent)',
+                    }}
+                  >
+                    <WifiOff size={15} />
+                    <span
+                      className="animate-pulse"
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        top: 3,
+                        right: 3,
+                        width: 6,
+                        height: 6,
+                        borderRadius: '50%',
+                        background: 'var(--mangle)',
+                        boxShadow: '0 0 0 2px var(--bg-card)',
+                      }}
+                    />
+                  </div>
+                ),
+              },
+            ].map((item, idx) => {
+              const isActive = activeFeatureIdx === idx;
+              return (
+                <Motion.button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    fxTap();
+                    setActiveFeatureIdx(idx);
                   }}
-                />
-              </div>
-              <span className="text-[11px] font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>
-                Sin señal
-              </span>
-              <span className="text-[10px] mt-0.5 leading-tight" style={{ color: 'var(--text-muted)' }}>
-                Rutas listas
-              </span>
-            </Motion.div>
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={{ duration: 0.35, delay: item.delay }}
+                  className="rq-feature-float relative flex flex-col items-center text-center rounded-2xl px-2 py-2.5 overflow-hidden cursor-pointer"
+                  style={{
+                    animationDelay: item.floatDelay,
+                    background: `linear-gradient(180deg, color-mix(in srgb, ${item.accent} ${isActive ? '18%' : '13%'}, var(--bg-card)), var(--bg-card))`,
+                    border: `1px solid color-mix(in srgb, ${item.accent} ${isActive ? '55%' : '26%'}, var(--border-color))`,
+                    boxShadow: isActive
+                      ? `0 6px 18px color-mix(in srgb, ${item.accent} 20%, transparent), var(--shadow-sm)`
+                      : 'var(--shadow-sm)',
+                    transition: 'border-color 0.3s ease, box-shadow 0.3s ease, background 0.3s ease',
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 2,
+                      background: item.accent,
+                      opacity: isActive ? 1 : 0.45,
+                      transition: 'opacity 0.3s ease',
+                    }}
+                  />
+                  {item.icon}
+                  <span
+                    className="text-[11.5px] font-bold leading-tight"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {item.title}
+                  </span>
+                  <span
+                    className="text-[10.5px] mt-0.5 leading-tight"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    {item.subtitle}
+                  </span>
+                </Motion.button>
+              );
+            })}
           </div>
         </div>
       </div>

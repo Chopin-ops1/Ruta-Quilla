@@ -125,14 +125,14 @@ function RiskZoneModalContent({
 
   return (
     <div
-      className="fixed inset-0 z-[1350] flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[1350] flex items-center justify-center rq-modal-backdrop animate-fade-in"
       style={{ background: 'rgba(13, 16, 20, 0.72)', backdropFilter: 'blur(6px)' }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="rq-risk-zone-title"
     >
       <div
-        className="w-full max-w-[440px] rounded-2xl overflow-hidden animate-slide-up"
+        className="w-full max-w-[440px] rounded-2xl rq-modal-dialog animate-slide-up"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -140,7 +140,7 @@ function RiskZoneModalContent({
         }}
       >
         {/* Barra superior de señalética */}
-        <div style={{ display: 'flex', height: 3 }}>
+        <div style={{ display: 'flex', height: 3, flexShrink: 0 }}>
           <div style={{ width: '48%', background: 'var(--carnaval)' }} />
           <div style={{ width: '28%', background: 'var(--brand)' }} />
           <div style={{ width: '24%', background: 'var(--caribe)' }} />
@@ -148,7 +148,7 @@ function RiskZoneModalContent({
 
         {/* Header */}
         <div
-          className="px-5 py-3.5 flex items-center justify-between gap-3"
+          className="px-5 py-3.5 flex items-center justify-between gap-3 flex-shrink-0"
           style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-color)' }}
         >
           <div className="flex items-center gap-2.5 min-w-0">
@@ -186,7 +186,7 @@ function RiskZoneModalContent({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-3 max-h-[74vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-3 rq-modal-body">
           {/* Ubicación */}
           <div
             className="p-2.5 rounded-xl flex items-center justify-between gap-2"

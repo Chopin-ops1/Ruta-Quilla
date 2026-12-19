@@ -39,6 +39,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const communityRoutes = require('./routes/communityRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const marketingRoutes = require('./routes/marketingRoutes');
+const donationRoutes = require('./routes/donationRoutes');
 
 // Traffic tracker middleware
 const { trafficTracker, flushTelemetry } = require('./middleware/trafficTracker');
@@ -185,6 +186,7 @@ const limiter = rateLimit({
     return (
       urlPath === '/api/health' ||
       urlPath === '/api/ping' ||
+      urlPath === '/api/donations/kofi-webhook' ||
       urlPath === '/api/maps/public-config' ||
       urlPath === '/api/maps/heartbeat' ||
       urlPath === '/api/users/form-token' ||
@@ -239,6 +241,14 @@ const captureLimiter = rateLimit({
   standardHeaders: true, legacyHeaders: false,
 });
 
+// Rate limit dedicado para reportes de aportes/donaciones
+const donationClaimLimiter = rateLimit({
+  windowMs: 30 * 60 * 1000,
+  max: 6,
+  message: { success: false, message: 'Demasiados avisos enviados. Espera unos minutos antes de reintentar.', code: 'DONATION_RATE_LIMIT' },
+  standardHeaders: true, legacyHeaders: false,
+});
+
 // Rate limit para catálogos públicos y datos de mapa anti-scraping
 const catalogDataLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -258,6 +268,7 @@ app.use('/api/users/verify-2fa', authLimiter);
 app.use('/api/users/reset-password', authLimiter);
 app.use('/api/users/resend-code', resendLimiter);
 app.use('/api/users/forgot-password', resendLimiter);
+app.use('/api/donations/claim', donationClaimLimiter);
 app.use('/api/users/me', authLimiter);
 app.use('/api/users/form-token', geocodeLimiter);
 app.use('/api/routes/capture', captureLimiter);
@@ -303,6 +314,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/community', communityRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/marketing', marketingRoutes);
+app.use('/api/donations', donationRoutes);
 
 // Endpoint de ping ultraligero para health checks de Render
 // y para cron jobs de keep-alive (respuesta mínima, sin consulta a DB)

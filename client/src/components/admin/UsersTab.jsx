@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   Send,
   GraduationCap,
+  Heart,
+  XCircle,
 } from 'lucide-react';
 import { adminAPI } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -40,6 +42,27 @@ const SEVERITY_STYLE = {
   danger: { bg: 'var(--carnaval-soft)', color: 'var(--carnaval)' },
 };
 
+const DONATION_CHANNEL_LABEL = {
+  kofi: 'Ko-fi',
+  breb: 'Bre-B',
+  nequi: 'Nequi',
+  daviplata: 'Daviplata',
+};
+
+const DONATION_STATUS_META = {
+  pending: { label: 'Pendiente', bg: 'var(--brand-soft)', color: 'var(--fare-fg)' },
+  pending_match: { label: 'Sin cuenta', bg: 'var(--carnaval-soft)', color: 'var(--carnaval)' },
+  auto_approved: { label: 'Auto-activado', bg: 'var(--mangle-soft)', color: 'var(--mangle)' },
+  approved: { label: 'Aprobado', bg: 'var(--mangle-soft)', color: 'var(--mangle)' },
+  rejected: { label: 'Rechazado', bg: 'var(--bg-surface)', color: 'var(--text-muted)' },
+};
+
+function formatDonationAmt(amount, currency) {
+  const num = Number(amount) || 0;
+  if (currency === 'COP') return `$${Math.round(num).toLocaleString('es-CO')} COP`;
+  return `$${Number.isInteger(num) ? num : num.toFixed(2)} USD`;
+}
+
 export default function UsersTab({ refreshTick = 0 }) {
   const toast = useToast();
   const [users, setUsers] = useState([]);
@@ -58,6 +81,14 @@ export default function UsersTab({ refreshTick = 0 }) {
   const [suspendTarget, setSuspendTarget] = useState(null);
   const [suspendReason, setSuspendReason] = useState('');
   const [deleteTargetId, setDeleteTargetId] = useState(null);
+
+  // Aportes / Donaciones y activación de Quilla-Pass en 1 clic
+  const [donations, setDonations] = useState([]);
+  const [pendingDonationsCount, setPendingDonationsCount] = useState(0);
+  const [donationFilter, setDonationFilter] = useState('pending'); // 'pending' | 'all'
+  const [loadingDonations, setLoadingDonations] = useState(true);
+  const [busyDonationId, setBusyDonationId] = useState(null);
+  const [overrideEmails, setOverrideEmails] = useState({});
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -99,6 +130,19 @@ export default function UsersTab({ refreshTick = 0 }) {
     }
   }, [debouncedSearch, roleFilter, page, toast]);
 
+  const loadDonations = useCallback(async () => {
+    setLoadingDonations(true);
+    try {
+      const res = await adminAPI.getDonations(donationFilter);
+      setDonations(res.data || []);
+      setPendingDonationsCount(Number(res.pendingCount) || 0);
+    } catch (e) {
+      console.error('Error cargando aportes:', e);
+    } finally {
+      setLoadingDonations(false);
+    }
+  }, [donationFilter]);
+
   useEffect(() => {
     loadAudit();
   }, [loadAudit, refreshTick]);
@@ -106,6 +150,47 @@ export default function UsersTab({ refreshTick = 0 }) {
   useEffect(() => {
     loadUsers();
   }, [loadUsers, refreshTick]);
+
+  useEffect(() => {
+    loadDonations();
+  }, [loadDonations, refreshTick]);
+
+  const handleApproveDonation = async (d) => {
+    setBusyDonationId(d._id);
+    try {
+      const manualEmail = String(overrideEmails[d._id] || '').trim().toLowerCase();
+      const res = await adminAPI.approveDonation(d._id, {
+        ...(manualEmail ? { userEmail: manualEmail } : {}),
+        updateGoal: true,
+      });
+      toast.success(res.message || 'Aporte aprobado · Quilla-Pass activado');
+      setOverrideEmails((prev) => {
+        const next = { ...prev };
+        delete next[d._id];
+        return next;
+      });
+      loadDonations();
+      loadUsers();
+      loadAudit();
+    } catch (err) {
+      toast.error(err.message || 'No se pudo aprobar el aporte');
+    } finally {
+      setBusyDonationId(null);
+    }
+  };
+
+  const handleRejectDonation = async (d) => {
+    setBusyDonationId(d._id);
+    try {
+      await adminAPI.rejectDonation(d._id, {});
+      toast.info('Aviso de aporte marcado como rechazado');
+      loadDonations();
+    } catch (err) {
+      toast.error(err.message || 'No se pudo rechazar el aporte');
+    } finally {
+      setBusyDonationId(null);
+    }
+  };
 
   const handleAction = async (userId, payload, successMsg) => {
     setBusyId(userId);
@@ -155,6 +240,152 @@ export default function UsersTab({ refreshTick = 0 }) {
 
   return (
     <div className="animate-fade-in p-3 sm:p-4 space-y-3.5 max-w-[1040px] mx-auto">
+      {/* Aportes y activación Quilla-Pass en 1 clic */}
+      <div className="rq-card p-3.5 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 min-w-0">
+            <Heart size={15} color="var(--mangle)" className="flex-shrink-0" />
+            <h3 className="font-display text-sm font-bold m-0" style={{ color: 'var(--text-primary)' }}>
+              Aportes y activación Quilla-Pass
+            </h3>
+            {pendingDonationsCount > 0 && (
+              <span
+                className="font-mono text-[10px] font-extrabold px-2 py-0.5 rounded-full tabular-nums"
+                style={{ background: 'var(--brand-soft)', color: 'var(--fare-fg)' }}
+              >
+                {pendingDonationsCount} pendiente{pendingDonationsCount === 1 ? '' : 's'}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            {[
+              { id: 'pending', label: 'Pendientes' },
+              { id: 'all', label: 'Todos' },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setDonationFilter(f.id)}
+                className={`rq-chip${donationFilter === f.id ? ' active' : ''}`}
+                style={{ padding: '4px 10px', fontSize: 11 }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {loadingDonations ? (
+          <div className="flex items-center gap-2 text-xs py-2" style={{ color: 'var(--text-muted)' }}>
+            <Loader2 size={13} className="animate-spin" />
+            <span>Cargando aportes...</span>
+          </div>
+        ) : donations.length === 0 ? (
+          <p className="text-xs m-0 py-1" style={{ color: 'var(--text-muted)' }}>
+            {donationFilter === 'pending'
+              ? 'No hay aportes pendientes de aprobación.'
+              : 'Aún no se han registrado aportes.'}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {donations.map((d) => {
+              const st = DONATION_STATUS_META[d.status] || DONATION_STATUS_META.pending;
+              const isActionable = d.status === 'pending' || d.status === 'pending_match';
+              const isBusy = busyDonationId === d._id;
+              return (
+                <div
+                  key={d._id}
+                  className="p-2.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className="font-mono text-[10px] font-bold uppercase px-1.5 py-0.5 rounded"
+                        style={{ background: 'var(--caribe-soft)', color: 'var(--caribe)' }}
+                      >
+                        {DONATION_CHANNEL_LABEL[d.channel] || d.channel}
+                      </span>
+                      <span
+                        className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded"
+                        style={{ background: st.bg, color: st.color }}
+                      >
+                        {st.label}
+                      </span>
+                      <span className="font-mono text-xs font-extrabold tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                        {formatDonationAmt(d.amount, d.currency)}
+                      </span>
+                      <span className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                        {d.createdAt ? new Date(d.createdAt).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : ''}
+                      </span>
+                    </div>
+
+                    <div className="text-[11.5px]" style={{ color: 'var(--text-secondary)' }}>
+                      <strong style={{ color: 'var(--text-primary)' }}>{d.donorName || 'Donante'}</strong>
+                      {d.userId ? (
+                        <span>
+                          {' '}· Cuenta: <strong style={{ color: 'var(--mangle)' }}>{d.userName}</strong> ({d.userEmail})
+                        </span>
+                      ) : (
+                        <span>
+                          {' '}· Correo reportado: <strong className="font-mono">{d.donorEmail || 'Sin correo'}</strong>{' '}
+                          <span style={{ color: 'var(--carnaval)' }}>(sin cuenta vinculada)</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {(d.reference || d.message) && (
+                      <div className="text-[10.5px] truncate" style={{ color: 'var(--text-muted)' }}>
+                        {d.reference ? `Ref: ${d.reference}` : ''}
+                        {d.reference && d.message ? ' · ' : ''}
+                        {d.message ? `“${d.message}”` : ''}
+                      </div>
+                    )}
+
+                    {isActionable && !d.userId && (
+                      <input
+                        type="email"
+                        placeholder="Escribe el correo de su cuenta RutaQuilla para vincular"
+                        value={overrideEmails[d._id] || ''}
+                        onChange={(e) =>
+                          setOverrideEmails((prev) => ({ ...prev, [d._id]: e.target.value }))
+                        }
+                        className="rq-input w-full sm:max-w-[340px] px-2.5 py-1 text-[11px] font-mono mt-1"
+                      />
+                    )}
+                  </div>
+
+                  {isActionable && (
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleApproveDonation(d)}
+                        className="rq-btn-primary px-3 py-1.5 text-[11px] font-bold inline-flex items-center gap-1.5"
+                      >
+                        {isBusy ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+                        <span>Aprobar y dar Quilla-Pass</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleRejectDonation(d)}
+                        className="rq-icon-btn"
+                        style={{ width: 30, height: 30, color: 'var(--carnaval)' }}
+                        title="Rechazar aviso"
+                        aria-label="Rechazar aviso de aporte"
+                      >
+                        <XCircle size={14} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Diagnóstico de autenticidad de usuarios y DNS MX */}
       <div className="rq-card p-3.5 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">

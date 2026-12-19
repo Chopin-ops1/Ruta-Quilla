@@ -38,6 +38,7 @@ import {
 } from '../utils/googleAuth';
 import { isNativeApp } from '../utils/platform';
 import HeroVideoBanner from './HeroVideoBanner';
+import TurnstileWidget from './TurnstileWidget';
 
 const COMMON_EMAIL_TYPOS = {
   'gmai.com': 'gmail.com',
@@ -174,8 +175,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
   const [honeypotWebsite, setHoneypotWebsite] = useState('');
   const [formToken, setFormToken] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
-  const turnstileRef = useRef(null);
-  const turnstileWidgetIdRef = useRef(null);
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
 
   // Google OAuth state
   const googleBtnRef = useRef(null);
@@ -204,6 +204,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
       setLocalError(''); setMode('login');
       setAcceptedTerms(false);
       setHoneypotWebsite(''); setTurnstileToken('');
+      setTurnstileResetSignal(0);
       setVerifyStep(false); setTwoFactorStep(false); setVerifyEmailAddr('');
       setVerifyCode(['', '', '', '', '', '']);
       setForgotStep(false); setResetStep(false);
@@ -226,58 +227,6 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, reason]);
-
-  // Cargar widget oficial Cloudflare Turnstile en Login y Registro cuando esté activado en Admin Seguridad
-  useEffect(() => {
-    if (
-      !isOpen ||
-      verifyStep ||
-      forgotStep ||
-      resetStep ||
-      !publicConfig?.turnstileEnabled ||
-      !publicConfig?.turnstileSiteKey
-    ) {
-      setTurnstileToken('');
-      return;
-    }
-
-    let cancelled = false;
-    const renderWidget = () => {
-      if (cancelled || !turnstileRef.current || !window.turnstile) return;
-      try {
-        if (turnstileWidgetIdRef.current !== null) {
-          window.turnstile.remove(turnstileWidgetIdRef.current);
-        }
-        turnstileWidgetIdRef.current = window.turnstile.render(turnstileRef.current, {
-          sitekey: publicConfig.turnstileSiteKey,
-          callback: (token) => setTurnstileToken(token || ''),
-          'expired-callback': () => setTurnstileToken(''),
-        });
-      } catch { /* ignore */ }
-    };
-
-    if (window.turnstile) {
-      renderWidget();
-    } else if (!document.getElementById('cf-turnstile-script')) {
-      const s = document.createElement('script');
-      s.id = 'cf-turnstile-script';
-      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      s.async = true;
-      s.defer = true;
-      s.onload = renderWidget;
-      document.head.appendChild(s);
-    }
-
-    return () => {
-      cancelled = true;
-      try {
-        if (window.turnstile && turnstileWidgetIdRef.current !== null) {
-          window.turnstile.remove(turnstileWidgetIdRef.current);
-          turnstileWidgetIdRef.current = null;
-        }
-      } catch { /* ignore */ }
-    };
-  }, [isOpen, mode, verifyStep, forgotStep, resetStep, publicConfig?.turnstileEnabled, publicConfig?.turnstileSiteKey]);
 
   // Renderizar botón oficial de Google Identity Services en Web cuando haya Client ID configurado
   useEffect(() => {
@@ -488,12 +437,8 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
       }
     } catch (err) {
       setLocalError(err.message || 'Error de autenticación');
-      if (window.turnstile && turnstileWidgetIdRef.current !== null) {
-        try {
-          window.turnstile.reset(turnstileWidgetIdRef.current);
-        } catch { /* ignore */ }
-        setTurnstileToken('');
-      }
+      setTurnstileToken('');
+      setTurnstileResetSignal((n) => n + 1);
       usersAPI.getFormToken()
         .then((res) => { if (res?.formToken) setFormToken(res.formToken); })
         .catch(() => {});
@@ -616,7 +561,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
   const ReasonIcon = reasonData.icon;
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center rq-modal-backdrop">
       {/* Backdrop */}
       <Motion.div
         initial={{ opacity: 0 }}
@@ -639,8 +584,9 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         className="relative w-full rq-card"
         style={{
           maxWidth: 420,
-          maxHeight: 'calc(100dvh - 24px)',
+          maxHeight: 'calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom))',
           overflowY: 'auto',
+          overscrollBehavior: 'contain',
           borderRadius: 18,
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -1072,7 +1018,14 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
               <button
                 type="button"
                 key={m.id}
-                onClick={() => { setMode(m.id); setLocalError(''); }}
+                onClick={() => {
+                  if (mode !== m.id) {
+                    setMode(m.id);
+                    setTurnstileToken('');
+                    setTurnstileResetSignal((n) => n + 1);
+                  }
+                  setLocalError('');
+                }}
                 style={{
                   position: 'relative',
                   flex: 1, padding: '8px 0', borderRadius: 7,
@@ -1309,7 +1262,11 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           {/* Verificación de seguridad opcional (Login y Registro) */}
           {publicConfig?.turnstileEnabled && publicConfig?.turnstileSiteKey && (
             <div className="mt-3 flex justify-center">
-              <div ref={turnstileRef} />
+              <TurnstileWidget
+                siteKey={publicConfig.turnstileSiteKey}
+                onTokenChange={setTurnstileToken}
+                resetSignal={turnstileResetSignal}
+              />
             </div>
           )}
 

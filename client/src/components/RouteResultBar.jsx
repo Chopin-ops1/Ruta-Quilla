@@ -148,7 +148,7 @@ function RouteResultBarContent({
           pointerEvents: 'auto',
           '--route-color': routeCol,
           overflow: 'hidden',
-          maxHeight: showDetails ? '58vh' : 'auto',
+          maxHeight: showDetails ? '58dvh' : 'auto',
           display: 'flex',
           flexDirection: 'column',
         }}

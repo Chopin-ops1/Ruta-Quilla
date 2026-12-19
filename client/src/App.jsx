@@ -16,6 +16,7 @@ import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
 import { motion as Motion, AnimatePresence } from 'motion/react';
 import { Trophy, Megaphone, X, WifiOff } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
+import { registerPlugin } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from './context/AuthContext';
@@ -69,6 +70,7 @@ import {
 
 // Lazy load AdminPanel — only downloaded when admin navigates to /admin
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
+const NativeSystemBars = registerPlugin('NativeSystemBars');
 
 export default function App() {
   // ---- Page routing ----
@@ -1072,6 +1074,7 @@ export default function App() {
     if (!nativeApp) return;
     StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light }).catch(() => {});
     StatusBar.setBackgroundColor({ color: isDark ? '#0D1014' : '#F4F1EA' }).catch(() => {});
+    NativeSystemBars.setTheme({ dark: isDark }).catch(() => {});
   }, [nativeApp, isDark]);
 
   useEffect(() => {
@@ -1202,7 +1205,7 @@ export default function App() {
       />
       )}
 
-      <div className="flex-1 flex relative overflow-hidden" style={{ marginTop: liveNavOption ? 0 : 56 }}>
+      <div className="flex-1 flex relative overflow-hidden" style={{ marginTop: liveNavOption ? 0 : 'var(--header-total)' }}>
         <Sidebar
           routes={routes}
           isOpen={menuOpen}
@@ -1645,7 +1648,7 @@ export default function App() {
         onClick={() => setShowCommunity(true)}
         style={{
           position: 'fixed',
-          bottom: fabBottom + (isDesktop ? 110 : 98),
+          bottom: `calc(${fabBottom + (isDesktop ? 110 : 98)}px + var(--safe-bottom))`,
           right: isDesktop ? 16 : 10,
           zIndex: 1100,
           width: isDesktop ? 44 : 40,

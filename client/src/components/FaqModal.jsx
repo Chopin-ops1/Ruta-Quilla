@@ -165,14 +165,14 @@ function FaqModalContent({
 
   return (
     <div
-      className="fixed inset-0 z-[2200] flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[2200] flex items-center justify-center rq-modal-backdrop animate-fade-in"
       style={{ background: 'rgba(13, 16, 20, 0.72)', backdropFilter: 'blur(6px)' }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="rq-faq-title"
     >
       <div
-        className="w-full max-w-[600px] max-h-[88vh] flex flex-col rounded-2xl overflow-hidden animate-slide-up"
+        className="w-full max-w-[600px] rounded-2xl rq-modal-dialog animate-slide-up"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -283,7 +283,7 @@ function FaqModalContent({
         </div>
 
         {/* Lista de acordeones */}
-        <div className="p-4 sm:p-5 space-y-2 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-5 space-y-2 rq-modal-body">
           {filtered.length === 0 ? (
             <div className="text-center py-10 px-4">
               <Bus size={26} style={{ color: 'var(--text-muted)', margin: '0 auto 8px', opacity: 0.6 }} />

@@ -94,6 +94,7 @@ function antiScrapingGuard(req, res, next) {
   if (
     urlPath === '/api/ping' ||
     urlPath === '/api/health' ||
+    urlPath === '/api/donations/kofi-webhook' ||
     urlPath.startsWith('/api/marketing/media/') ||
     urlPath.startsWith('/api/marketing/zapier/')
   ) {

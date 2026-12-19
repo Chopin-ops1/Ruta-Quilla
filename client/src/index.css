@@ -68,6 +68,13 @@
   --shadow-color: rgba(0, 0, 0, 0.35);
   --window-inner: #DCE3EC;
   --window-shade: #98A4B3;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --header-height: 56px;
+  --header-total: calc(var(--header-height) + var(--safe-top));
 }
 
 /* Tema claro "Arena" */
@@ -284,6 +291,44 @@ button, input, select, textarea {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
+}
+
+.rq-modal-backdrop {
+  padding-top: calc(16px + var(--safe-top));
+  padding-right: calc(12px + var(--safe-right));
+  padding-bottom: calc(16px + var(--safe-bottom));
+  padding-left: calc(12px + var(--safe-left));
+}
+
+@media (min-width: 640px) {
+  .rq-modal-backdrop {
+    padding-top: calc(20px + var(--safe-top));
+    padding-right: calc(16px + var(--safe-right));
+    padding-bottom: calc(20px + var(--safe-bottom));
+    padding-left: calc(16px + var(--safe-left));
+  }
+}
+
+.rq-modal-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .rq-modal-dialog {
+    max-height: min(820px, calc(100dvh - 40px - var(--safe-top) - var(--safe-bottom)));
+  }
+}
+
+.rq-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 @layer components {
@@ -2477,6 +2522,16 @@ textarea::placeholder,
   75% { transform: scale(1); }
 }
 
+@keyframes rqFeatureFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+.rq-feature-float {
+  animation: rqFeatureFloat 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
 @keyframes rqConfettiSpark {
   0% { transform: scale(0.4) translateY(4px); opacity: 0; }
   35% { opacity: 1; }
@@ -2583,6 +2638,7 @@ textarea::placeholder,
   .rq-blink-sign,
   .rq-float-bus,
   .rq-heart-beat,
+  .rq-feature-float,
   .rq-confetti-spark {
     animation: none !important;
   }

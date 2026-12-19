@@ -87,12 +87,12 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.3', trim: true },
-      androidVersionCode: { type: Number, default: 30 },
-      title: { type: String, default: 'RutaQuilla 2.9.3 · Nuevas rutas, tarifas 2026 y más lugares en el mapa', trim: true },
+      versionName: { type: String, default: '2.9.4', trim: true },
+      androidVersionCode: { type: Number, default: 31 },
+      title: { type: String, default: 'RutaQuilla 2.9.4 · Mejor adaptación en pantalla y aportes más claros', trim: true },
       summary: {
         type: String,
-        default: 'Sumamos nuevas rutas y paraderos Transmetro, actualizamos trazados y tarifas intermunicipales 2026, y ampliamos el buscador y mapa con cientos de barrios y lugares clave.',
+        default: 'Mejoramos la adaptación en celulares con notch o barra inferior, sumamos acceso directo para apoyar el proyecto y facilitamos el aviso de tu aporte para activar Quilla-Pass.',
         trim: true,
       },
       downloadUrl: {
@@ -100,7 +100,7 @@ const SystemConfigSchema = new mongoose.Schema(
         default: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-18', trim: true },
+      publishedAt: { type: String, default: '2026-12-19', trim: true },
       highlights: {
         type: [
           {
@@ -137,6 +137,7 @@ const SystemConfigSchema = new mongoose.Schema(
       goalCurrent: { type: Number, default: 0, min: 0, max: 100000000 },
       goalTarget: { type: Number, default: 50, min: 1, max: 100000000 },
       goalCurrency: { type: String, enum: ['USD', 'COP'], default: 'USD' },
+      kofiWebhookToken: { type: String, default: '', trim: true, maxlength: 120 },
     },
     dailyReminder: {
       enabled: { type: Boolean, default: true },
@@ -183,28 +184,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.3',
-  androidVersionCode: 30,
-  title: 'RutaQuilla 2.9.3 · Nuevas rutas, tarifas 2026 y más lugares en el mapa',
-  summary: 'Sumamos nuevas rutas y paraderos Transmetro, actualizamos trazados y tarifas intermunicipales 2026, y ampliamos el buscador y mapa con cientos de barrios y lugares clave.',
+  versionName: '2.9.4',
+  androidVersionCode: 31,
+  title: 'RutaQuilla 2.9.4 · Mejor adaptación en pantalla y aportes más claros',
+  summary: 'Mejoramos la adaptación en celulares con notch o barra inferior, sumamos acceso directo para apoyar el proyecto y facilitamos el aviso de tu aporte para activar Quilla-Pass.',
   downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
-  publishedAt: '2026-12-18',
+  publishedAt: '2026-12-19',
   highlights: [
     {
-      category: 'Rutas',
-      text: 'Nuevas rutas disponibles: Transmetro VM (Ventana al Mundo) y A4-1 (Malambo), A16 Miramar Express y B9, junto con 35 paraderos nuevos de la ruta A3-31.',
+      category: 'Diseño',
+      text: 'Mejor adaptación en celulares con notch y barra de navegación inferior para que ningún botón ni ventana aparezca cortado o tapado.',
     },
     {
-      category: 'Tarifas',
-      text: 'Tarifas 2026 actualizadas para rutas intermunicipales (Excolcar Puerto Colombia, Cootransoriente y Cootransa Manatí), manteniendo el ajuste automático urbano en domingos y festivos.',
+      category: 'Tu cuenta',
+      text: 'Verificación de seguridad más rápida y estable al iniciar sesión o crear cuenta desde web y Android.',
     },
     {
-      category: 'Mapa',
-      text: 'Más de 50 nuevos puntos de interés curados en el mapa (entidades públicas, terminales intermunicipales, sedes SENA, universidades, hospitales, CAMINOs y centros comerciales).',
-    },
-    {
-      category: 'Búsqueda',
-      text: 'Buscador local ampliado con cientos de barrios, clínicas, colegios, nevadas y lugares del Área Metropolitana para encontrar tu destino al instante.',
+      category: 'Mejoras',
+      text: 'Nuevo acceso directo en la barra superior para ver beneficios de Impulsores Quilla y reportar tu aporte por Bre-B/Nequi o Ko-fi para activar Quilla-Pass.',
     },
   ],
 };
@@ -325,6 +322,7 @@ function normalizeDonation(raw) {
     goalCurrent: safeCurrent,
     goalTarget: safeTarget,
     goalCurrency: safeCurrency,
+    kofiWebhookToken: String(d.kofiWebhookToken || '').trim().slice(0, 120),
   };
 }
 

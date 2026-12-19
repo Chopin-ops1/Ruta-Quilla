@@ -3447,7 +3447,7 @@ export default function MapComponent({
         <div
           style={{
             position: 'absolute',
-            bottom: locateBottomOffset,
+            bottom: `calc(${locateBottomOffset}px + var(--safe-bottom))`,
             left: compactLocateFab ? 10 : 16,
             zIndex: 1100,
             pointerEvents: 'auto',
@@ -3471,7 +3471,7 @@ export default function MapComponent({
         <div
           style={{
             position: 'absolute',
-            bottom: locateBottomOffset,
+            bottom: `calc(${locateBottomOffset}px + var(--safe-bottom))`,
             right: compactLocateFab ? 10 : 16,
             zIndex: 1100,
             display: 'flex',

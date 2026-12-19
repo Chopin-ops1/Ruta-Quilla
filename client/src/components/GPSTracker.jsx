@@ -418,7 +418,7 @@ export default function GPSTracker({
     <>
       {/* ======= PRE-CAPTURE CONFIG MODAL ======= */}
       {showConfigModal && (
-        <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[2000] flex items-center justify-center rq-modal-backdrop">
           <div
             className="absolute inset-0"
             style={{ background: 'rgba(13, 16, 20, 0.65)', backdropFilter: 'blur(5px)', WebkitBackdropFilter: 'blur(5px)' }}
@@ -429,7 +429,13 @@ export default function GPSTracker({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
             className="relative w-full max-w-sm rounded-2xl p-6 rq-card"
-            style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-lg)' }}
+            style={{
+              maxHeight: 'calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom))',
+              overflowY: 'auto',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              boxShadow: 'var(--shadow-lg)',
+            }}
           >
             <button
               type="button"
@@ -711,7 +717,7 @@ export default function GPSTracker({
 
       {/* ======= SAVE CONFIRMATION ======= */}
       {showSaveDialog && (
-        <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[2000] flex items-center justify-center rq-modal-backdrop">
           <div
             className="absolute inset-0"
             style={{ background: 'rgba(13, 16, 20, 0.65)', backdropFilter: 'blur(5px)', WebkitBackdropFilter: 'blur(5px)' }}
@@ -722,7 +728,13 @@ export default function GPSTracker({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
             className="relative w-full max-w-sm rounded-2xl p-6 rq-card"
-            style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-lg)' }}
+            style={{
+              maxHeight: 'calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom))',
+              overflowY: 'auto',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              boxShadow: 'var(--shadow-lg)',
+            }}
           >
             <button
               type="button"

@@ -473,7 +473,7 @@ export default function CommunityHub({
       style={{
         position: 'fixed',
         inset: 0,
-        top: 56,
+        top: 'var(--header-total)',
         zIndex: 1180,
         background: 'var(--bg-dark)',
         display: 'flex',

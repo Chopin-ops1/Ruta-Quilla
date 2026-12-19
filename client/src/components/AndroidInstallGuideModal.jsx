@@ -166,7 +166,7 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[2250] flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[2250] flex items-center justify-center rq-modal-backdrop animate-fade-in"
       style={{ background: 'rgba(13, 16, 20, 0.72)', backdropFilter: 'blur(6px)' }}
       role="dialog"
       aria-modal="true"
@@ -176,7 +176,7 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
         initial={{ opacity: 0, y: 18, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-        className="w-full max-w-[460px] rounded-2xl shadow-2xl overflow-hidden"
+        className="w-full max-w-[460px] rounded-2xl shadow-2xl rq-modal-dialog"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -188,7 +188,7 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
           initial={{ scaleX: 0 }}
           animate={{ scaleX: 1 }}
           transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-          style={{ display: 'flex', height: 3, transformOrigin: 'left center' }}
+          style={{ display: 'flex', height: 3, flexShrink: 0, transformOrigin: 'left center' }}
         >
           <div style={{ width: '46%', background: 'var(--brand)' }} />
           <div style={{ width: '28%', background: 'var(--mangle)' }} />
@@ -197,7 +197,7 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
 
         {/* Cabecera de confianza */}
         <div
-          className="px-5 pt-4 pb-3.5 flex items-start justify-between gap-3"
+          className="px-5 pt-4 pb-3.5 flex items-start justify-between gap-3 flex-shrink-0"
           style={{
             background: 'var(--bg-surface)',
             borderBottom: '1px solid var(--border-color)',
@@ -241,7 +241,7 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
 
         {/* Selector de navegador / origen */}
         <div
-          className="px-4 sm:px-5 pt-3 pb-2.5 flex items-center gap-2"
+          className="px-4 sm:px-5 pt-3 pb-2.5 flex items-center gap-2 flex-shrink-0"
           style={{ borderBottom: '1px solid var(--border-color)', background: 'var(--bg-card)' }}
         >
           {[
@@ -287,7 +287,7 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
         </div>
 
         {/* Pasos */}
-        <div className="p-4 sm:p-5 space-y-2.5 max-h-[54vh] overflow-y-auto">
+        <div className="p-4 sm:p-5 space-y-2.5 rq-modal-body">
           <AnimatePresence mode="wait">
             <Motion.div
               key={activeTab}
@@ -421,7 +421,7 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
 
         {/* Acciones */}
         <div
-          className="px-5 py-3.5 flex items-center justify-between gap-2.5"
+          className="px-5 py-3.5 flex items-center justify-between gap-2.5 flex-shrink-0"
           style={{ borderTop: '1px solid var(--border-color)', background: 'var(--bg-surface)' }}
         >
           <button

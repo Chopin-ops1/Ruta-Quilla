@@ -19,6 +19,7 @@ import {
   UserX,
   Bot,
   Heart,
+  Copy,
 } from 'lucide-react';
 import { adminAPI } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -1078,6 +1079,64 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                     </div>
                   );
                 })()}
+
+                {/* Webhook automático de Ko-fi */}
+                <div
+                  className="pt-2.5 space-y-2"
+                  style={{ borderTop: '1px solid var(--border-color)' }}
+                >
+                  <div className="text-[11px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                    Activación automática por Webhook de Ko-fi
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                      URL del Webhook (pegar en ko-fi.com/manage/webhooks)
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        readOnly
+                        value="https://ruta-quilla2.onrender.com/api/donations/kofi-webhook"
+                        className="rq-input w-full px-2.5 py-1.5 text-[11px] font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = 'https://ruta-quilla2.onrender.com/api/donations/kofi-webhook';
+                          navigator.clipboard?.writeText(url).catch(() => {});
+                          toast.success('URL del webhook copiada');
+                        }}
+                        className="rq-chip flex-shrink-0"
+                        style={{ padding: '6px 9px', fontSize: 10.5 }}
+                        title="Copiar URL del webhook"
+                      >
+                        <Copy size={12} />
+                        Copiar
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                      Verification Token de Ko-fi
+                    </label>
+                    <input
+                      type="password"
+                      maxLength={120}
+                      placeholder="Verification Token de ko-fi.com/manage/webhooks"
+                      value={config.donation?.kofiWebhookToken ?? ''}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          donation: { ...(prev.donation || {}), kofiWebhookToken: e.target.value },
+                        }))
+                      }
+                      className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                    />
+                  </div>
+                  <p className="text-[10px] m-0 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                    Pega esta URL en <strong style={{ color: 'var(--text-secondary)' }}>ko-fi.com/manage/webhooks</strong>, copia aquí el Verification Token y guarda. Cada donación en Ko-fi activará Quilla-Pass automáticamente y sumará a la meta.
+                  </p>
+                </div>
               </div>
               <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
                 <p className="text-[10px] m-0" style={{ color: 'var(--text-muted)' }}>

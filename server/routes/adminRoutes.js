@@ -34,6 +34,11 @@ const {
   updateRiskZoneAdmin,
   deleteRiskZoneAdmin,
 } = require('../controllers/adminController');
+const {
+  getDonationsAdmin,
+  approveDonationAdmin,
+  rejectDonationAdmin,
+} = require('../controllers/donationController');
 const { verifyToken, requireAdmin } = require('../middleware/authMiddleware');
 const { validateObjectId } = require('../middleware/security');
 
@@ -77,5 +82,10 @@ router.post('/composites/:id/promote', validateObjectId, promoteComposite);
 router.get('/risk-zones', getRiskZonesAdmin);
 router.patch('/risk-zones/:id', validateObjectId, updateRiskZoneAdmin);
 router.delete('/risk-zones/:id', validateObjectId, deleteRiskZoneAdmin);
+
+// Donations & Quilla-Pass activation
+router.get('/donations', getDonationsAdmin);
+router.post('/donations/:id/approve', validateObjectId, approveDonationAdmin);
+router.post('/donations/:id/reject', validateObjectId, rejectDonationAdmin);
 
 module.exports = router;
