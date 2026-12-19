@@ -1,3 +1,5 @@
+import AMB_OSM_PLACES from './ambOsmPlaces.json';
+
 /**
  * Curated catalog of key places, landmarks, malls, universities,
  * hospitals, and neighborhoods across Barranquilla & Área Metropolitana.
@@ -141,39 +143,55 @@ function normalizeText(str) {
     .trim();
 }
 
+function scorePlaceMatch(place, q, priorityBonus = 0) {
+  const normName = normalizeText(place.name);
+  const normAliases = (place.aliases || []).map(normalizeText);
+  const normSub = normalizeText(place.subtitle);
+
+  let baseScore = 0;
+  if (normName.startsWith(q) || normAliases.some((a) => a.startsWith(q))) {
+    baseScore = 100;
+  } else {
+    const words = `${normName} ${normAliases.join(' ')}`.split(/\s+/);
+    if (words.some((w) => w.startsWith(q))) {
+      baseScore = 80;
+    } else if (normAliases.some((a) => a.includes(q)) || normName.includes(q)) {
+      baseScore = 60;
+    } else if (normSub.includes(q)) {
+      baseScore = 35;
+    }
+  }
+
+  return baseScore > 0 ? baseScore + priorityBonus : 0;
+}
+
 /**
  * Search local Barranquilla landmarks/neighborhoods with accent-insensitive ranking.
+ * Combines curated places (+15 priority) with the verified OSM search index.
  */
 export function searchLocalPlaces(query, limit = 5) {
   const q = normalizeText(query);
   if (q.length < 2) return [];
 
-  const scored = [];
-  for (const place of BARRANQUILLA_PLACES) {
-    const normName = normalizeText(place.name);
-    const normAliases = (place.aliases || []).map(normalizeText);
-    const normSub = normalizeText(place.subtitle);
+  const scoredByKey = new Map();
 
-    let score = 0;
-    if (normName.startsWith(q) || normAliases.some(a => a.startsWith(q))) {
-      score = 100;
-    } else {
-      const words = `${normName} ${normAliases.join(' ')}`.split(/\s+/);
-      if (words.some(w => w.startsWith(q))) {
-        score = 80;
-      } else if (normAliases.some(a => a.includes(q)) || normName.includes(q)) {
-        score = 60;
-      } else if (normSub.includes(q)) {
-        score = 35;
+  const addMatches = (list, priorityBonus) => {
+    for (const place of list) {
+      const score = scorePlaceMatch(place, q, priorityBonus);
+      if (score <= 0) continue;
+      const key = normalizeText(place.name);
+      const prev = scoredByKey.get(key);
+      if (!prev || score > prev.score) {
+        scoredByKey.set(key, { place, score });
       }
     }
+  };
 
-    if (score > 0) {
-      scored.push({ place, score });
-    }
-  }
+  addMatches(BARRANQUILLA_PLACES, 15);
+  addMatches(AMB_OSM_PLACES, 0);
 
-  scored.sort((a, b) => b.score - a.score || a.place.name.localeCompare(b.place.name));
+  const scored = Array.from(scoredByKey.values());
+  scored.sort((a, b) => b.score - a.score || a.place.name.localeCompare(b.place.name, 'es'));
 
   return scored.slice(0, limit).map(({ place }) => ({
     displayName: place.name,
