@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/clean-legacy-apk.mjs",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"
