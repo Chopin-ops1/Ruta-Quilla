@@ -213,12 +213,16 @@ function sanitizeApkDownloadUrl(rawUrl) {
   if (!candidate) return DEFAULT_APP_RELEASE.downloadUrl;
   try {
     const parsed = new URL(candidate);
+    const host = parsed.hostname.toLowerCase();
+    const pathname = parsed.pathname.toLowerCase();
     if (
       parsed.protocol === 'https:' &&
-      ALLOWED_APK_HOSTS.has(parsed.hostname.toLowerCase()) &&
-      parsed.pathname.toLowerCase().endsWith('.apk')
+      ALLOWED_APK_HOSTS.has(host) &&
+      pathname.endsWith('.apk')
     ) {
-      return parsed.toString().slice(0, 240);
+      if (host !== 'github.com' || pathname.startsWith('/chopin-ops1/ruta-quilla/releases/')) {
+        return parsed.toString().slice(0, 240);
+      }
     }
   } catch {
     // URL inválida

@@ -40,6 +40,7 @@ public class NativeUpdaterPlugin extends Plugin {
         "app.rutaquilla.me",
         "github.com"
     ));
+    private static final String ALLOWED_GITHUB_PATH_PREFIX = "/chopin-ops1/ruta-quilla/releases/";
     // GitHub Releases redirige el archivo a su CDN de objetos.
     private static final Set<String> ALLOWED_REDIRECT_HOSTS = new HashSet<>(Arrays.asList(
         "release-assets.githubusercontent.com",
@@ -56,6 +57,10 @@ public class NativeUpdaterPlugin extends Plugin {
         String normalizedHost = host.toLowerCase(Locale.ROOT);
         String normalizedPath = path.toLowerCase(Locale.ROOT);
         if (ALLOWED_UPDATE_HOSTS.contains(normalizedHost)) {
+            if ("github.com".equals(normalizedHost)) {
+                return normalizedPath.startsWith(ALLOWED_GITHUB_PATH_PREFIX)
+                    && normalizedPath.endsWith(".apk");
+            }
             return normalizedPath.endsWith(".apk");
         }
         if (ALLOWED_REDIRECT_HOSTS.contains(normalizedHost)) {

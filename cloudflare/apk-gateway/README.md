@@ -11,6 +11,11 @@ GitHub). El binario sigue publicado en GitHub Releases; Pages solo lo transmite.
 | `/downloads/RutaQuilla.apk` | Última release de GitHub (`releases/latest`) |
 | `/downloads/RutaQuilla-2.9.5.apk` | Release con tag `android-v2.9.5`, asset `RutaQuilla.apk` |
 
+## Características
+
+- **Caché en el Edge (`caches.default`)**: almacena en caché de Cloudflare las descargas completas (`GET` sin `Range`) para acelerar la entrega y reducir peticiones repetidas a GitHub Releases.
+- **Descargas reanudables (`Range` / `206 Partial Content`)**: expone `Accept-Ranges: bytes` y reenvía solicitudes parciales al origen para que usuarios en redes móviles inestables no pierdan el progreso.
+
 ## Por qué existe
 
 Las instalaciones antiguas de Android (v2.9.4 y anteriores) solo permiten
