@@ -96,6 +96,7 @@ function antiScrapingGuard(req, res, next) {
     urlPath === '/api/health' ||
     urlPath === '/api/donations/kofi-webhook' ||
     urlPath.startsWith('/api/marketing/media/') ||
+    urlPath.startsWith('/api/marketing/kofi-release/') ||
     urlPath.startsWith('/api/marketing/zapier/')
   ) {
     return next();

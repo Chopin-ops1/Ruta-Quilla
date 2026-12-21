@@ -12,6 +12,11 @@ const SocialPost = require('../models/SocialPostModel');
 const { getSystemConfig, updateSystemConfig } = require('../models/SystemConfigModel');
 const { logAdminAction } = require('../models/AdminLogModel');
 const { renderSlideToJpeg, renderReelToMp4, generateWeeklyPlan } = require('../services/socialContentService');
+const {
+  buildKofiReleasePost,
+  renderKofiReleaseBanner,
+  renderKofiReleaseAnimation,
+} = require('../services/kofiReleaseService');
 const { buildPostPayload, publishPostViaZapier } = require('../services/socialScheduler');
 
 function timingSafeCompare(a, b) {
@@ -408,6 +413,84 @@ async function updateMarketingConfig(req, res) {
   }
 }
 
+/**
+ * GET /api/marketing/kofi-release (Admin)
+ * Kit completo del post de actualización de Ko-fi para la versión vigente.
+ */
+async function getKofiReleaseKit(req, res) {
+  try {
+    const cfg = await getSystemConfig();
+    const post = buildKofiReleasePost(cfg.appRelease, cfg.donation);
+    const vTag = encodeURIComponent(post.versionName);
+    return res.json({
+      success: true,
+      data: {
+        post,
+        versionName: post.versionName,
+        bannerPath: `/api/marketing/kofi-release/banner.png?v=${vTag}`,
+        gifPath: `/api/marketing/kofi-release/animation.gif?v=${vTag}`,
+        mp4Path: `/api/marketing/kofi-release/animation.mp4?v=${vTag}`,
+      },
+    });
+  } catch (error) {
+    console.error('Error generando kit Ko-fi:', error);
+    return res.status(500).json({ success: false, message: 'Error al generar el kit de actualización para Ko-fi' });
+  }
+}
+
+/**
+ * GET /api/marketing/kofi-release/banner.png
+ */
+async function getKofiReleaseBanner(req, res) {
+  try {
+    const cfg = await getSystemConfig();
+    const pngBuffer = await renderKofiReleaseBanner(cfg.appRelease);
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.status(200).send(pngBuffer);
+  } catch (error) {
+    console.error('Error renderizando banner Ko-fi:', error);
+    return res.status(500).send('Banner render error');
+  }
+}
+
+/**
+ * GET /api/marketing/kofi-release/animation.gif
+ */
+async function getKofiReleaseGif(req, res) {
+  try {
+    const cfg = await getSystemConfig();
+    const gifBuffer = await renderKofiReleaseAnimation(cfg.appRelease, 'gif');
+    res.setHeader('Content-Type', 'image/gif');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    return res.status(200).send(gifBuffer);
+  } catch (error) {
+    console.error('Error renderizando GIF Ko-fi:', error);
+    return res.status(500).send('GIF render error');
+  }
+}
+
+/**
+ * GET /api/marketing/kofi-release/animation.mp4
+ */
+async function getKofiReleaseMp4(req, res) {
+  try {
+    const cfg = await getSystemConfig();
+    const mp4Buffer = await renderKofiReleaseAnimation(cfg.appRelease, 'mp4');
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Content-Length', mp4Buffer.length);
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    return res.status(200).send(mp4Buffer);
+  } catch (error) {
+    console.error('Error renderizando MP4 Ko-fi:', error);
+    return res.status(500).send('MP4 render error');
+  }
+}
+
 module.exports = {
   getPostSlideMedia,
   getPostReelVideo,
@@ -420,4 +503,8 @@ module.exports = {
   deleteMarketingPost,
   publishMarketingPostNow,
   updateMarketingConfig,
+  getKofiReleaseKit,
+  getKofiReleaseBanner,
+  getKofiReleaseGif,
+  getKofiReleaseMp4,
 };

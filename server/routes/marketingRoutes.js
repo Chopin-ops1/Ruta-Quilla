@@ -16,6 +16,10 @@ const {
   deleteMarketingPost,
   publishMarketingPostNow,
   updateMarketingConfig,
+  getKofiReleaseKit,
+  getKofiReleaseBanner,
+  getKofiReleaseGif,
+  getKofiReleaseMp4,
 } = require('../controllers/marketingController');
 const { verifyToken, requireAdmin } = require('../middleware/authMiddleware');
 const { validateObjectId, noStoreHeaders } = require('../middleware/security');
@@ -40,6 +44,11 @@ const zapierFeedLimiter = rateLimit({
 router.get('/media/:id/video.mp4', marketingMediaLimiter, validateObjectId, getPostReelVideo);
 router.get('/media/:id/:slideIdx.jpg', marketingMediaLimiter, validateObjectId, getPostSlideMedia);
 
+// Público: piezas visuales editoriales de la versión vigente para Ko-fi
+router.get('/kofi-release/banner.png', marketingMediaLimiter, getKofiReleaseBanner);
+router.get('/kofi-release/animation.gif', marketingMediaLimiter, getKofiReleaseGif);
+router.get('/kofi-release/animation.mp4', marketingMediaLimiter, getKofiReleaseMp4);
+
 // Pull endpoint protegido por zapierFeedSecret (para Zapier Schedule / Webhooks)
 router.get('/zapier/next-due', zapierFeedLimiter, noStoreHeaders, getZapierNextDue);
 router.post('/zapier/mark-published', zapierFeedLimiter, noStoreHeaders, markZapierPublished);
@@ -48,6 +57,7 @@ router.post('/zapier/mark-published', zapierFeedLimiter, noStoreHeaders, markZap
 router.use(verifyToken, requireAdmin, noStoreHeaders);
 
 router.get('/posts', listMarketingPosts);
+router.get('/kofi-release', getKofiReleaseKit);
 router.post('/generate-week', generateWeekPosts);
 router.post('/posts', createMarketingPost);
 router.patch('/posts/:id', validateObjectId, updateMarketingPost);
