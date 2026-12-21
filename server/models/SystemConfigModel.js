@@ -87,20 +87,20 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.4', trim: true },
-      androidVersionCode: { type: Number, default: 31 },
-      title: { type: String, default: 'RutaQuilla 2.9.4 · Mejor adaptación en pantalla y aportes más claros', trim: true },
+      versionName: { type: String, default: '2.9.5', trim: true },
+      androidVersionCode: { type: Number, default: 32 },
+      title: { type: String, default: 'RutaQuilla 2.9.5 · Actualizaciones más rápidas y descargas más estables', trim: true },
       summary: {
         type: String,
-        default: 'Mejoramos la adaptación en celulares con notch o barra inferior, sumamos acceso directo para apoyar el proyecto y facilitamos el aviso de tu aporte para activar Quilla-Pass.',
+        default: 'Mejoramos la descarga e instalación de las actualizaciones para que recibas cada nueva versión de forma más rápida y directa, y optimizamos el enlace de descarga desde la web.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.5.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-19', trim: true },
+      publishedAt: { type: String, default: '2026-12-20', trim: true },
       highlights: {
         type: [
           {
@@ -184,24 +184,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.4',
-  androidVersionCode: 31,
-  title: 'RutaQuilla 2.9.4 · Mejor adaptación en pantalla y aportes más claros',
-  summary: 'Mejoramos la adaptación en celulares con notch o barra inferior, sumamos acceso directo para apoyar el proyecto y facilitamos el aviso de tu aporte para activar Quilla-Pass.',
-  downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
-  publishedAt: '2026-12-19',
+  versionName: '2.9.5',
+  androidVersionCode: 32,
+  title: 'RutaQuilla 2.9.5 · Actualizaciones más rápidas y descargas más estables',
+  summary: 'Mejoramos la descarga e instalación de las actualizaciones para que recibas cada nueva versión de forma más rápida y directa, y optimizamos el enlace de descarga desde la web.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.5.apk',
+  publishedAt: '2026-12-20',
   highlights: [
     {
-      category: 'Diseño',
-      text: 'Mejor adaptación en celulares con notch y barra de navegación inferior para que ningún botón ni ventana aparezca cortado o tapado.',
+      category: 'Actualizaciones',
+      text: 'La app descarga cada nueva versión de forma más rápida y directa, y abre la instalación en cuanto termina.',
     },
     {
-      category: 'Tu cuenta',
-      text: 'Verificación de seguridad más rápida y estable al iniciar sesión o crear cuenta desde web y Android.',
+      category: 'Descargas',
+      text: 'El enlace de descarga desde la web responde mejor y entrega siempre la versión más reciente de RutaQuilla.',
     },
     {
-      category: 'Mejoras',
-      text: 'Nuevo acceso directo en la barra superior para ver beneficios de Impulsores Quilla y reportar tu aporte por Bre-B/Nequi o Ko-fi para activar Quilla-Pass.',
+      category: 'Estabilidad',
+      text: 'Mejoras de estabilidad para que la descarga y actualización funcionen de forma confiable en tu celular.',
     },
   ],
 };

@@ -37,7 +37,7 @@ cd android
 ./gradlew assembleRelease
 ```
 
-El artefacto firmado queda en `client/android/app/build/outputs/apk/release/app-release.apk`. Se publica como asset `RutaQuilla.apk` en **GitHub Releases** del repositorio; no se copia a `client/public/downloads/` para no consumir ancho de banda de Render ni incrustar un APK dentro de otro. El enlace público `https://rutaquilla.me/downloads/RutaQuilla.apk` redirige a la última release.
+El artefacto firmado queda en `client/android/app/build/outputs/apk/release/app-release.apk`. Se publica como asset `RutaQuilla.apk` en **GitHub Releases** del repositorio; no se copia a `client/public/downloads/` para no consumir ancho de banda de Render ni incrustar un APK dentro de otro. El enlace público `https://rutaquilla.me/downloads/RutaQuilla.apk` redirige al gateway `https://app.rutaquilla.me/downloads/RutaQuilla.apk`, que entrega el APK directo desde la última versión publicada (y también expone `/downloads/RutaQuilla-X.Y.Z.apk` para cada versión publicada).
 
 ## Variables de entorno
 

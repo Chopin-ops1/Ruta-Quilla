@@ -4,29 +4,30 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.4';
-export const LOCAL_ANDROID_VERSION_CODE = 31;
+export const LOCAL_APP_VERSION = '2.9.5';
+export const LOCAL_ANDROID_VERSION_CODE = 32;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
+export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.5.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.4 · Mejor adaptación en pantalla y aportes más claros',
-  summary: 'Mejoramos la adaptación en celulares con notch o barra inferior, sumamos acceso directo para apoyar el proyecto y facilitamos el aviso de tu aporte para activar Quilla-Pass.',
-  downloadUrl: DEFAULT_APK_DOWNLOAD_URL,
-  publishedAt: '2026-12-19',
+  title: 'RutaQuilla 2.9.5 · Actualizaciones más rápidas y descargas más estables',
+  summary: 'Mejoramos la descarga e instalación de las actualizaciones para que recibas cada nueva versión de forma más rápida y directa, y optimizamos el enlace de descarga desde la web.',
+  downloadUrl: DEFAULT_VERSIONED_APK_URL,
+  publishedAt: '2026-12-20',
   highlights: [
     {
-      category: 'Diseño',
-      text: 'Mejor adaptación en celulares con notch y barra de navegación inferior para que ningún botón ni ventana aparezca cortado o tapado.',
+      category: 'Actualizaciones',
+      text: 'La app descarga cada nueva versión de forma más rápida y directa, y abre la instalación en cuanto termina.',
     },
     {
-      category: 'Tu cuenta',
-      text: 'Verificación de seguridad más rápida y estable al iniciar sesión o crear cuenta desde web y Android.',
+      category: 'Descargas',
+      text: 'El enlace de descarga desde la web responde mejor y entrega siempre la versión más reciente de RutaQuilla.',
     },
     {
-      category: 'Mejoras',
-      text: 'Nuevo acceso directo en la barra superior para ver beneficios de Impulsores Quilla y reportar tu aporte por Bre-B/Nequi o Ko-fi para activar Quilla-Pass.',
+      category: 'Estabilidad',
+      text: 'Mejoras de estabilidad para que la descarga y actualización funcionen de forma confiable en tu celular.',
     },
   ],
 };

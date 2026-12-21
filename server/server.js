@@ -350,7 +350,7 @@ app.get('/api/health', (req, res) => {
 app.get('/downloads/RutaQuilla.apk', (req, res) => {
   res.redirect(
     302,
-    'https://github.com/Chopin-ops1/Ruta-Quilla/releases/latest/download/RutaQuilla.apk'
+    'https://app.rutaquilla.me/downloads/RutaQuilla.apk'
   );
 });
 
