@@ -27,6 +27,9 @@ build/
 .tmp/
 .cache/
 
+# APK distribuido por GitHub Releases (no subir a Render ni al repositorio)
+/client/public/downloads/*.apk
+
 # SO
 .DS_Store
 Thumbs.db

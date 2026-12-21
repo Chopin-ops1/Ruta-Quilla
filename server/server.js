@@ -343,6 +343,18 @@ app.get('/api/health', (req, res) => {
 });
 
 // ============================================
+// Descarga oficial del APK fuera de Render
+// ============================================
+// El APK se aloja en GitHub Releases para no consumir el ancho de banda
+// de Render. Se mantiene esta ruta por compatibilidad con enlaces antiguos.
+app.get('/downloads/RutaQuilla.apk', (req, res) => {
+  res.redirect(
+    302,
+    'https://github.com/Chopin-ops1/Ruta-Quilla/releases/latest/download/RutaQuilla.apk'
+  );
+});
+
+// ============================================
 // Servir Frontend en Producción (si existe client/dist)
 // ============================================
 const clientDistIndex = path.join(__dirname, '..', 'client', 'dist', 'index.html');
@@ -354,7 +366,7 @@ if (process.env.NODE_ENV === 'production' && fs.existsSync(clientDistIndex)) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       } else if (/[\\/](media|audio)[\\/]/i.test(filePath)) {
         res.setHeader('Cache-Control', 'public, max-age=604800');
-      } else if (filePath.endsWith('.html') || filePath.endsWith('.apk')) {
+      } else if (filePath.endsWith('.html')) {
         res.setHeader('Cache-Control', 'no-cache');
       }
     },

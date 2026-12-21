@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { fxRouteFound, fxTap } from '../utils/soundAndHaptics';
 import { isGoogleInAppBrowser } from '../utils/platform';
+import { DEFAULT_APK_DOWNLOAD_URL } from '../config/appVersion';
 import { mapsAPI } from '../services/api';
 
 export const INSTALL_GUIDE_SKIP_KEY = 'rutaquilla_skip_install_guide_v1';
@@ -28,11 +29,11 @@ export function shouldSkipInstallGuide() {
   }
 }
 
-export function triggerApkDownload(url = '/downloads/RutaQuilla.apk') {
+export function triggerApkDownload(url = DEFAULT_APK_DOWNLOAD_URL) {
   mapsAPI.trackEvent('apk_download');
   try {
     const a = document.createElement('a');
-    a.href = url || '/downloads/RutaQuilla.apk';
+    a.href = url || DEFAULT_APK_DOWNLOAD_URL;
     a.setAttribute('download', 'RutaQuilla.apk');
     a.rel = 'noopener noreferrer';
     a.style.display = 'none';
@@ -40,7 +41,7 @@ export function triggerApkDownload(url = '/downloads/RutaQuilla.apk') {
     a.click();
     document.body.removeChild(a);
   } catch {
-    window.open(url || '/downloads/RutaQuilla.apk', '_blank', 'noopener,noreferrer');
+    window.open(url || DEFAULT_APK_DOWNLOAD_URL, '_blank', 'noopener,noreferrer');
   }
 }
 
@@ -104,7 +105,7 @@ const GOOGLE_APP_STEPS = [
 
 export default function AndroidInstallGuideModal({
   isOpen,
-  downloadUrl = '/downloads/RutaQuilla.apk',
+  downloadUrl = DEFAULT_APK_DOWNLOAD_URL,
   onClose,
 }) {
   if (!isOpen) return null;

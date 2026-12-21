@@ -12,7 +12,7 @@
 
 <br />
 
-**[Aplicación Web](https://rutaquilla.me)** &middot; **[Descargar APK Android](https://rutaquilla.me/downloads/RutaQuilla.apk)** &middot; **[Arquitectura](#arquitectura)** &middot; **[Inicio rápido](#inicio-rápido)** &middot; **[Seguridad](SECURITY.md)**
+**[Aplicación Web](https://rutaquilla.me)** &middot; **[Descargar APK Android](https://github.com/Chopin-ops1/Ruta-Quilla/releases/latest/download/RutaQuilla.apk)** &middot; **[Arquitectura](#arquitectura)** &middot; **[Inicio rápido](#inicio-rápido)** &middot; **[Seguridad](SECURITY.md)**
 
 </div>
 
@@ -106,7 +106,7 @@ Ruta-Quilla/
 ├── client/                         # Aplicación frontend y contenedor Android (Capacitor 7)
 │   ├── android/                    # Proyecto nativo Android (Gradle, R8, plugins propios)
 │   ├── public/
-│   │   ├── downloads/              # APK firmado distribuido en rutaquilla.me/downloads/
+│   │   ├── downloads/              # Sin APK versionado: se publica en GitHub Releases (Render redirige /downloads/RutaQuilla.apk)
 │   │   ├── media/                  # Video hero optimizado (WebM, MP4 y poster)
 │   │   ├── privacidad.html         # Política de tratamiento de datos (Ley 1581 de 2012)
 │   │   ├── terminos.html           # Términos de uso y donaciones
@@ -202,11 +202,11 @@ npm run build
 # Build Android (CSP compatible con puente Capacitor WebView, sin APK anidado)
 VITE_BUILD_TARGET=android npm run build
 npx cap sync android
-# Limpia downloads/ si existe antes de ensamblar la release en Windows/Unix:
-# client/android/app/src/main/assets/public/downloads
 cd android
 ./gradlew assembleRelease
 ```
+
+> El APK firmado se publica en **GitHub Releases** (asset `RutaQuilla.apk`) y **no** se copia a `client/public/downloads/`. Así se evita consumir el ancho de banda de Render y que un APK quede incrustado dentro del siguiente.
 
 Consulta [client/README.md](client/README.md) para ver detalles específicos de los scripts del cliente y la firma Android.
 

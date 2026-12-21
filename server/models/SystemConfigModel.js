@@ -97,7 +97,7 @@ const SystemConfigSchema = new mongoose.Schema(
       },
       downloadUrl: {
         type: String,
-        default: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
+        default: 'https://github.com/Chopin-ops1/Ruta-Quilla/releases/latest/download/RutaQuilla.apk',
         trim: true,
       },
       publishedAt: { type: String, default: '2026-12-19', trim: true },
@@ -188,7 +188,7 @@ const DEFAULT_APP_RELEASE = {
   androidVersionCode: 31,
   title: 'RutaQuilla 2.9.4 · Mejor adaptación en pantalla y aportes más claros',
   summary: 'Mejoramos la adaptación en celulares con notch o barra inferior, sumamos acceso directo para apoyar el proyecto y facilitamos el aviso de tu aporte para activar Quilla-Pass.',
-  downloadUrl: 'https://rutaquilla.me/downloads/RutaQuilla.apk',
+  downloadUrl: 'https://github.com/Chopin-ops1/Ruta-Quilla/releases/latest/download/RutaQuilla.apk',
   publishedAt: '2026-12-19',
   highlights: [
     {
@@ -206,7 +206,7 @@ const DEFAULT_APP_RELEASE = {
   ],
 };
 
-const ALLOWED_APK_HOSTS = new Set(['rutaquilla.me', 'www.rutaquilla.me', 'app.rutaquilla.me']);
+const ALLOWED_APK_HOSTS = new Set(['rutaquilla.me', 'www.rutaquilla.me', 'app.rutaquilla.me', 'github.com']);
 
 function sanitizeApkDownloadUrl(rawUrl) {
   const candidate = String(rawUrl || '').trim();

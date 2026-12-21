@@ -37,7 +37,13 @@ public class NativeUpdaterPlugin extends Plugin {
     private static final Set<String> ALLOWED_UPDATE_HOSTS = new HashSet<>(Arrays.asList(
         "rutaquilla.me",
         "www.rutaquilla.me",
-        "app.rutaquilla.me"
+        "app.rutaquilla.me",
+        "github.com"
+    ));
+    // GitHub Releases redirige el archivo a su CDN de objetos.
+    private static final Set<String> ALLOWED_REDIRECT_HOSTS = new HashSet<>(Arrays.asList(
+        "release-assets.githubusercontent.com",
+        "objects.githubusercontent.com"
     ));
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
@@ -45,11 +51,18 @@ public class NativeUpdaterPlugin extends Plugin {
         if (url == null) return false;
         if (!"https".equalsIgnoreCase(url.getProtocol())) return false;
         String host = url.getHost();
-        if (host == null || !ALLOWED_UPDATE_HOSTS.contains(host.toLowerCase(Locale.ROOT))) {
-            return false;
-        }
         String path = url.getPath();
-        return path != null && path.toLowerCase(Locale.ROOT).endsWith(".apk");
+        if (host == null || path == null) return false;
+        String normalizedHost = host.toLowerCase(Locale.ROOT);
+        String normalizedPath = path.toLowerCase(Locale.ROOT);
+        if (ALLOWED_UPDATE_HOSTS.contains(normalizedHost)) {
+            return normalizedPath.endsWith(".apk");
+        }
+        if (ALLOWED_REDIRECT_HOSTS.contains(normalizedHost)) {
+            return normalizedPath.startsWith("/github-production-release-asset")
+                || normalizedPath.endsWith(".apk");
+        }
+        return false;
     }
 
     private boolean hasValidApkMagicBytes(File file) {

@@ -38,6 +38,7 @@ import {
   LOCAL_APP_VERSION,
   LOCAL_ANDROID_VERSION_CODE,
   DEFAULT_RELEASE_NOTES,
+  DEFAULT_APK_DOWNLOAD_URL,
   getInstalledVersionInfo,
   isAndroidUpdateAvailable,
 } from './config/appVersion';
@@ -302,7 +303,7 @@ export default function App() {
   const androidUpdateAvailable = isAndroidUpdateAvailable(installedVersionInfo, activeRelease);
 
   const handleRequestAndroidDownload = useCallback(() => {
-    const url = activeRelease?.downloadUrl || '/downloads/RutaQuilla.apk';
+    const url = activeRelease?.downloadUrl || DEFAULT_APK_DOWNLOAD_URL;
     if (shouldSkipInstallGuide()) {
       triggerApkDownload(url);
     } else {
@@ -1576,7 +1577,7 @@ export default function App() {
 
       <AndroidInstallGuideModal
         isOpen={showInstallGuide}
-        downloadUrl={activeRelease?.downloadUrl || '/downloads/RutaQuilla.apk'}
+        downloadUrl={activeRelease?.downloadUrl || DEFAULT_APK_DOWNLOAD_URL}
         onClose={() => setShowInstallGuide(false)}
       />
 

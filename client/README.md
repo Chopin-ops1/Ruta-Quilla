@@ -28,15 +28,16 @@ cd client
 VITE_BUILD_TARGET=android npm run build
 npx cap sync android
 
-# 2. Evitar incluir el APK web descargable dentro del propio paquete Android
-# Eliminar client/android/app/src/main/assets/public/downloads si existe
+# 2. El APK web no se guarda en client/public/downloads; el plugin de Vite
+#    también elimina dist/downloads en builds con VITE_BUILD_TARGET=android
+#    para impedir que un APK quede incrustado dentro del siguiente.
 
 # 3. Compilar release firmada con JDK 21 (requiere client/android/keystore.properties)
 cd android
 ./gradlew assembleRelease
 ```
 
-El artefacto firmado queda en `client/android/app/build/outputs/apk/release/app-release.apk` y se distribuye al usuario final copiándolo a `client/public/downloads/RutaQuilla.apk` antes de ejecutar el build Web final (`npm run build` sin `VITE_BUILD_TARGET`).
+El artefacto firmado queda en `client/android/app/build/outputs/apk/release/app-release.apk`. Se publica como asset `RutaQuilla.apk` en **GitHub Releases** del repositorio; no se copia a `client/public/downloads/` para no consumir ancho de banda de Render ni incrustar un APK dentro de otro. El enlace público `https://rutaquilla.me/downloads/RutaQuilla.apk` redirige a la última release.
 
 ## Variables de entorno
 

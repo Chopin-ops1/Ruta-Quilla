@@ -35,6 +35,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { isNativeApp } from '../utils/platform';
+import { DEFAULT_APK_DOWNLOAD_URL } from '../config/appVersion';
 import { isSoundMuted, toggleSoundMuted, fxTap } from '../utils/soundAndHaptics';
 import { VOICE_OPTIONS, getVoiceProfile, setVoiceProfile, speak } from '../utils/voiceGuide';
 import { mapsAPI } from '../services/api';
@@ -342,7 +343,7 @@ export default function Header({
             </button>
           ) : (
             <a
-              href="/downloads/RutaQuilla.apk"
+              href={DEFAULT_APK_DOWNLOAD_URL}
               download="RutaQuilla.apk"
               id="download-android-apk-btn"
               aria-label="Descargar app para Android"
@@ -663,7 +664,7 @@ export default function Header({
                     </button>
                   ) : (
                     <a
-                      href="/downloads/RutaQuilla.apk"
+                      href={DEFAULT_APK_DOWNLOAD_URL}
                       download="RutaQuilla.apk"
                       onClick={(e) => {
                         fxTap();
@@ -1315,7 +1316,7 @@ export default function Header({
 
                         {!isNativeApp() && (
                           <a
-                            href="/downloads/RutaQuilla.apk"
+                            href={DEFAULT_APK_DOWNLOAD_URL}
                             download="RutaQuilla.apk"
                             className="flex md:hidden"
                             onClick={(e) => {

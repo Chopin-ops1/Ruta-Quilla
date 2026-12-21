@@ -46,6 +46,7 @@ import { mapsAPI, routesAPI } from '../services/api';
 import { getRouteLength } from '../utils/geoUtils';
 import { safeColor } from '../utils/sanitize';
 import { isNativeApp } from '../utils/platform';
+import { DEFAULT_APK_DOWNLOAD_URL } from '../config/appVersion';
 import { getTodayBarranquillaFare, getEffectiveRouteFare, formatCop } from '../utils/colombiaFare';
 import RouteNavigator from './RouteNavigator';
 import { ParaderoEmptySvg } from './BarranquillaIllustrations';
@@ -1841,7 +1842,7 @@ export default function Sidebar({
         {!isNativeApp() && (
           <div className="px-3 pb-2.5 pt-2" style={{ borderTop: '1px solid var(--border-color)' }}>
             <a
-              href="/downloads/RutaQuilla.apk"
+              href={DEFAULT_APK_DOWNLOAD_URL}
               download="RutaQuilla.apk"
               onClick={(e) => {
                 if (typeof onDownloadAndroid === 'function') {

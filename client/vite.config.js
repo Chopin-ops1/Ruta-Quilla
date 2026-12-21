@@ -1,6 +1,24 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import fs from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+// Evita que un APK dentro de client/public/downloads se copie al APK de Android
+// (auto-anidamiento que inflaba RutaQuilla.apk de ~5 MB a >23 MB).
+function excludeDownloadsFromAndroidBuild() {
+  return {
+    name: 'rutaquilla-exclude-downloads-android',
+    apply: 'build',
+    closeBundle() {
+      if (process.env.VITE_BUILD_TARGET !== 'android') return;
+      const downloadsDir = fileURLToPath(new URL('./dist/downloads', import.meta.url));
+      if (fs.existsSync(downloadsDir)) {
+        fs.rmSync(downloadsDir, { recursive: true, force: true });
+      }
+    },
+  };
+}
 
 function rutaquillaCspPlugin() {
   return {
@@ -38,7 +56,7 @@ function rutaquillaCspPlugin() {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), rutaquillaCspPlugin()],
+  plugins: [react(), tailwindcss(), rutaquillaCspPlugin(), excludeDownloadsFromAndroidBuild()],
   build: {
     sourcemap: false,
   },
