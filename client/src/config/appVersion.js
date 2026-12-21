@@ -6,7 +6,7 @@ const NativeUpdater = registerPlugin('NativeUpdater');
 
 export const LOCAL_APP_VERSION = '2.9.4';
 export const LOCAL_ANDROID_VERSION_CODE = 31;
-export const DEFAULT_APK_DOWNLOAD_URL = 'https://github.com/Chopin-ops1/Ruta-Quilla/releases/latest/download/RutaQuilla.apk';
+export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,

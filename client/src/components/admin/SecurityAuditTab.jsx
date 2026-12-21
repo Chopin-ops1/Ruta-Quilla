@@ -611,7 +611,7 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                   <input
                     type="text"
                     maxLength={240}
-                    placeholder="https://github.com/Chopin-ops1/Ruta-Quilla/releases/latest/download/RutaQuilla.apk"
+                    placeholder="https://rutaquilla.me/downloads/RutaQuilla.apk"
                     value={config.appRelease?.downloadUrl || ''}
                     onChange={(e) =>
                       setConfig((prev) => ({

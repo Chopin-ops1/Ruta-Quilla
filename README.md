@@ -12,7 +12,7 @@
 
 <br />
 
-**[Aplicación Web](https://rutaquilla.me)** &middot; **[Descargar APK Android](https://github.com/Chopin-ops1/Ruta-Quilla/releases/latest/download/RutaQuilla.apk)** &middot; **[Arquitectura](#arquitectura)** &middot; **[Inicio rápido](#inicio-rápido)** &middot; **[Seguridad](SECURITY.md)**
+**[Aplicación Web](https://rutaquilla.me)** &middot; **[Descargar APK Android](https://rutaquilla.me/downloads/RutaQuilla.apk)** &middot; **[Arquitectura](#arquitectura)** &middot; **[Inicio rápido](#inicio-rápido)** &middot; **[Seguridad](SECURITY.md)**
 
 </div>
 
