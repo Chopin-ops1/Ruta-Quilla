@@ -44,6 +44,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { mapsAPI, routesAPI } from '../services/api';
 import OperatorBadge from './OperatorBadge';
+import { getOperatorBrand, getLiveryBackground } from '../utils/operatorBrand';
 import { getRouteLength } from '../utils/geoUtils';
 import { safeColor } from '../utils/sanitize';
 import { isNativeApp } from '../utils/platform';
@@ -1635,6 +1636,7 @@ export default function Sidebar({
                 ) : (
                   groupedOperators.map(([operador, operadorRoutes]) => {
                     const opColor = safeColor(operadorRoutes[0]?.color, '#FFC21A');
+                    const opBrand = getOperatorBrand(operador, opColor);
                     const isExpanded = forceExpandAll || expandedCompany === operador;
 
                     return (
@@ -1646,24 +1648,24 @@ export default function Sidebar({
                             setExpandedCompany(expandedCompany === operador ? null : operador);
                           }}
                           className={`operator-group-btn${isExpanded ? ' expanded' : ''}`}
-                          style={{ '--op-color': opColor }}
+                          style={{ '--op-color': opBrand.primary }}
                         >
                           <div
                             style={{
                               width: 4,
-                              height: 20,
+                              height: 22,
                               borderRadius: 2,
-                              background: opColor,
+                              background: getLiveryBackground(opBrand),
                               flexShrink: 0,
                             }}
                           />
                           <div className="flex-1 min-w-0 text-left flex items-center gap-1.5">
-                            <span
-                              className="font-display text-[13px] font-bold truncate"
-                              style={{ color: 'var(--text-primary)' }}
-                            >
-                              {operador}
-                            </span>
+                            <OperatorBadge
+                              company={operador}
+                              fallbackColor={opBrand.primary}
+                              size="md"
+                              maxWidth={205}
+                            />
                           </div>
                           <span
                             className="text-[10.5px] px-2 py-0.5 rounded font-semibold tabular-nums flex-shrink-0"

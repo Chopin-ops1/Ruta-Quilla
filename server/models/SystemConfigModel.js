@@ -87,17 +87,17 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.7', trim: true },
-      androidVersionCode: { type: Number, default: 34 },
-      title: { type: String, default: 'RutaQuilla 2.9.7 · Identidad visual real para cada empresa de buses', trim: true },
+      versionName: { type: String, default: '2.9.8', trim: true },
+      androidVersionCode: { type: Number, default: 35 },
+      title: { type: String, default: 'RutaQuilla 2.9.8 · Nuevo acceso renovado e identidad en Rutas', trim: true },
       summary: {
         type: String,
-        default: 'Ahora cada empresa de bus se reconoce al instante con sus colores reales en búsquedas, tarjetas, listado de rutas y mapa.',
+        default: 'Renovamos las pantallas de inicio de sesión y registro con diseño editorial en PC, móvil y Android, y llevamos los distintivos de color real de cada empresa al catálogo de rutas.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.7.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.8.apk',
         trim: true,
       },
       publishedAt: { type: String, default: '2026-12-22', trim: true },
@@ -184,24 +184,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.7',
-  androidVersionCode: 34,
-  title: 'RutaQuilla 2.9.7 · Identidad visual real para cada empresa de buses',
-  summary: 'Ahora cada empresa de bus se reconoce al instante con sus colores reales en búsquedas, tarjetas, listado de rutas y mapa.',
-  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.7.apk',
+  versionName: '2.9.8',
+  androidVersionCode: 35,
+  title: 'RutaQuilla 2.9.8 · Nuevo acceso renovado e identidad en Rutas',
+  summary: 'Renovamos las pantallas de inicio de sesión y registro con diseño editorial en PC, móvil y Android, y llevamos los distintivos de color real de cada empresa al catálogo de rutas.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.8.apk',
   publishedAt: '2026-12-22',
   highlights: [
     {
-      category: 'Diseño',
-      text: 'Cada empresa de bus ahora luce un distintivo elegante con sus colores reales de carrocería (incluyendo franjas bicolores y tricolores).',
+      category: 'Cuenta',
+      text: 'Nuevo inicio de sesión y registro renovado con diseño dividido en PC, video pausable de Barranquilla, validación en vivo y aviso de Bloq Mayús.',
     },
     {
       category: 'Rutas',
-      text: 'Reconoce al instante Coolitoral, Sobusa, Alianza Sodis, Transmetro, Transmecar, Excolcar y demás operadores en búsquedas, listado y mapa.',
+      text: 'Cada empresa de bus ahora muestra su distintivo y franjas de color real también en los grupos del catálogo de Rutas.',
     },
     {
-      category: 'Accesibilidad',
-      text: 'Colores calibrados con alto contraste tanto en modo claro como en modo oscuro en web móvil, Android y PC.',
+      category: 'Diseño',
+      text: 'Mejor espaciado, confirmación visual al entrar y lectura clara en modo claro y oscuro para web móvil, Android y PC.',
     },
   ],
 };

@@ -66,25 +66,63 @@ function getSuggestedEmail(rawEmail) {
   return `${local}@${COMMON_EMAIL_TYPOS[domain]}`;
 }
 
-function MobileField({ id, label, type = 'text', value, onChange, icon: Icon, rightElement, autoFocus }) {
+function isValidEmailFormat(val) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(val || '').trim());
+}
+
+function MobileField({
+  id,
+  label,
+  type = 'text',
+  value,
+  onChange,
+  icon: Icon,
+  rightElement,
+  autoFocus,
+  error = '',
+  valid = false,
+  shakeKey = 0,
+  onBlur: onBlurProp,
+  onKeyDown: onKeyDownProp,
+  onKeyUp: onKeyUpProp,
+}) {
   const [focused, setFocused] = useState(false);
   const hasValue = Boolean(value && value.length > 0);
   const isActive = focused || hasValue;
+  const borderColor = error
+    ? 'var(--carnaval)'
+    : focused
+      ? 'var(--brand)'
+      : valid
+        ? 'color-mix(in srgb, var(--mangle) 60%, var(--border-color))'
+        : 'var(--border-color)';
 
   return (
-    <div style={{ marginBottom: 8 }}>
+    <Motion.div
+      key={shakeKey > 0 && error ? `shake-${id}-${shakeKey}` : undefined}
+      animate={shakeKey > 0 && error ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
+      transition={{ duration: 0.34, ease: 'easeInOut' }}
+      style={{ marginBottom: 8 }}
+    >
       <div
         className="relative flex items-center rounded-xl transition-all duration-200"
         style={{
           background: focused ? 'var(--bg-card)' : 'var(--bg-surface)',
-          border: `1.5px solid ${focused ? 'var(--brand)' : 'var(--border-color)'}`,
-          boxShadow: focused ? '0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent)' : 'none',
+          border: `1.5px solid ${borderColor}`,
+          boxShadow: error
+            ? '0 0 0 3px color-mix(in srgb, var(--carnaval) 14%, transparent)'
+            : focused
+              ? '0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent)'
+              : 'none',
         }}
       >
         {Icon && (
           <div
             className="absolute left-3.5"
-            style={{ color: focused ? 'var(--brand)' : 'var(--text-muted)', transition: 'color 0.15s' }}
+            style={{
+              color: error ? 'var(--carnaval)' : focused ? 'var(--brand)' : 'var(--text-muted)',
+              transition: 'color 0.15s',
+            }}
           >
             <Icon size={16} />
           </div>
@@ -95,12 +133,18 @@ function MobileField({ id, label, type = 'text', value, onChange, icon: Icon, ri
           value={value}
           onChange={onChange}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlurProp?.(e);
+          }}
+          onKeyDown={onKeyDownProp}
+          onKeyUp={onKeyUpProp}
           autoFocus={autoFocus}
+          aria-invalid={Boolean(error)}
           className="w-full bg-transparent outline-none rq-plain-input"
           style={{
             padding: '21px 14px 8px 42px',
-            paddingRight: rightElement ? '46px' : '14px',
+            paddingRight: rightElement || valid ? '46px' : '14px',
             fontSize: '14px',
             color: 'var(--text-primary)',
           }}
@@ -114,7 +158,11 @@ function MobileField({ id, label, type = 'text', value, onChange, icon: Icon, ri
             top: isActive ? '7px' : '50%',
             transform: isActive ? 'none' : 'translateY(-50%)',
             fontSize: isActive ? '10px' : '13.5px',
-            color: isActive ? (focused ? 'var(--brand)' : 'var(--text-secondary)') : 'var(--text-muted)',
+            color: error
+              ? 'var(--carnaval)'
+              : isActive
+                ? (focused ? 'var(--brand)' : 'var(--text-secondary)')
+                : 'var(--text-muted)',
             transition: 'all 0.18s cubic-bezier(0.22, 1, 0.36, 1)',
             pointerEvents: 'none',
             fontWeight: isActive ? '600' : '400',
@@ -124,9 +172,33 @@ function MobileField({ id, label, type = 'text', value, onChange, icon: Icon, ri
         >
           {label}
         </label>
-        {rightElement && <div className="absolute right-3">{rightElement}</div>}
+        {rightElement ? (
+          <div className="absolute right-3">{rightElement}</div>
+        ) : valid && !error ? (
+          <div className="absolute right-3.5" aria-hidden="true">
+            <Check size={15} color="var(--mangle)" strokeWidth={2.5} />
+          </div>
+        ) : null}
       </div>
-    </div>
+      {error && (
+        <p
+          role="alert"
+          style={{
+            margin: '4px 0 0',
+            paddingLeft: 4,
+            fontSize: 11,
+            fontWeight: 600,
+            color: 'var(--carnaval)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+          }}
+        >
+          <AlertTriangle size={11} style={{ flexShrink: 0 }} />
+          <span>{error}</span>
+        </p>
+      )}
+    </Motion.div>
   );
 }
 
@@ -137,6 +209,10 @@ export default function AndroidAuthScreen({ onShowLegal }) {
   const [name, setName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [shakeKey, setShakeKey] = useState(0);
+  const [capsLockOn, setCapsLockOn] = useState(false);
+  const [authSuccess, setAuthSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
@@ -240,6 +316,13 @@ export default function AndroidAuthScreen({ onShowLegal }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLocalError('');
+    setEmailError('');
+
+    if (!isValidEmailFormat(email)) {
+      setEmailError('Ingresa un correo válido (ej. nombre@correo.com)');
+      setShakeKey((k) => k + 1);
+      return;
+    }
 
     if (mode === 'register') {
       if (!name.trim()) {
@@ -295,6 +378,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
           setIsSubmitting(false);
           return;
         }
+        setAuthSuccess(true);
         fxLoginSuccess();
       } else {
         if (registrationDisabled) {
@@ -321,6 +405,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
           setIsSubmitting(false);
           return;
         }
+        setAuthSuccess(true);
         fxLoginSuccess();
       }
     } catch (err) {
@@ -528,6 +613,8 @@ export default function AndroidAuthScreen({ onShowLegal }) {
               badgeText="Barranquilla en vivo"
               showRouteTicker
               tickerPlacement="top-right"
+              showPauseButton
+              pausePlacement="bottom-right"
             />
 
             <Motion.div
@@ -965,8 +1052,23 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                   label="Correo electrónico"
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setEmail(next);
+                    if (emailError && (!next || isValidEmailFormat(next))) {
+                      setEmailError('');
+                    }
+                  }}
+                  onBlur={() => {
+                    if (email.trim() && !isValidEmailFormat(email)) {
+                      setEmailError('Ingresa un correo válido (ej. nombre@correo.com)');
+                      setShakeKey((k) => k + 1);
+                    }
+                  }}
                   icon={Mail}
+                  error={emailError}
+                  valid={email.trim().length > 0 && isValidEmailFormat(email)}
+                  shakeKey={shakeKey}
                 />
 
                 {emailSuggestion && (
@@ -990,6 +1092,9 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={(e) => setCapsLockOn(Boolean(e.getModifierState?.('CapsLock')))}
+                  onKeyUp={(e) => setCapsLockOn(Boolean(e.getModifierState?.('CapsLock')))}
+                  onBlur={() => setCapsLockOn(false)}
                   icon={Lock}
                   rightElement={
                     <button
@@ -1002,6 +1107,15 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                     </button>
                   }
                 />
+
+                {capsLockOn && (
+                  <p
+                    className="flex items-center gap-1 mb-2 text-[11px] font-semibold"
+                    style={{ color: 'var(--fare-fg)', paddingLeft: 4 }}
+                  >
+                    <AlertTriangle size={11} /> Bloq Mayús activado
+                  </p>
+                )}
 
                 {mode === 'login' ? (
                   <div className="flex justify-end mb-2">
@@ -1132,15 +1246,22 @@ export default function AndroidAuthScreen({ onShowLegal }) {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || registrationDisabled}
-                  className={`rq-btn-primary rq-pressable w-full mt-2 ${!isSubmitting && !registrationDisabled ? 'rq-btn-shimmer' : ''}`}
+                  disabled={isSubmitting || authSuccess || registrationDisabled}
+                  className={`rq-btn-primary rq-pressable w-full mt-2 ${!isSubmitting && !authSuccess && !registrationDisabled ? 'rq-btn-shimmer' : ''}`}
                   style={{
                     padding: '13px',
                     fontSize: 14,
-                    opacity: isSubmitting || registrationDisabled ? 0.55 : 1,
+                    background: authSuccess ? 'var(--mangle)' : undefined,
+                    color: authSuccess ? '#FFFFFF' : undefined,
+                    opacity: !authSuccess && (isSubmitting || registrationDisabled) ? 0.55 : 1,
+                    transition: 'background-color 0.2s ease, opacity 0.2s ease',
                   }}
                 >
-                  {isSubmitting ? (
+                  {authSuccess ? (
+                    <>
+                      <Check size={16} strokeWidth={2.6} /> ¡Listo!
+                    </>
+                  ) : isSubmitting ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
                       {mode === 'login' ? 'Entrando...' : 'Creando cuenta...'}
@@ -1380,6 +1501,18 @@ export default function AndroidAuthScreen({ onShowLegal }) {
               );
             })}
           </div>
+          <p
+            className="w-full mx-auto text-center flex items-center justify-center gap-1.5 mt-3 mb-0"
+            style={{
+              maxWidth: 420,
+              fontSize: 10.5,
+              color: 'var(--text-muted)',
+              paddingBottom: 'max(4px, var(--safe-bottom, 0px))',
+            }}
+          >
+            <Shield size={11} color="var(--mangle)" />
+            Acceso protegido con verificación por correo y Google
+          </p>
         </div>
       </div>
     </div>

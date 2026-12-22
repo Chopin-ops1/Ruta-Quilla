@@ -1,18 +1,20 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion as Motion, AnimatePresence } from 'motion/react';
+import { Pause, Play } from 'lucide-react';
 
 const LIVE_ROUTE_TICKER = [
-  { code: 'C20', street: 'Calle 72', color: '#FFC21A' },
-  { code: 'R1', street: 'Murillo', color: '#3B8BF0' },
-  { code: 'A8-2', street: 'Vía 40', color: '#1F9D6B' },
-  { code: 'B1', street: 'Malecón', color: '#F97316' },
+  { code: 'C20', street: 'Cooasoatlan', color: '#0284C7' },
+  { code: 'R1', street: 'Transmetro', color: '#0072CE' },
+  { code: 'B3', street: 'Coolitoral', color: '#15803D' },
+  { code: 'B18', street: 'Sobusa', color: '#169C4B' },
+  { code: 'A15', street: 'Coochofal', color: '#DC2626' },
 ];
 
 /**
  * Banner de video editorial diurno optimizado para Web escritorio, Web móvil y Android.
  * - Muestra el poster de inmediato sincronizado al fotograma 0 del loop sin cortes
  * - Prioriza WebM VP9 ligero con fallback a H.264 MP4 y movimiento Ken Burns sutil
- * - Incluye ticker opcional de corredores activos en Barranquilla
+ * - Soporta variante 'split' para paneles laterales de escritorio y botón Pausa/Play
  * - Respeta prefers-reduced-motion mostrando únicamente la imagen estática
  */
 export default function HeroVideoBanner({
@@ -22,6 +24,9 @@ export default function HeroVideoBanner({
   badgeText = null,
   showRouteTicker = false,
   tickerPlacement = 'top-right',
+  variant = 'banner',
+  showPauseButton = false,
+  pausePlacement = 'bottom-right',
   children = null,
   className = '',
 }) {
@@ -33,7 +38,9 @@ export default function HeroVideoBanner({
   });
   const [videoReady, setVideoReady] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [tickerIdx, setTickerIdx] = useState(0);
+  const videoRef = useRef(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -46,19 +53,43 @@ export default function HeroVideoBanner({
   }, []);
 
   useEffect(() => {
-    if (!showRouteTicker || reducedMotion) return undefined;
+    if (!showRouteTicker || reducedMotion || isPaused) return undefined;
     const timer = setInterval(() => {
       setTickerIdx((prev) => (prev + 1) % LIVE_ROUTE_TICKER.length);
     }, 3400);
     return () => clearInterval(timer);
-  }, [showRouteTicker, reducedMotion]);
+  }, [showRouteTicker, reducedMotion, isPaused]);
+
+  const togglePause = () => {
+    const next = !isPaused;
+    setIsPaused(next);
+    const el = videoRef.current;
+    if (!el) return;
+    if (next) {
+      el.pause();
+    } else {
+      el.play().catch(() => {});
+    }
+  };
 
   const showVideo = !reducedMotion && !videoError;
   const activeRoute = LIVE_ROUTE_TICKER[reducedMotion ? 0 : tickerIdx];
   const tickerPosStyle =
     tickerPlacement === 'bottom-right'
       ? { bottom: 14, right: 12 }
-      : { top: 10, right: 12 };
+      : tickerPlacement === 'top-left'
+        ? { top: 14, left: 14 }
+        : { top: 10, right: 12 };
+
+  const pausePosStyle =
+    pausePlacement === 'top-right'
+      ? { top: 12, right: 12 }
+      : { bottom: 14, right: 14 };
+
+  const overlayGradient =
+    variant === 'split'
+      ? 'linear-gradient(180deg, rgba(13, 16, 20, 0.36) 0%, rgba(13, 16, 20, 0.08) 40%, rgba(13, 16, 20, 0.88) 100%)'
+      : `linear-gradient(180deg, rgba(13, 16, 20, 0.24) 0%, rgba(13, 16, 20, 0.05) 48%, ${fadeTo} 100%)`;
 
   return (
     <div
@@ -72,7 +103,11 @@ export default function HeroVideoBanner({
       {/* Capa media con paneo lento GPU */}
       <div
         className={reducedMotion ? '' : 'rq-hero-pan'}
-        style={{ position: 'absolute', inset: 0 }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          animationPlayState: isPaused ? 'paused' : 'running',
+        }}
       >
         <img
           src="/media/barranquilla-hero-poster.jpg"
@@ -91,6 +126,7 @@ export default function HeroVideoBanner({
 
         {showVideo && (
           <video
+            ref={videoRef}
             autoPlay
             loop
             muted
@@ -118,13 +154,13 @@ export default function HeroVideoBanner({
         )}
       </div>
 
-      {/* Degradado superior sutil + fundido inferior limpio */}
+      {/* Degradado editorial */}
       <div
         aria-hidden="true"
         style={{
           position: 'absolute',
           inset: 0,
-          background: `linear-gradient(180deg, rgba(13, 16, 20, 0.24) 0%, rgba(13, 16, 20, 0.05) 48%, ${fadeTo} 100%)`,
+          background: overlayGradient,
           pointerEvents: 'none',
         }}
       />
@@ -149,13 +185,13 @@ export default function HeroVideoBanner({
           }}
         >
           <span
-            className={reducedMotion ? '' : 'animate-pulse'}
+            className={reducedMotion || isPaused ? '' : 'animate-pulse'}
             style={{
               width: 6,
               height: 6,
               borderRadius: '50%',
-              background: '#1F9D6B',
-              boxShadow: '0 0 6px rgba(31, 157, 107, 0.85)',
+              background: isPaused ? '#A3A9B4' : '#1F9D6B',
+              boxShadow: isPaused ? 'none' : '0 0 6px rgba(31, 157, 107, 0.85)',
             }}
           />
           {badgeText}
@@ -194,10 +230,11 @@ export default function HeroVideoBanner({
             >
               <span
                 style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
+                  width: 7,
+                  height: 7,
+                  borderRadius: 2,
                   background: activeRoute.color,
+                  border: '1px solid rgba(255,255,255,0.28)',
                 }}
               />
               <span className="font-mono" style={{ color: '#FFC21A', fontWeight: 700 }}>
@@ -208,6 +245,35 @@ export default function HeroVideoBanner({
             </Motion.div>
           </AnimatePresence>
         </div>
+      )}
+
+      {showPauseButton && showVideo && (
+        <button
+          type="button"
+          onClick={togglePause}
+          aria-label={isPaused ? 'Reanudar video de fondo' : 'Pausar video de fondo'}
+          title={isPaused ? 'Reanudar animación' : 'Pausar animación'}
+          className="rq-pressable"
+          style={{
+            position: 'absolute',
+            ...pausePosStyle,
+            zIndex: 12,
+            width: 28,
+            height: 28,
+            borderRadius: 999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(13, 16, 20, 0.68)',
+            border: '1px solid rgba(255, 255, 255, 0.2)',
+            color: '#F2EFE8',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            cursor: 'pointer',
+          }}
+        >
+          {isPaused ? <Play size={12} fill="currentColor" /> : <Pause size={12} fill="currentColor" />}
+        </button>
       )}
 
       {children && <div className="relative z-10 h-full">{children}</div>}

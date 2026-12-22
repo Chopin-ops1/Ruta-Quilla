@@ -39,6 +39,11 @@ import {
 import { isNativeApp } from '../utils/platform';
 import HeroVideoBanner from './HeroVideoBanner';
 import TurnstileWidget from './TurnstileWidget';
+import OperatorBadge from './OperatorBadge';
+
+function isValidEmailFormat(val) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(val || '').trim());
+}
 
 const COMMON_EMAIL_TYPOS = {
   'gmai.com': 'gmail.com',
@@ -67,22 +72,60 @@ function getSuggestedEmail(rawEmail) {
   return `${local}@${COMMON_EMAIL_TYPOS[domain]}`;
 }
 
-function FloatingInput({ id, label, type = 'text', value, onChange, icon: Icon, rightElement, autoFocus }) {
+function FloatingInput({
+  id,
+  label,
+  type = 'text',
+  value,
+  onChange,
+  icon: Icon,
+  rightElement,
+  autoFocus,
+  error = '',
+  valid = false,
+  shakeKey = 0,
+  onBlur: onBlurProp,
+  onKeyDown: onKeyDownProp,
+  onKeyUp: onKeyUpProp,
+}) {
   const [focused, setFocused] = useState(false);
   const hasValue = value && value.length > 0;
   const isActive = focused || hasValue;
+  const borderColor = error
+    ? 'var(--carnaval)'
+    : focused
+      ? 'var(--brand)'
+      : valid
+        ? 'color-mix(in srgb, var(--mangle) 60%, var(--border-color))'
+        : 'var(--border-color)';
 
   return (
-    <div className="relative" style={{ marginBottom: '6px' }}>
+    <Motion.div
+      key={shakeKey > 0 && error ? `shake-${id}-${shakeKey}` : undefined}
+      animate={shakeKey > 0 && error ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
+      transition={{ duration: 0.34, ease: 'easeInOut' }}
+      className="relative"
+    >
       <div
         className="relative flex items-center rounded-xl transition-all duration-200"
         style={{
           background: focused ? 'var(--bg-card)' : 'var(--bg-surface)',
-          border: `1.5px solid ${focused ? 'var(--brand)' : 'var(--border-color)'}`,
+          border: `1.5px solid ${borderColor}`,
+          boxShadow: error
+            ? '0 0 0 3px color-mix(in srgb, var(--carnaval) 14%, transparent)'
+            : focused
+              ? '0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent)'
+              : 'none',
         }}
       >
         {Icon && (
-          <div className="absolute left-3.5" style={{ color: focused ? 'var(--brand)' : 'var(--text-muted)', transition: 'color 0.15s' }}>
+          <div
+            className="absolute left-3.5"
+            style={{
+              color: error ? 'var(--carnaval)' : focused ? 'var(--brand)' : 'var(--text-muted)',
+              transition: 'color 0.15s',
+            }}
+          >
             <Icon size={16} />
           </div>
         )}
@@ -92,12 +135,18 @@ function FloatingInput({ id, label, type = 'text', value, onChange, icon: Icon, 
           value={value}
           onChange={onChange}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlurProp?.(e);
+          }}
+          onKeyDown={onKeyDownProp}
+          onKeyUp={onKeyUpProp}
           autoFocus={autoFocus}
+          aria-invalid={Boolean(error)}
           className="w-full bg-transparent outline-none rq-plain-input"
           style={{
             padding: '20px 14px 8px 42px',
-            paddingRight: rightElement ? '46px' : '14px',
+            paddingRight: rightElement || valid ? '46px' : '14px',
             fontSize: '13.5px',
             color: 'var(--text-primary)',
           }}
@@ -112,7 +161,11 @@ function FloatingInput({ id, label, type = 'text', value, onChange, icon: Icon, 
             top: isActive ? '7px' : '50%',
             transform: isActive ? 'none' : 'translateY(-50%)',
             fontSize: isActive ? '10px' : '13.5px',
-            color: isActive ? (focused ? 'var(--brand)' : 'var(--text-secondary)') : 'var(--text-muted)',
+            color: error
+              ? 'var(--carnaval)'
+              : isActive
+                ? (focused ? 'var(--brand)' : 'var(--text-secondary)')
+                : 'var(--text-muted)',
             transition: 'all 0.18s cubic-bezier(0.4, 0, 0.2, 1)',
             pointerEvents: 'none',
             fontWeight: isActive ? '600' : '400',
@@ -122,11 +175,33 @@ function FloatingInput({ id, label, type = 'text', value, onChange, icon: Icon, 
         >
           {label}
         </label>
-        {rightElement && (
+        {rightElement ? (
           <div className="absolute right-3">{rightElement}</div>
-        )}
+        ) : valid && !error ? (
+          <div className="absolute right-3.5" aria-hidden="true">
+            <Check size={15} color="var(--mangle)" strokeWidth={2.5} />
+          </div>
+        ) : null}
       </div>
-    </div>
+      {error && (
+        <p
+          role="alert"
+          style={{
+            margin: '4px 0 0',
+            paddingLeft: 4,
+            fontSize: 11,
+            fontWeight: 600,
+            color: 'var(--carnaval)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+          }}
+        >
+          <AlertTriangle size={11} style={{ flexShrink: 0 }} />
+          <span>{error}</span>
+        </p>
+      )}
+    </Motion.div>
   );
 }
 
@@ -150,6 +225,10 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
   const [name, setName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [shakeKey, setShakeKey] = useState(0);
+  const [capsLockOn, setCapsLockOn] = useState(false);
+  const [authSuccess, setAuthSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
@@ -202,6 +281,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
     if (!isOpen) {
       setEmail(''); setPassword(''); setName('');
       setLocalError(''); setMode('login');
+      setEmailError(''); setCapsLockOn(false); setAuthSuccess(false);
       setAcceptedTerms(false);
       setHoneypotWebsite(''); setTurnstileToken('');
       setTurnstileResetSignal(0);
@@ -265,7 +345,12 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
               }
               const userName = authRes?.data?.user?.name || 'viajero';
               toast.success(`¡Bienvenido, ${userName}!`);
-              onClose();
+              setAuthSuccess(true);
+        setIsSubmitting(false);
+        setTimeout(() => {
+          onClose();
+        }, 380);
+        return;
             } catch (err) {
               setLocalError(err?.message || 'No pudimos autenticar tu cuenta de Google.');
             } finally {
@@ -349,6 +434,13 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLocalError('');
+    setEmailError('');
+
+    if (!isValidEmailFormat(email)) {
+      setEmailError('Ingresa un correo válido (ej. nombre@correo.com)');
+      setShakeKey((k) => k + 1);
+      return;
+    }
 
     if (mode === 'register') {
       if (!name.trim()) {
@@ -411,7 +503,12 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           setIsSubmitting(false);
           return;
         }
-        onClose();
+        setAuthSuccess(true);
+        setIsSubmitting(false);
+        setTimeout(() => {
+          onClose();
+        }, 380);
+        return;
       } else {
         if (registrationDisabled) {
           setLocalError('El registro de nuevas cuentas está pausado temporalmente.');
@@ -433,7 +530,12 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           setIsSubmitting(false);
           return;
         }
-        onClose();
+        setAuthSuccess(true);
+        setIsSubmitting(false);
+        setTimeout(() => {
+          onClose();
+        }, 380);
+        return;
       }
     } catch (err) {
       setLocalError(err.message || 'Error de autenticación');
@@ -557,6 +659,8 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
 
   const errorMsg = localError || authError;
   const passScore = password.length >= 8 ? 3 : password.length >= 4 ? 2 : password.length > 0 ? 1 : 0;
+  const isSplitView = !verifyStep && !forgotStep && !resetStep;
+  const isEmailValid = isValidEmailFormat(email);
 
   const ReasonIcon = reasonData.icon;
 
@@ -581,12 +685,14 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         initial={{ opacity: 0, scale: 0.96, y: 14 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-        className="relative w-full rq-card"
+        className={`relative w-full rq-card ${
+          isSplitView
+            ? 'max-w-[420px] md:max-w-[820px] md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)]'
+            : 'max-w-[420px]'
+        }`}
         style={{
-          maxWidth: 420,
-          maxHeight: 'calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom))',
-          overflowY: 'auto',
-          overscrollBehavior: 'contain',
+          maxHeight: 'calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom))',
+          overflow: 'hidden',
           borderRadius: 18,
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
@@ -617,16 +723,30 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           </button>
         )}
 
-        {/* Hero video banner for standard web login/register */}
-        {!reasonData.title && !forgotStep && !resetStep && !verifyStep && (
-          <HeroVideoBanner
-            height={136}
-            borderRadius="18px 18px 0 0"
-            fadeTo="var(--bg-card)"
-            badgeText="Barranquilla en vivo"
-            showRouteTicker
-            tickerPlacement="bottom-right"
-          />
+        {/* Columna principal (Formulario) */}
+        <div
+          style={{
+            overflowY: 'auto',
+            maxHeight: 'calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom))',
+            overscrollBehavior: 'contain',
+            minWidth: 0,
+          }}
+        >
+
+        {/* Hero video banner compacto solo en Web móvil */}
+        {!reasonData.title && isSplitView && (
+          <div className="md:hidden">
+            <HeroVideoBanner
+              height={128}
+              borderRadius="18px 18px 0 0"
+              fadeTo="var(--bg-card)"
+              badgeText="Barranquilla en vivo"
+              showRouteTicker
+              tickerPlacement="bottom-right"
+              showPauseButton
+              pausePlacement="top-right"
+            />
+          </div>
         )}
 
         {/* Reason banner (when limit reached) */}
@@ -1088,7 +1208,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
             </div>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <AnimatePresence initial={false}>
               {mode === 'register' && (
                 <Motion.div
@@ -1105,6 +1225,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
                     value={name}
                     onChange={e => setName(e.target.value)}
                     icon={User}
+                    valid={name.trim().length >= 3}
                     autoFocus
                   />
                 </Motion.div>
@@ -1116,8 +1237,23 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
               label="Correo electrónico"
               type="email"
               value={email}
-              onChange={e => setEmail(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setEmail(next);
+                if (emailError && (!next || isValidEmailFormat(next))) {
+                  setEmailError('');
+                }
+              }}
+              onBlur={() => {
+                if (email.trim() && !isValidEmailFormat(email)) {
+                  setEmailError('Ingresa un correo válido (ej. nombre@correo.com)');
+                  setShakeKey((k) => k + 1);
+                }
+              }}
               icon={Mail}
+              error={emailError}
+              valid={email.trim().length > 0 && isEmailValid}
+              shakeKey={shakeKey}
               autoFocus={mode === 'login'}
             />
 
@@ -1146,17 +1282,38 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={e => setPassword(e.target.value)}
+              onKeyDown={(e) => setCapsLockOn(Boolean(e.getModifierState?.('CapsLock')))}
+              onKeyUp={(e) => setCapsLockOn(Boolean(e.getModifierState?.('CapsLock')))}
+              onBlur={() => setCapsLockOn(false)}
               icon={Lock}
               rightElement={
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label="Mostrar u ocultar contraseña"
                   style={{ color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 4 }}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               }
             />
+
+            {capsLockOn && (
+              <p
+                style={{
+                  margin: 0,
+                  paddingLeft: 4,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: 'var(--fare-fg)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <AlertTriangle size={11} /> Bloq Mayús activado
+              </p>
+            )}
           </div>
 
           {/* Password hint / Forgot password link */}
@@ -1287,20 +1444,25 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           {/* Submit */}
           <button
             type="submit"
-            disabled={isSubmitting || registrationDisabled || (mode === 'register' && !acceptedTerms)}
+            disabled={isSubmitting || authSuccess || registrationDisabled || (mode === 'register' && !acceptedTerms)}
             id="submit-auth-btn"
-            className={`rq-btn-primary ${!isSubmitting && !registrationDisabled && (mode === 'login' || acceptedTerms) ? 'rq-btn-shimmer' : ''}`}
+            className={`rq-btn-primary rq-pressable ${!isSubmitting && !authSuccess && !registrationDisabled && (mode === 'login' || acceptedTerms) ? 'rq-btn-shimmer' : ''}`}
             style={{
-              width: '100%', marginTop: 18, padding: '13px 0',
+              width: '100%', marginTop: 16, padding: '13px 0',
               fontSize: 13.5,
-              opacity: (isSubmitting || registrationDisabled || (mode === 'register' && !acceptedTerms)) ? 0.45 : 1,
-              cursor: (isSubmitting || registrationDisabled || (mode === 'register' && !acceptedTerms)) ? 'not-allowed' : 'pointer',
+              background: authSuccess ? 'var(--mangle)' : undefined,
+              color: authSuccess ? '#FFFFFF' : undefined,
+              opacity: (!authSuccess && (isSubmitting || registrationDisabled || (mode === 'register' && !acceptedTerms))) ? 0.5 : 1,
+              cursor: (isSubmitting || authSuccess || registrationDisabled || (mode === 'register' && !acceptedTerms)) ? 'not-allowed' : 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+              transition: 'background-color 0.2s ease, opacity 0.2s ease',
             }}
           >
-            {isSubmitting
-              ? <><Loader2 size={16} className="animate-spin" /> Procesando...</>
-              : <>{mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta'} <ArrowRight size={16} /></>
+            {authSuccess
+              ? <><Check size={16} strokeWidth={2.6} /> ¡Listo!</>
+              : isSubmitting
+                ? <><Loader2 size={16} className="animate-spin" /> {mode === 'login' ? 'Iniciando sesión...' : 'Creando cuenta...'}</>
+                : <>{mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta'} <ArrowRight size={16} /></>
             }
           </button>
 
@@ -1378,8 +1540,21 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
             </div>
           )}
 
-          {/* Footer with legal links */}
-          <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border-color)', textAlign: 'center' }}>
+          {/* Footer with trust note and legal links */}
+          <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border-color)', textAlign: 'center' }}>
+            <p
+              style={{
+                margin: '0 0 8px',
+                fontSize: 10.5,
+                color: 'var(--text-muted)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              <Shield size={11} color="var(--mangle)" />
+              Acceso protegido con verificación por correo y Google
+            </p>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 16 }}>
               <button
                 type="button"
@@ -1393,7 +1568,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
                 onMouseEnter={e => { e.currentTarget.style.color = 'var(--text-primary)'; }}
                 onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-muted)'; }}
               >
-                <Shield size={11} /> Privacidad
+                Privacidad
               </button>
               <button
                 type="button"
@@ -1412,6 +1587,76 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           </div>
         </form>
         </>
+        )}
+        </div>
+
+        {/* Columna derecha editorial (solo Web PC) */}
+        {isSplitView && (
+          <div className="hidden md:block relative min-h-[540px]" style={{ borderLeft: '1px solid var(--border-color)' }}>
+            <HeroVideoBanner
+              variant="split"
+              height="100%"
+              showRouteTicker
+              tickerPlacement="top-left"
+              showPauseButton
+              pausePlacement="bottom-right"
+            >
+              <div
+                style={{
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'flex-end',
+                  padding: '24px 24px 22px',
+                  color: '#F2EFE8',
+                }}
+              >
+                <span
+                  className="font-mono uppercase"
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    letterSpacing: '0.09em',
+                    color: '#FFC21A',
+                    marginBottom: 8,
+                  }}
+                >
+                  Barranquilla · 10.9878° N, 74.7889° W
+                </span>
+                <h3
+                  className="font-display"
+                  style={{
+                    margin: '0 0 10px',
+                    fontSize: 25,
+                    lineHeight: 1.12,
+                    fontWeight: 800,
+                    letterSpacing: '-0.025em',
+                    color: '#FFFFFF',
+                  }}
+                >
+                  Cada ruta de la ciudad,
+                  <br />
+                  <span style={{ color: '#FFC21A' }}>en un solo lugar.</span>
+                </h3>
+                <p
+                  style={{
+                    margin: '0 0 14px',
+                    fontSize: 12,
+                    lineHeight: 1.45,
+                    color: 'rgba(242, 239, 232, 0.82)',
+                    maxWidth: 300,
+                  }}
+                >
+                  Consulta buses urbanos y Transmetro con guía GPS paso a paso y colores reales de cada empresa.
+                </p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', paddingRight: 36 }}>
+                  <OperatorBadge company="Coolitoral" size="xs" maxWidth={110} />
+                  <OperatorBadge company="Sobusa" size="xs" maxWidth={100} />
+                  <OperatorBadge company="Transmetro" size="xs" maxWidth={110} />
+                </div>
+              </div>
+            </HeroVideoBanner>
+          </div>
         )}
       </Motion.div>
     </div>
