@@ -87,20 +87,20 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.5', trim: true },
-      androidVersionCode: { type: Number, default: 32 },
-      title: { type: String, default: 'RutaQuilla 2.9.5 · Actualizaciones más rápidas y descargas más estables', trim: true },
+      versionName: { type: String, default: '2.9.6', trim: true },
+      androidVersionCode: { type: Number, default: 33 },
+      title: { type: String, default: 'RutaQuilla 2.9.6 · Más rutas disponibles y tarjetas más claras', trim: true },
       summary: {
         type: String,
-        default: 'Mejoramos la descarga e instalación de las actualizaciones para que recibas cada nueva versión de forma más rápida y directa, y optimizamos el enlace de descarga desde la web.',
+        default: 'Ahora ves todas las rutas útiles de cada corredor con prioridad para buses urbanos y Transmetro, tarjetas renovadas para decidir rápido y una nueva cápsula animada al buscar.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.5.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.6.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-20', trim: true },
+      publishedAt: { type: String, default: '2026-12-22', trim: true },
       highlights: {
         type: [
           {
@@ -184,24 +184,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.5',
-  androidVersionCode: 32,
-  title: 'RutaQuilla 2.9.5 · Actualizaciones más rápidas y descargas más estables',
-  summary: 'Mejoramos la descarga e instalación de las actualizaciones para que recibas cada nueva versión de forma más rápida y directa, y optimizamos el enlace de descarga desde la web.',
-  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.5.apk',
-  publishedAt: '2026-12-20',
+  versionName: '2.9.6',
+  androidVersionCode: 33,
+  title: 'RutaQuilla 2.9.6 · Más rutas disponibles y tarjetas más claras',
+  summary: 'Ahora ves todas las rutas útiles de cada corredor con prioridad para buses urbanos y Transmetro, tarjetas renovadas para decidir rápido y una nueva cápsula animada al buscar.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.6.apk',
+  publishedAt: '2026-12-22',
   highlights: [
     {
-      category: 'Actualizaciones',
-      text: 'La app descarga cada nueva versión de forma más rápida y directa, y abre la instalación en cuanto termina.',
+      category: 'Rutas',
+      text: 'Priorizamos buses urbanos frecuentes y Transmetro, mostramos todas las opciones útiles del corredor y agrupamos variantes intermunicipales similares.',
     },
     {
-      category: 'Descargas',
-      text: 'El enlace de descarga desde la web responde mejor y entrega siempre la versión más reciente de RutaQuilla.',
+      category: 'Diseño',
+      text: 'Tarjetas renovadas con barra proporcional, filtros rápidos y avisos claros de abordaje y bajada ("Pasa frente a ti", "Te deja ahí") en móvil, Android y PC.',
     },
     {
-      category: 'Estabilidad',
-      text: 'Mejoras de estabilidad para que la descarga y actualización funcionen de forma confiable en tu celular.',
+      category: 'Búsqueda',
+      text: 'Nueva cápsula radar animada en la barra inferior del mapa mientras se calculan tus rutas.',
     },
   ],
 };

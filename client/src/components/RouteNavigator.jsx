@@ -35,7 +35,16 @@ import { useToast } from '../context/ToastContext';
 import { shareRouteSummary } from '../utils/platform';
 import { getEffectiveRouteFare, getTodayBarranquillaFare, formatCop } from '../utils/colombiaFare';
 import { fxTap, fxSearchStart, fxRouteFound, fxPinDrop } from '../utils/soundAndHaptics';
+import {
+  getRouteCategory,
+  describeBoardWalk,
+  describeAlightWalk,
+  getAvailableFilters,
+  filterOptionsByCategory,
+} from '../utils/routeSummary';
 import RouteSearchScanner from './RouteSearchScanner';
+
+const INITIAL_NAV_LIMIT = 6;
 
 const QUICK_DESTINATIONS = [
   { label: 'Portal del Prado', displayName: 'C.C. Portal del Prado', lat: 10.98954, lng: -74.78858 },
@@ -298,6 +307,9 @@ export default function RouteNavigator({
   };
 
   const [expandedOption, setExpandedOption] = useState(0);
+  const [activeFilter, setActiveFilter] = useState('all');
+  const [showAllOptions, setShowAllOptions] = useState(false);
+  const [openVariantGroup, setOpenVariantGroup] = useState(null);
   const [swapRotations, setSwapRotations] = useState(0);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [resolvingSearch, setResolvingSearch] = useState(false);
@@ -519,6 +531,9 @@ export default function RouteNavigator({
     onNavigate?.(finalOrigin, finalDest);
     onSelectOptionIdx?.(0);
     setExpandedOption(0);
+    setActiveFilter('all');
+    setShowAllOptions(false);
+    setOpenVariantGroup(null);
   };
 
   const handleClear = () => {
@@ -527,6 +542,9 @@ export default function RouteNavigator({
     setOrigin(null);
     setDestination(null);
     setExpandedOption(null);
+    setActiveFilter('all');
+    setShowAllOptions(false);
+    setOpenVariantGroup(null);
     onSelectOptionIdx?.(0);
     onPreviewOriginChange?.(null);
     onPreviewDestinationChange?.(null);
@@ -552,6 +570,9 @@ export default function RouteNavigator({
         onNavigate?.(origin, { lat: chosenDest.lat, lng: chosenDest.lng });
         onSelectOptionIdx?.(0);
         setExpandedOption(0);
+    setActiveFilter('all');
+    setShowAllOptions(false);
+    setOpenVariantGroup(null);
       }
       return;
     }
@@ -851,17 +872,85 @@ export default function RouteNavigator({
                 Prueba ajustando el origen o destino sobre una vía principal.
               </p>
             </div>
-          ) : (
+          ) : (() => {
+            const availableFilters = getAvailableFilters(options);
+            const filteredEntries = filterOptionsByCategory(options, activeFilter);
+            const visibleEntries = showAllOptions
+              ? filteredEntries
+              : filteredEntries.slice(0, INITIAL_NAV_LIMIT);
+            const hiddenCount = Math.max(0, filteredEntries.length - visibleEntries.length);
+
+            return (
             <div>
-              <div className="rq-section-label mb-2 px-0.5">
-                {options.length} {options.length === 1 ? 'opción encontrada' : 'opciones encontradas'}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, padding: '0 2px' }}>
+                <div className="rq-section-label m-0">
+                  {options.length} {options.length === 1 ? 'opción encontrada' : 'opciones encontradas'}
+                </div>
+                {activeFilter !== 'all' && (
+                  <span className="font-mono tabular-nums" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                    Mostrando {filteredEntries.length}
+                  </span>
+                )}
               </div>
 
+              {availableFilters.length > 0 && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    overflowX: 'auto',
+                    scrollbarWidth: 'none',
+                    paddingBottom: 2,
+                    marginBottom: 9,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {availableFilters.map((f) => {
+                    const isActive = activeFilter === f.id;
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => {
+                          fxTap();
+                          setActiveFilter(f.id);
+                          setShowAllOptions(false);
+                        }}
+                        className="rq-pressable"
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: 999,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          flexShrink: 0,
+                          cursor: 'pointer',
+                          border: `1px solid ${isActive ? 'var(--brand)' : 'var(--border-color)'}`,
+                          background: isActive ? 'var(--brand)' : 'var(--bg-card)',
+                          color: isActive ? 'var(--brand-ink)' : 'var(--text-secondary)',
+                        }}
+                      >
+                        {f.label} <span className="tabular-nums" style={{ opacity: 0.78 }}>{f.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {options.map((opt, idx) => {
+                {visibleEntries.map(({ opt, originalIdx: idx }, posIdx) => {
                   const isSelected = selectedOptionIdx === idx;
                   const isExpanded = expandedOption === idx;
                   const routeCol = opt.route.color || '#FFC21A';
+                  const routeCat = getRouteCategory(opt);
+                  const boardInfo = describeBoardWalk(opt.boardPoint?.walkDistance, opt.boardPoint?.walkMinutes);
+                  const alightInfo = describeAlightWalk(opt.alightPoint?.walkDistance, opt.alightPoint?.walkMinutes);
+                  const groupedVariants = Array.isArray(opt.groupedVariants) ? opt.groupedVariants : [];
+                  const isGroupOpen = openVariantGroup === idx;
+                  const segWalk1 = opt.boardPoint?.walkDistance < 45 ? 10 : Math.max(14, Math.min(26, (opt.boardPoint?.walkMinutes || 1) * 3));
+                  const segBus = Math.max(46, (opt.busMinutes || 5) * 3);
+                  const segWalk2 = opt.alightPoint?.walkDistance < 45 ? 10 : Math.max(14, Math.min(26, (opt.alightPoint?.walkMinutes || 1) * 3));
+
                   return (
                     <Motion.div
                       key={`${idx}-${opt.route?._id || opt.route?.codigo || ''}`}
@@ -871,25 +960,9 @@ export default function RouteNavigator({
                         type: 'spring',
                         stiffness: 360,
                         damping: 24,
-                        delay: Math.min(idx * 0.07, 0.28),
+                        delay: Math.min(posIdx * 0.05, 0.24),
                       }}
-                      whileTap={{ scale: 0.985 }}
                     >
-                      <button
-                        id={`route-option-${idx}`}
-                        onClick={() => {
-                          onSelectOptionIdx?.(idx);
-                          setExpandedOption(isExpanded ? null : idx);
-                        }}
-                        style={{
-                          width: '100%',
-                          background: 'none',
-                          border: 'none',
-                          padding: 0,
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                        }}
-                      >
                       <div
                         className="rq-card"
                         style={{
@@ -905,154 +978,289 @@ export default function RouteNavigator({
                         <div style={{ height: 3, background: isSelected ? routeCol : 'transparent' }} />
 
                         <div style={{ padding: '11px 12px' }}>
-                          {/* Etiquetas + tiempo protagonista */}
-                          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              {(opt.isOptimal || opt.isTransfer || opt.transfer?.sistemasNoIntegrados) && (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginBottom: 6 }}>
-                                  {opt.isOptimal && (
-                                    <span
-                                      className="font-mono"
-                                      style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: 4,
-                                        padding: '2px 7px',
-                                        borderRadius: 5,
-                                        background: 'var(--brand)',
-                                        color: 'var(--brand-ink)',
-                                        fontSize: 9.5,
-                                        fontWeight: 700,
-                                        textTransform: 'uppercase',
-                                      }}
-                                    >
-                                      <Star size={9} fill="currentColor" /> Óptima
-                                    </span>
-                                  )}
-                                  {opt.isTransfer && (
-                                    <span
-                                      className="font-mono"
-                                      style={{
-                                        padding: '2px 7px',
-                                        borderRadius: 5,
-                                        background: 'var(--caribe-soft)',
-                                        color: 'var(--caribe)',
-                                        fontSize: 9.5,
-                                        fontWeight: 700,
-                                        textTransform: 'uppercase',
-                                      }}
-                                    >
-                                      1 transbordo
-                                    </span>
-                                  )}
-                                  {opt.transfer?.sistemasNoIntegrados && (
-                                    <span
-                                      className="font-mono"
-                                      style={{
-                                        padding: '2px 7px',
-                                        borderRadius: 5,
-                                        background: 'var(--brand-soft)',
-                                        color: 'var(--fare-fg)',
-                                        fontSize: 9.5,
-                                        fontWeight: 700,
-                                      }}
-                                    >
-                                      2 pasajes
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                {opt.route.codigo && (
-                                  <span className="transit-code">{opt.route.codigo}</span>
-                                )}
-                                <p
-                                  className="font-display"
-                                  style={{
-                                    fontSize: 13.5,
-                                    fontWeight: 700,
-                                    color: 'var(--text-primary)',
-                                    margin: 0,
-                                    lineHeight: 1.25,
-                                  }}
-                                >
-                                  {opt.isTransfer && opt.transfer?.secondRoute
-                                    ? `${opt.route.name || opt.route.nombre} → ${
-                                        opt.transfer.secondRoute.codigo ? `[${opt.transfer.secondRoute.codigo}] ` : ''
-                                      }${opt.transfer.secondRoute.name}`
-                                    : opt.route.name || opt.route.nombre}
-                                </p>
-                              </div>
-
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                                <span style={{ fontSize: 11, fontWeight: 600, color: routeCol }}>
-                                  {opt.isTransfer && opt.transfer?.secondRoute
-                                    ? `${opt.route.company || opt.route.operador} + ${opt.transfer.secondRoute.company}`
-                                    : opt.route.company || opt.route.operador}
-                                </span>
-                                <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>·</span>
-                                <span
-                                  className="font-mono"
-                                  style={{
-                                    fontSize: 9.5,
-                                    fontWeight: 700,
-                                    textTransform: 'uppercase',
-                                    color: opt.direction === 'ida' ? 'var(--mangle)' : 'var(--carnaval)',
-                                  }}
-                                >
-                                  {opt.direction === 'ida' ? 'Ida' : 'Vuelta'}
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* Bloque derecho: tiempo protagonista + tarifa */}
-                            <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                              <div
-                                className="tabular-nums"
-                                style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}
-                              >
-                                ~{opt.totalMinutes}
-                                <span style={{ fontSize: 10.5, fontWeight: 500, color: 'var(--text-muted)', marginLeft: 2 }}>
-                                  min
-                                </span>
-                              </div>
-                              <div
-                                className="tabular-nums"
-                                style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--fare-fg)', marginTop: 4 }}
-                                title={getTodayBarranquillaFare().label}
-                              >
-                                {formatCop(
-                                  opt.isTransfer
-                                    ? (opt.route.fare || getEffectiveRouteFare(opt.route))
-                                    : getEffectiveRouteFare(opt.route)
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Tira resumida de tramos */}
-                          <div
+                          <button
+                            type="button"
+                            id={`route-option-${idx}`}
+                            onClick={() => {
+                              fxTap();
+                              onSelectOptionIdx?.(idx);
+                              setExpandedOption(isExpanded ? null : idx);
+                            }}
                             style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: 8,
-                              marginTop: 9,
-                              padding: '6px 9px',
-                              borderRadius: 7,
-                              background: 'var(--bg-surface)',
-                              border: '1px solid var(--border-color)',
+                              width: '100%',
+                              background: 'none',
+                              border: 'none',
+                              padding: 0,
+                              cursor: 'pointer',
+                              textAlign: 'left',
                             }}
                           >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-secondary)' }}>
-                              <Footprints size={12} color="var(--caribe)" />
-                              <span className="tabular-nums">{opt.totalWalkMinutes} min a pie</span>
+                            {/* Etiquetas + tiempo protagonista */}
+                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                {(opt.isOptimal || opt.isTransfer || opt.transfer?.sistemasNoIntegrados || routeCat === 'masivo' || routeCat === 'intermunicipal') && (
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginBottom: 6 }}>
+                                    {opt.isOptimal && (
+                                      <span
+                                        className="font-mono"
+                                        style={{
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: 4,
+                                          padding: '2px 7px',
+                                          borderRadius: 5,
+                                          background: 'var(--brand)',
+                                          color: 'var(--brand-ink)',
+                                          fontSize: 9.5,
+                                          fontWeight: 700,
+                                          textTransform: 'uppercase',
+                                        }}
+                                      >
+                                        <Star size={9} fill="currentColor" /> Óptima
+                                      </span>
+                                    )}
+                                    {routeCat === 'masivo' && (
+                                      <span
+                                        className="font-mono"
+                                        style={{
+                                          padding: '2px 7px',
+                                          borderRadius: 5,
+                                          background: 'var(--caribe-soft)',
+                                          color: 'var(--caribe)',
+                                          fontSize: 9.5,
+                                          fontWeight: 700,
+                                          textTransform: 'uppercase',
+                                        }}
+                                      >
+                                        Transmetro
+                                      </span>
+                                    )}
+                                    {routeCat === 'intermunicipal' && (
+                                      <span
+                                        className="font-mono"
+                                        style={{
+                                          padding: '2px 7px',
+                                          borderRadius: 5,
+                                          background: 'var(--brand-soft)',
+                                          color: 'var(--fare-fg)',
+                                          fontSize: 9.5,
+                                          fontWeight: 700,
+                                        }}
+                                      >
+                                        Intermunicipal · menor frec.
+                                      </span>
+                                    )}
+                                    {opt.isTransfer && (
+                                      <span
+                                        className="font-mono"
+                                        style={{
+                                          padding: '2px 7px',
+                                          borderRadius: 5,
+                                          background: 'var(--caribe-soft)',
+                                          color: 'var(--caribe)',
+                                          fontSize: 9.5,
+                                          fontWeight: 700,
+                                          textTransform: 'uppercase',
+                                        }}
+                                      >
+                                        1 transbordo
+                                      </span>
+                                    )}
+                                    {opt.transfer?.sistemasNoIntegrados && (
+                                      <span
+                                        className="font-mono"
+                                        style={{
+                                          padding: '2px 7px',
+                                          borderRadius: 5,
+                                          background: 'var(--brand-soft)',
+                                          color: 'var(--fare-fg)',
+                                          fontSize: 9.5,
+                                          fontWeight: 700,
+                                        }}
+                                      >
+                                        2 pasajes
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                  {opt.route.codigo && (
+                                    <span className="transit-code">{opt.route.codigo}</span>
+                                  )}
+                                  <p
+                                    className="font-display"
+                                    style={{
+                                      fontSize: 13.5,
+                                      fontWeight: 700,
+                                      color: 'var(--text-primary)',
+                                      margin: 0,
+                                      lineHeight: 1.25,
+                                    }}
+                                  >
+                                    {opt.isTransfer && opt.transfer?.secondRoute
+                                      ? `${opt.route.name || opt.route.nombre} → ${
+                                          opt.transfer.secondRoute.codigo ? `[${opt.transfer.secondRoute.codigo}] ` : ''
+                                        }${opt.transfer.secondRoute.name}`
+                                      : opt.route.name || opt.route.nombre}
+                                  </p>
+                                </div>
+
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                                  <span style={{ fontSize: 11, fontWeight: 600, color: routeCol }}>
+                                    {opt.isTransfer && opt.transfer?.secondRoute
+                                      ? `${opt.route.company || opt.route.operador} + ${opt.transfer.secondRoute.company}`
+                                      : opt.route.company || opt.route.operador}
+                                  </span>
+                                  <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>·</span>
+                                  <span
+                                    className="font-mono"
+                                    style={{
+                                      fontSize: 9.5,
+                                      fontWeight: 700,
+                                      textTransform: 'uppercase',
+                                      color: opt.direction === 'ida' ? 'var(--mangle)' : 'var(--carnaval)',
+                                    }}
+                                  >
+                                    {opt.direction === 'ida' ? 'Ida' : 'Vuelta'}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Bloque derecho: tiempo protagonista + tarifa */}
+                              <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                                <div
+                                  className="tabular-nums"
+                                  style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}
+                                >
+                                  ~{opt.totalMinutes}
+                                  <span style={{ fontSize: 10.5, fontWeight: 500, color: 'var(--text-muted)', marginLeft: 2 }}>
+                                    min
+                                  </span>
+                                </div>
+                                <div
+                                  className="tabular-nums"
+                                  style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--fare-fg)', marginTop: 4 }}
+                                  title={getTodayBarranquillaFare().label}
+                                >
+                                  {formatCop(
+                                    opt.isTransfer
+                                      ? (opt.route.fare || getEffectiveRouteFare(opt.route))
+                                      : getEffectiveRouteFare(opt.route)
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                            <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                              {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                            </span>
-                          </div>
+
+                            {/* Tira de decisión clara de 3 tramos */}
+                            <div
+                              style={{
+                                marginTop: 9,
+                                padding: '7px 9px',
+                                borderRadius: 8,
+                                background: 'var(--bg-surface)',
+                                border: '1px solid var(--border-color)',
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 2, height: 3, borderRadius: 999, overflow: 'hidden', marginBottom: 6 }}>
+                                <div style={{ flex: segWalk1, height: '100%', background: boardInfo.tone, borderRadius: 999 }} />
+                                <div style={{ flex: segBus, height: '100%', background: routeCol, borderRadius: 999 }} />
+                                <div style={{ flex: segWalk2, height: '100%', background: alightInfo.tone, borderRadius: 999 }} />
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                <div
+                                  className="tabular-nums"
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    flexWrap: 'wrap',
+                                    gap: '3px 6px',
+                                    fontSize: 11,
+                                    lineHeight: 1.25,
+                                    minWidth: 0,
+                                  }}
+                                >
+                                  <span style={{ color: boardInfo.tone, fontWeight: 700 }}>{boardInfo.short}</span>
+                                  <span style={{ color: 'var(--text-muted)' }}>·</span>
+                                  <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>~{opt.busMinutes} min en bus</span>
+                                  <span style={{ color: 'var(--text-muted)' }}>·</span>
+                                  <span style={{ color: alightInfo.tone, fontWeight: 700 }}>{alightInfo.short}</span>
+                                </div>
+                                <span style={{ fontSize: 10.5, color: 'var(--text-muted)', flexShrink: 0 }}>
+                                  {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+
+                          {/* Variantes intermunicipales agrupadas */}
+                          {groupedVariants.length > 0 && (
+                            <div style={{ marginTop: 7 }}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  fxTap();
+                                  setOpenVariantGroup(isGroupOpen ? null : idx);
+                                }}
+                                style={{
+                                  width: '100%',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: 6,
+                                  padding: '5px 8px',
+                                  borderRadius: 6,
+                                  border: '1px dashed color-mix(in srgb, var(--brand) 45%, var(--border-color))',
+                                  background: 'var(--brand-soft)',
+                                  color: 'var(--fare-fg)',
+                                  fontSize: 10.5,
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  textAlign: 'left',
+                                }}
+                              >
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  +{groupedVariants.length} {groupedVariants.length === 1 ? 'ruta similar' : 'rutas similares'} de {opt.route.company} por esta vía
+                                </span>
+                                {isGroupOpen ? <ChevronUp size={12} style={{ flexShrink: 0 }} /> : <ChevronDown size={12} style={{ flexShrink: 0 }} />}
+                              </button>
+
+                              {isGroupOpen && (
+                                <div
+                                  className="animate-fade-in"
+                                  style={{
+                                    marginTop: 5,
+                                    paddingLeft: 8,
+                                    borderLeft: '2px solid color-mix(in srgb, var(--brand) 45%, transparent)',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 3,
+                                  }}
+                                >
+                                  {groupedVariants.map((variant, vIdx) => (
+                                    <div
+                                      key={`${idx}-var-${vIdx}`}
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        gap: 6,
+                                        fontSize: 10.5,
+                                        color: 'var(--text-secondary)',
+                                      }}
+                                    >
+                                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                        {variant.route.name || variant.route.nombre}
+                                      </span>
+                                      <span className="tabular-nums" style={{ flexShrink: 0, color: 'var(--text-muted)' }}>
+                                        ~{variant.totalMinutes}m
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
 
                           {/* Timeline detallado */}
                           {isExpanded && (
@@ -1068,10 +1276,10 @@ export default function RouteNavigator({
                             >
                               {[
                                 {
-                                  icon: <Footprints size={12} />,
-                                  color: 'var(--caribe)',
-                                  label: `Camina ${opt.boardPoint.walkDistance} m (~${opt.boardPoint.walkMinutes} min)`,
-                                  sub: 'Hasta el punto de abordaje',
+                                  icon: boardInfo.near ? <MapPin size={12} /> : <Footprints size={12} />,
+                                  color: boardInfo.tone,
+                                  label: boardInfo.near ? boardInfo.short : `Camina ${opt.boardPoint.walkDistance} m (~${opt.boardPoint.walkMinutes} min)`,
+                                  sub: boardInfo.near ? boardInfo.detail : 'Hasta el punto de abordaje',
                                 },
                                 {
                                   icon: <Bus size={12} />,
@@ -1100,13 +1308,10 @@ export default function RouteNavigator({
                                     ]
                                   : []),
                                 {
-                                  icon: <MapPin size={12} />,
-                                  color: 'var(--carnaval)',
-                                  label:
-                                    opt.alightPoint.walkDistance < 50
-                                      ? 'El bus pasa frente a tu destino'
-                                      : `Camina ${opt.alightPoint.walkDistance} m al destino`,
-                                  sub: opt.alightPoint.walkDistance < 50 ? 'Baja en este punto' : `~${opt.alightPoint.walkMinutes} min`,
+                                  icon: alightInfo.near ? <MapPin size={12} /> : <Footprints size={12} />,
+                                  color: alightInfo.tone,
+                                  label: alightInfo.near ? alightInfo.detail : `Camina ${opt.alightPoint.walkDistance} m al destino`,
+                                  sub: alightInfo.near ? 'Baja en este punto' : `~${opt.alightPoint.walkMinutes} min al bajar`,
                                 },
                               ].map((step, i, arr) => (
                                 <div key={i} style={{ display: 'flex', alignItems: 'stretch', gap: 10 }}>
@@ -1153,13 +1358,40 @@ export default function RouteNavigator({
                           )}
                         </div>
                       </div>
-                    </button>
                     </Motion.div>
                   );
                 })}
+
+                {filteredEntries.length > INITIAL_NAV_LIMIT && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowAllOptions((v) => !v);
+                    }}
+                    className="rq-btn-ghost rq-pressable"
+                    style={{
+                      width: '100%',
+                      padding: '9px 12px',
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {showAllOptions ? (
+                      <>
+                        <ChevronUp size={14} /> Mostrar menos
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown size={14} /> Ver {hiddenCount} {hiddenCount === 1 ? 'ruta más' : 'rutas más'}
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
-          )}
+            );
+          })()}
         </div>
       )}
 

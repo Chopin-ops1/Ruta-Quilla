@@ -20,7 +20,8 @@ const BUS_SPEED = 250; // m/min
 const WALK_WEIGHT = 2;
 const BOARD_PENALTY = 5;
 const TRANSFER_PENALTY = 8;
-const MAX_RESULTS = 5;
+const INTERMUNICIPAL_PENALTY = 6;
+const MAX_RESULTS = 25;
 
 const DEG_TO_RAD = Math.PI / 180;
 const EARTH_RADIUS_M = 6371000;
@@ -228,13 +229,67 @@ function buildRouteMeta(route, fare) {
   };
 }
 
-function computeGeneralizedCost(busDist, totalWalk, boardings, isTransfer) {
+function computeGeneralizedCost(busDist, totalWalk, boardings, isTransfer, isIntermunicipal = false) {
   return (
     busDist / BUS_SPEED +
     WALK_WEIGHT * (totalWalk / WALK_SPEED) +
     BOARD_PENALTY * boardings +
-    (isTransfer ? TRANSFER_PENALTY : 0)
+    (isTransfer ? TRANSFER_PENALTY : 0) +
+    (isIntermunicipal ? INTERMUNICIPAL_PENALTY : 0)
   );
+}
+
+/**
+ * Agrupa variantes directas intermunicipales del mismo operador y sentido cuando
+ * recorren prácticamente el mismo corredor (evita repetir 4-6 veces la misma empresa).
+ */
+function groupIntermunicipalVariants(options) {
+  const result = [];
+  const groupsByKey = new Map();
+
+  for (const opt of options) {
+    if (!opt || opt.isTransfer || !opt.route?.esIntermunicipal) {
+      result.push(opt);
+      continue;
+    }
+
+    const companyKey = String(opt.route.company || '').trim().toLowerCase();
+    const baseKey = `${companyKey}|${opt.direction}`;
+    const reps = groupsByKey.get(baseKey);
+
+    let matchedRep = null;
+    if (reps) {
+      for (const rep of reps) {
+        if (
+          Math.abs(opt.totalWalkDistance - rep.totalWalkDistance) <= 120 &&
+          Math.abs(opt.totalMinutes - rep.totalMinutes) <= 3
+        ) {
+          matchedRep = rep;
+          break;
+        }
+      }
+    }
+
+    if (matchedRep) {
+      const variant = { ...opt };
+      delete variant.isOptimal;
+      if (!Array.isArray(matchedRep.groupedVariants)) {
+        matchedRep.groupedVariants = [];
+      }
+      matchedRep.groupedVariants.push(variant);
+      matchedRep.variantCount = 1 + matchedRep.groupedVariants.length;
+    } else {
+      const entry = { ...opt };
+      result.push(entry);
+      if (!reps) {
+        groupsByKey.set(baseKey, [entry]);
+      } else {
+        reps.push(entry);
+      }
+    }
+  }
+
+  return result;
 }
 
 function passesQualityFilters(totalWalk, busDist, totalMinutes, directWalkMinutes) {
@@ -370,7 +425,7 @@ function planTrips({
       const busDist = alightPos - boardPos;
       if (busDist < MIN_BUS_DIST) continue;
 
-      const cost = computeGeneralizedCost(busDist, totalWalk, 1, false);
+      const cost = computeGeneralizedCost(busDist, totalWalk, 1, false, Boolean(route.esIntermunicipal));
       if (!bestPair || cost < bestPair.cost) {
         bestPair = { board, alight, totalWalk, busDist, cost };
       }
@@ -486,7 +541,10 @@ function planTrips({
           continue;
         }
 
-        const cost = computeGeneralizedCost(totalBusDist, totalWalk, 2, true);
+        const isInterTransfer = Boolean(
+          legA.route.esIntermunicipal || legB.route.esIntermunicipal
+        );
+        const cost = computeGeneralizedCost(totalBusDist, totalWalk, 2, true, isInterTransfer);
         if (bestDirect && cost >= bestDirect.cost) continue;
 
         const busSeg1 = sliceLineString(legA.coords, legA.boardProj, {
@@ -563,21 +621,27 @@ function planTrips({
   if (finalOptions.length === 0) return [];
 
   const bestCost = finalOptions[0].cost;
-  finalOptions = finalOptions
+  const filteredRounded = finalOptions
     .filter((opt) => opt.cost <= bestCost * 1.6 + 8)
-    .slice(0, MAX_RESULTS)
-    .map((opt, idx) => {
+    .map((opt) => {
       const roundedCost = Math.round(opt.cost * 10) / 10;
       const out = {
         ...opt,
         cost: roundedCost,
         score: roundedCost,
       };
+      delete out.isOptimal;
+      return out;
+    });
+
+  finalOptions = groupIntermunicipalVariants(filteredRounded)
+    .slice(0, MAX_RESULTS)
+    .map((opt, idx) => {
       if (idx === 0) {
-        out.isOptimal = true;
-      } else {
-        delete out.isOptimal;
+        return { ...opt, isOptimal: true };
       }
+      const out = { ...opt };
+      delete out.isOptimal;
       return out;
     });
 
@@ -597,6 +661,7 @@ module.exports = {
   WALK_WEIGHT,
   BOARD_PENALTY,
   TRANSFER_PENALTY,
+  INTERMUNICIPAL_PENALTY,
   MAX_RESULTS,
   haversineM,
   cumulativeLengths,
@@ -607,5 +672,6 @@ module.exports = {
   lineStringLength,
   findBestTransfer,
   fetchCandidateRoutes,
+  groupIntermunicipalVariants,
   planTrips,
 };
