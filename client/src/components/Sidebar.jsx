@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { mapsAPI, routesAPI } from '../services/api';
+import OperatorBadge from './OperatorBadge';
 import { getRouteLength } from '../utils/geoUtils';
 import { safeColor } from '../utils/sanitize';
 import { isNativeApp } from '../utils/platform';
@@ -152,15 +153,25 @@ function RoutePassCard({
           </div>
 
           {(showSubtitle || (showOperator && title !== route.operador)) && (
-            <p
-              className="text-[11px] truncate m-0 mt-0.5"
-              style={{ color: 'var(--text-secondary)' }}
-              title={showSubtitle ? route.descripcion : route.operador}
-            >
-              {showOperator && title !== route.operador ? route.operador : ''}
-              {showOperator && title !== route.operador && showSubtitle ? ' · ' : ''}
-              {showSubtitle ? route.descripcion : ''}
-            </p>
+            <div className="flex items-center gap-1.5 mt-1 min-w-0 flex-wrap">
+              {showOperator && title !== route.operador && (
+                <OperatorBadge
+                  company={route.operador}
+                  fallbackColor={route.color}
+                  size="xs"
+                  maxWidth={170}
+                />
+              )}
+              {showSubtitle && (
+                <span
+                  className="text-[11px] truncate min-w-0"
+                  style={{ color: 'var(--text-secondary)' }}
+                  title={route.descripcion}
+                >
+                  {route.descripcion}
+                </span>
+              )}
+            </div>
           )}
 
           <div className="flex items-center gap-1.5 mt-2 flex-wrap">
@@ -393,9 +404,14 @@ function SelectedRouteFicha({
             )}
 
             {route.operador && title !== route.operador && (
-              <p className="text-[11px] mt-1 mb-0 font-semibold" style={{ color: routeColor }}>
-                {route.operador}
-              </p>
+              <div className="mt-1.5">
+                <OperatorBadge
+                  company={route.operador}
+                  fallbackColor={routeColor}
+                  size="sm"
+                  maxWidth={220}
+                />
+              </div>
             )}
           </div>
 

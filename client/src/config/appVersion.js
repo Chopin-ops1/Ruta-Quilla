@@ -4,30 +4,30 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.6';
-export const LOCAL_ANDROID_VERSION_CODE = 33;
+export const LOCAL_APP_VERSION = '2.9.7';
+export const LOCAL_ANDROID_VERSION_CODE = 34;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
-export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.6.apk';
+export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.7.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.6 · Más rutas disponibles y tarjetas más claras',
-  summary: 'Ahora ves todas las rutas útiles de cada corredor con prioridad para buses urbanos y Transmetro, tarjetas renovadas para decidir rápido y una nueva cápsula animada al buscar.',
+  title: 'RutaQuilla 2.9.7 · Identidad visual real para cada empresa de buses',
+  summary: 'Ahora cada empresa de bus se reconoce al instante con sus colores reales en búsquedas, tarjetas, listado de rutas y mapa.',
   downloadUrl: DEFAULT_VERSIONED_APK_URL,
   publishedAt: '2026-12-22',
   highlights: [
     {
-      category: 'Rutas',
-      text: 'Priorizamos buses urbanos frecuentes y Transmetro, mostramos todas las opciones útiles del corredor y agrupamos variantes intermunicipales similares.',
-    },
-    {
       category: 'Diseño',
-      text: 'Tarjetas renovadas con barra proporcional, filtros rápidos y avisos claros de abordaje y bajada ("Pasa frente a ti", "Te deja ahí") en móvil, Android y PC.',
+      text: 'Cada empresa de bus ahora luce un distintivo elegante con sus colores reales de carrocería (incluyendo franjas bicolores y tricolores).',
     },
     {
-      category: 'Búsqueda',
-      text: 'Nueva cápsula radar animada en la barra inferior del mapa mientras se calculan tus rutas.',
+      category: 'Rutas',
+      text: 'Reconoce al instante Coolitoral, Sobusa, Alianza Sodis, Transmetro, Transmecar, Excolcar y demás operadores en búsquedas, listado y mapa.',
+    },
+    {
+      category: 'Accesibilidad',
+      text: 'Colores calibrados con alto contraste tanto en modo claro como en modo oscuro en web móvil, Android y PC.',
     },
   ],
 };

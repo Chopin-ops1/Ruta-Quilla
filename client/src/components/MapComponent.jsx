@@ -17,6 +17,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import * as maplibregl from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import OperatorBadge from './OperatorBadge';
+import { getOperatorAccentBar } from '../utils/operatorBrand';
 import {
   LocateFixed,
   Navigation,
@@ -3343,7 +3345,10 @@ export default function MapComponent({
           aria-label="Ruta seleccionada"
           style={{ '--route-color': safeColor(selectedRoute.color, '#FFC21A') }}
         >
-          <div className="selected-route-pill-accent" style={{ background: safeColor(selectedRoute.color, '#FFC21A') }} />
+          <div
+            className="selected-route-pill-accent"
+            style={{ background: getOperatorAccentBar(selectedRoute.operador, safeColor(selectedRoute.color, '#FFC21A')) }}
+          />
           <div className="selected-route-pill-body">
             <div className="selected-route-pill-top">
               <div className="selected-route-pill-title-group">
@@ -3356,13 +3361,18 @@ export default function MapComponent({
                       ? selectedRoute.nombre
                       : selectedRoute.operador}
                   </div>
-                  <div className="selected-route-pill-sub">
+                  <div className="selected-route-pill-sub" style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 2 }}>
+                    <OperatorBadge
+                      company={selectedRoute.operador}
+                      fallbackColor={safeColor(selectedRoute.color, '#FFC21A')}
+                      size="xs"
+                      maxWidth={155}
+                    />
                     {selectedRoute.descripcion &&
                     selectedRoute.descripcion !== selectedRoute.nombre
-                      ? `${selectedRoute.descripcion} · `
-                      : ''}
-                    {selectedRoute.operador}
-                    {Number(selectedRoute.distanciaKm) > 0 && ` · ${Number(selectedRoute.distanciaKm).toFixed(1)} km`}
+                      ? <span>{selectedRoute.descripcion}</span>
+                      : null}
+                    {Number(selectedRoute.distanciaKm) > 0 && <span>· {Number(selectedRoute.distanciaKm).toFixed(1)} km</span>}
                   </div>
                 </div>
               </div>

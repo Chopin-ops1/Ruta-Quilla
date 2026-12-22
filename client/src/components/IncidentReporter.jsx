@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { reportAPI, routesAPI } from '../services/api';
+import OperatorBadge from './OperatorBadge';
 
 const REPORT_TYPES = [
   { id: 'desvio',     icon: GitBranch,    label: 'Desvío de ruta',  color: '#D99B00' },
@@ -358,9 +359,13 @@ export default function IncidentReporter({
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {r.nombre}
                         </span>
-                        <span style={{ fontSize: 10, color: 'var(--text-muted)', flexShrink: 0, marginLeft: 'auto' }}>
-                          {r.operador}
-                        </span>
+                        <OperatorBadge
+                          company={r.operador}
+                          fallbackColor={r.color}
+                          size="xs"
+                          maxWidth={130}
+                          className="flex-shrink-0 ml-auto"
+                        />
                       </button>
                     ))}
                   </div>

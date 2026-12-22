@@ -28,6 +28,8 @@ import { getEffectiveRouteFare, getTodayBarranquillaFare, formatCop } from '../u
 import { fxTap } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
 import { MiniRouteJourneySvg } from './BarranquillaIllustrations';
+import OperatorBadge from './OperatorBadge';
+import { getOperatorAccentBar, getOperatorBrand } from '../utils/operatorBrand';
 import {
   getRouteCategory,
   describeBoardWalk,
@@ -182,7 +184,12 @@ function RouteResultBarContent({
         initial={{ scaleX: 0 }}
         animate={{ scaleX: 1 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        style={{ height: 3, flexShrink: 0, background: routeCol, transformOrigin: 'left center' }}
+        style={{
+          height: 3.5,
+          flexShrink: 0,
+          background: getOperatorAccentBar(selectedOpt.route.company || selectedOpt.route.operador, routeCol),
+          transformOrigin: 'left center',
+        }}
       />
 
       <div style={{ padding: '10px 12px 11px', flexShrink: 0 }}>
@@ -211,12 +218,24 @@ function RouteResultBarContent({
               </p>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 3 }}>
-              <span style={{ fontSize: 11, fontWeight: 600, color: routeCol }}>
-                {selectedOpt.isTransfer && selectedOpt.transfer?.secondRoute
-                  ? `${selectedOpt.route.company || selectedOpt.route.operador} + ${selectedOpt.transfer.secondRoute.company}`
-                  : selectedOpt.route.company || selectedOpt.route.operador}
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 4 }}>
+              <OperatorBadge
+                company={selectedOpt.route.company || selectedOpt.route.operador}
+                fallbackColor={routeCol}
+                size="sm"
+                maxWidth={195}
+              />
+              {selectedOpt.isTransfer && selectedOpt.transfer?.secondRoute && (
+                <>
+                  <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700 }}>+</span>
+                  <OperatorBadge
+                    company={selectedOpt.transfer.secondRoute.company}
+                    fallbackColor={selectedOpt.transfer.secondRoute.color}
+                    size="sm"
+                    maxWidth={155}
+                  />
+                </>
+              )}
               <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>·</span>
               <span
                 className="font-mono"
@@ -768,7 +787,7 @@ function RouteResultBarContent({
                       style={{
                         '--route-color': altCol,
                         padding: '9px 10px',
-                        borderLeft: `3px solid ${altCol}`,
+                        borderLeft: `3.5px solid ${getOperatorBrand(opt.route.company || opt.route.operador, altCol).primary}`,
                       }}
                     >
                       <button
@@ -804,9 +823,15 @@ function RouteResultBarContent({
                                 ? `${opt.route.name || opt.route.nombre} → ${opt.transfer.secondRoute.name}`
                                 : opt.route.name || opt.route.nombre}
                             </p>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginTop: 2 }}>
-                              <span style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>
-                                {opt.route.company || opt.route.operador} · {opt.direction === 'ida' ? 'Ida' : 'Vuelta'}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 3 }}>
+                              <OperatorBadge
+                                company={opt.route.company || opt.route.operador}
+                                fallbackColor={altCol}
+                                size="xs"
+                                maxWidth={165}
+                              />
+                              <span style={{ fontSize: 10, color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                · {opt.direction === 'ida' ? 'Ida' : 'Vuelta'}
                                 {opt.isTransfer ? ' · 1 transbordo' : ''}
                               </span>
                               {altCat === 'masivo' && (

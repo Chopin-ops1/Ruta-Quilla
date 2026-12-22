@@ -43,6 +43,8 @@ import {
   filterOptionsByCategory,
 } from '../utils/routeSummary';
 import RouteSearchScanner from './RouteSearchScanner';
+import OperatorBadge from './OperatorBadge';
+import { getOperatorAccentBar } from '../utils/operatorBrand';
 
 const INITIAL_NAV_LIMIT = 6;
 
@@ -975,7 +977,14 @@ export default function RouteNavigator({
                           boxShadow: isSelected ? 'var(--shadow-md)' : 'var(--shadow-sm)',
                         }}
                       >
-                        <div style={{ height: 3, background: isSelected ? routeCol : 'transparent' }} />
+                        <div
+                          style={{
+                            height: 3.5,
+                            background: isSelected
+                              ? getOperatorAccentBar(opt.route.company || opt.route.operador, routeCol)
+                              : 'transparent',
+                          }}
+                        />
 
                         <div style={{ padding: '11px 12px' }}>
                           <button
@@ -1106,12 +1115,24 @@ export default function RouteNavigator({
                                   </p>
                                 </div>
 
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                                  <span style={{ fontSize: 11, fontWeight: 600, color: routeCol }}>
-                                    {opt.isTransfer && opt.transfer?.secondRoute
-                                      ? `${opt.route.company || opt.route.operador} + ${opt.transfer.secondRoute.company}`
-                                      : opt.route.company || opt.route.operador}
-                                  </span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 5 }}>
+                                  <OperatorBadge
+                                    company={opt.route.company || opt.route.operador}
+                                    fallbackColor={routeCol}
+                                    size="sm"
+                                    maxWidth={195}
+                                  />
+                                  {opt.isTransfer && opt.transfer?.secondRoute && (
+                                    <>
+                                      <span style={{ color: 'var(--text-muted)', fontSize: 10, fontWeight: 700 }}>+</span>
+                                      <OperatorBadge
+                                        company={opt.transfer.secondRoute.company}
+                                        fallbackColor={opt.transfer.secondRoute.color}
+                                        size="sm"
+                                        maxWidth={155}
+                                      />
+                                    </>
+                                  )}
                                   <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>·</span>
                                   <span
                                     className="font-mono"
