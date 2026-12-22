@@ -145,7 +145,7 @@ function FloatingInput({
           aria-invalid={Boolean(error)}
           className="w-full bg-transparent outline-none rq-plain-input"
           style={{
-            padding: '20px 14px 8px 42px',
+            padding: '17px 14px 6px 42px',
             paddingRight: rightElement || valid ? '46px' : '14px',
             fontSize: '13.5px',
             color: 'var(--text-primary)',
@@ -158,7 +158,7 @@ function FloatingInput({
           style={{
             position: 'absolute',
             left: '42px',
-            top: isActive ? '7px' : '50%',
+            top: isActive ? '5px' : '50%',
             transform: isActive ? 'none' : 'translateY(-50%)',
             fontSize: isActive ? '10px' : '13.5px',
             color: error
@@ -737,14 +737,14 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         {!reasonData.title && isSplitView && (
           <div className="md:hidden">
             <HeroVideoBanner
-              height={128}
+              height={96}
               borderRadius="18px 18px 0 0"
               fadeTo="var(--bg-card)"
               badgeText="Barranquilla en vivo"
               showRouteTicker
               tickerPlacement="bottom-right"
               showPauseButton
-              pausePlacement="top-right"
+              pausePlacement="bottom-left"
             />
           </div>
         )}
@@ -786,12 +786,11 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         <div
           className={`relative z-10 text-center px-5 sm:px-7 ${
             !reasonData.title && !forgotStep && !resetStep && !verifyStep
-              ? 'pt-1 pb-3'
+              ? '-mt-3 pt-0 pb-2.5 md:mt-0 md:pt-6 md:pb-3'
               : reasonData.title && !forgotStep && !resetStep && !verifyStep
                 ? 'pt-4 pb-3'
                 : 'pt-6 pb-4 sm:pt-7'
           }`}
-          style={!reasonData.title && !forgotStep && !resetStep && !verifyStep ? { marginTop: -12 } : undefined}
         >
           {/* Brand or reset mark */}
           {(!reasonData.title || forgotStep || resetStep || verifyStep) && (
@@ -807,7 +806,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
               </div>
             ) : (
               <div style={{
-                display: 'inline-flex', alignItems: 'center', gap: 8, margin: '0 auto 14px',
+                display: 'inline-flex', alignItems: 'center', gap: 8, margin: '0 auto 8px',
               }}>
                 <img
                   src="/logo.png"
@@ -1124,7 +1123,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         ) : (
         <>
         {/* Mode toggle pills */}
-        <div className="px-5 pb-4 sm:px-7">
+        <div className="px-5 pb-3 sm:px-7 md:pb-4">
           <div style={{
             display: 'flex',
             background: 'var(--bg-surface)',
@@ -1175,7 +1174,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="px-5 pb-6 sm:px-7">
+        <form onSubmit={handleSubmit} className="px-5 pb-4 sm:px-7 md:pb-6">
           {/* Trampa honeypot oculta para atrapar bots automatizados */}
           <div style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, overflow: 'hidden' }} aria-hidden="true">
             <label htmlFor="rq-website-trap">Sitio web</label>
@@ -1418,7 +1417,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
 
           {/* Verificación de seguridad opcional (Login y Registro) */}
           {publicConfig?.turnstileEnabled && publicConfig?.turnstileSiteKey && (
-            <div className="mt-3 flex justify-center">
+            <div className="mt-2 flex justify-center">
               <TurnstileWidget
                 siteKey={publicConfig.turnstileSiteKey}
                 onTokenChange={setTurnstileToken}
@@ -1448,7 +1447,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
             id="submit-auth-btn"
             className={`rq-btn-primary rq-pressable ${!isSubmitting && !authSuccess && !registrationDisabled && (mode === 'login' || acceptedTerms) ? 'rq-btn-shimmer' : ''}`}
             style={{
-              width: '100%', marginTop: 16, padding: '13px 0',
+              width: '100%', marginTop: 12, padding: '11.5px 0',
               fontSize: 13.5,
               background: authSuccess ? 'var(--mangle)' : undefined,
               color: authSuccess ? '#FFFFFF' : undefined,
@@ -1468,8 +1467,8 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
 
           {/* Google OAuth (solo visible cuando Google Client ID está configurado y registro activo) */}
           {Boolean(googleClientId) && !registrationDisabled && (
-            <div style={{ marginTop: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+            <div style={{ marginTop: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                 <div style={{ flex: 1, height: 1, background: 'var(--border-color)' }} />
                 <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                   o continúa con
@@ -1541,10 +1540,10 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           )}
 
           {/* Footer with trust note and legal links */}
-          <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border-color)', textAlign: 'center' }}>
+          <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border-color)', textAlign: 'center' }}>
             <p
               style={{
-                margin: '0 0 8px',
+                margin: '0 0 6px',
                 fontSize: 10.5,
                 color: 'var(--text-muted)',
                 display: 'inline-flex',
@@ -1592,7 +1591,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
 
         {/* Columna derecha editorial (solo Web PC) */}
         {isSplitView && (
-          <div className="hidden md:block relative min-h-[540px]" style={{ borderLeft: '1px solid var(--border-color)' }}>
+          <div className="hidden md:block relative min-h-[520px]" style={{ borderLeft: '1px solid var(--border-color)' }}>
             <HeroVideoBanner
               variant="split"
               height="100%"

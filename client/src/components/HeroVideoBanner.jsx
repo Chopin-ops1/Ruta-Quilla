@@ -84,7 +84,9 @@ export default function HeroVideoBanner({
   const pausePosStyle =
     pausePlacement === 'top-right'
       ? { top: 12, right: 12 }
-      : { bottom: 14, right: 14 };
+      : pausePlacement === 'bottom-left'
+        ? { bottom: 10, left: 12 }
+        : { bottom: 14, right: 14 };
 
   const overlayGradient =
     variant === 'split'
