@@ -4,30 +4,30 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.8';
-export const LOCAL_ANDROID_VERSION_CODE = 35;
+export const LOCAL_APP_VERSION = '2.9.9';
+export const LOCAL_ANDROID_VERSION_CODE = 36;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
-export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.8.apk';
+export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.9.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.8 · Nuevo acceso renovado e identidad en Rutas',
-  summary: 'Renovamos las pantallas de inicio de sesión y registro con diseño editorial en PC, móvil y Android, y llevamos los distintivos de color real de cada empresa al catálogo de rutas.',
+  title: 'RutaQuilla 2.9.9 · Recálculo a pie inteligente y app más rápida',
+  summary: 'Si tomas otra calle caminando o te bajas en otro punto, ahora recalculamos tu ruta a pie giro a giro. Además optimizamos la app para cargar más rápido y gastar menos batería y datos.',
   downloadUrl: DEFAULT_VERSIONED_APK_URL,
-  publishedAt: '2026-12-22',
+  publishedAt: '2026-12-23',
   highlights: [
     {
-      category: 'Cuenta',
-      text: 'Nuevo inicio de sesión y registro renovado con diseño dividido en PC, video pausable de Barranquilla, validación en vivo y aviso de Bloq Mayús.',
+      category: 'Navegación',
+      text: 'Recálculo automático calle a calle cuando caminas hacia el bus o desde tu bajada hasta el destino, actualizando el mapa y las indicaciones de voz.',
     },
     {
-      category: 'Rutas',
-      text: 'Cada empresa de bus ahora muestra su distintivo y franjas de color real también en los grupos del catálogo de Rutas.',
+      category: 'Rendimiento',
+      text: 'Carga inicial mucho más rápida y desplazamiento más fluido del mapa en celular web, Android y PC.',
     },
     {
-      category: 'Diseño',
-      text: 'Mejor espaciado, confirmación visual al entrar y lectura clara en modo claro y oscuro para web móvil, Android y PC.',
+      category: 'Batería',
+      text: 'Menor consumo de batería y datos móviles al consultar el mapa en segundo plano.',
     },
   ],
 };

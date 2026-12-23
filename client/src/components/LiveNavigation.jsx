@@ -60,6 +60,8 @@ import {
   clearNativeNavTarget,
 } from '../utils/voiceGuide';
 
+const REROUTE_COOLDOWN_MS = 12000;
+
 // Phases enum
 const PHASE = {
   WALKING_TO_BOARD: 'WALKING_TO_BOARD',
@@ -223,14 +225,20 @@ export default function LiveNavigation({
   const [alightWalkSteps, setAlightWalkSteps] = useState([]);
   const [boardLabel, setBoardLabel] = useState(() => navigationOption?.boardPoint?.nearestStop?.nombre || '');
   const [alightLabel, setAlightLabel] = useState(() => navigationOption?.alightPoint?.nearestStop?.nombre || 'tu parada');
+  const [isRerouting, setIsRerouting] = useState(false);
 
   const wakeLockRef = useRef(null);
   const timerRef = useRef(null);
   const soundEnabledRef = useRef(soundEnabled);
+  const phaseRef = useRef(phase);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
   }, [soundEnabled]);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
 
   // Detection & alert state refs
   const posHistoryRef = useRef([]);
@@ -239,6 +247,10 @@ export default function LiveNavigation({
   const offBusLineCountRef = useRef(0);
   const offWalkCountRef = useRef(0);
   const lastRerouteAtRef = useRef(0);
+  const walkReqSeqRef = useRef(0);
+  const walkAbortRef = useRef(null);
+  const rerouteInFlightRef = useRef(false);
+  const announceFirstStepOnLoadRef = useRef(false);
   const preAnnouncedStepsRef = useRef(new Set());
   const firedAlightThresholdsRef = useRef(new Set());
   const lastAlightDistRef = useRef(Infinity);
@@ -266,12 +278,19 @@ export default function LiveNavigation({
     return first;
   }, [navigationOption, isTransfer]);
 
-  // Wake lock on mount + cleanup native target / speech on unmount
+  // Wake lock on mount + cleanup native target / speech / pending walk on unmount
   useEffect(() => {
     requestWakeLock().then((lock) => {
       wakeLockRef.current = lock;
     });
     return () => {
+      if (walkAbortRef.current) {
+        try {
+          walkAbortRef.current.abort();
+        } catch { /* ignore */ }
+        walkAbortRef.current = null;
+      }
+      rerouteInFlightRef.current = false;
       clearNativeNavTarget();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {
@@ -382,6 +401,8 @@ export default function LiveNavigation({
     onNavStateChange({
       phase,
       walkCoords: hasActiveWalk ? walkGuide.coords : [],
+      walkDistance: hasActiveWalk ? walkGuide.distance : null,
+      isRerouting: hasActiveWalk ? isRerouting : false,
       activeStep,
       targetPoint,
     });
@@ -389,6 +410,7 @@ export default function LiveNavigation({
     onNavStateChange,
     phase,
     walkGuide,
+    isRerouting,
     nextStepIdx,
     boardLat,
     boardLng,
@@ -408,10 +430,23 @@ export default function LiveNavigation({
 
   // Fetch walking route with turn-by-turn steps when entering WALKING_TO_BOARD or WALKING_TO_DEST
   useEffect(() => {
-    if (phase !== PHASE.WALKING_TO_BOARD && phase !== PHASE.WALKING_TO_DEST) return undefined;
+    const isPedestrianPhase = phase === PHASE.WALKING_TO_BOARD || phase === PHASE.WALKING_TO_DEST;
+    if (!isPedestrianPhase) {
+      if (walkAbortRef.current) {
+        try {
+          walkAbortRef.current.abort();
+        } catch { /* ignore */ }
+        walkAbortRef.current = null;
+      }
+      rerouteInFlightRef.current = false;
+      announceFirstStepOnLoadRef.current = false;
+      setIsRerouting(false);
+      return undefined;
+    }
 
     let cancelled = false;
-    const isToBoard = phase === PHASE.WALKING_TO_BOARD;
+    const targetPhase = phase;
+    const isToBoard = targetPhase === PHASE.WALKING_TO_BOARD;
     const toLat = isToBoard ? boardLat : destination?.lat;
     const toLng = isToBoard ? boardLng : destination?.lng;
     const fromLat = userPosition?.lat ?? (isToBoard ? origin?.lat : alightLat);
@@ -421,10 +456,30 @@ export default function LiveNavigation({
       return undefined;
     }
 
+    const reqSeq = ++walkReqSeqRef.current;
+    if (walkAbortRef.current) {
+      try {
+        walkAbortRef.current.abort();
+      } catch { /* ignore */ }
+    }
+    const controller = new AbortController();
+    walkAbortRef.current = controller;
+    rerouteInFlightRef.current = false;
+
     async function loadWalk() {
       try {
-        const res = await getWalkingRoute(fromLat, fromLng, toLat, toLng);
-        if (cancelled || !res) return;
+        const res = await getWalkingRoute(fromLat, fromLng, toLat, toLng, {
+          signal: controller.signal,
+        });
+        if (
+          cancelled ||
+          !res ||
+          reqSeq !== walkReqSeqRef.current ||
+          controller.signal.aborted ||
+          phaseRef.current !== targetPhase
+        ) {
+          return;
+        }
         preAnnouncedStepsRef.current = new Set();
         offWalkCountRef.current = 0;
         setNextStepIdx(0);
@@ -432,25 +487,44 @@ export default function LiveNavigation({
           coords: res.coordinates || [],
           steps: res.steps || [],
           distance: res.distance ?? null,
-          phaseKey: phase,
+          phaseKey: targetPhase,
         });
+        const steps = res.steps || [];
         prefetchSpeech([
-          ...(res.steps || []).map((s) => s.verbal || s.instruction),
-          ...(res.steps || []).slice(0, 4).map((s) => `En 50 metros, ${lowerFirst(s.instruction)}`),
+          ...steps.map((s) => s.verbal || s.instruction),
+          ...steps.slice(0, 4).map((s) => `En 50 metros, ${lowerFirst(s.instruction)}`),
         ]);
         if (isToBoard && Number.isFinite(res.distance)) {
           setBoardWalkRealDist(Math.round(res.distance));
         } else if (!isToBoard && Number.isFinite(res.distance)) {
           setDestWalkRealDist(Math.round(res.distance));
         }
+        if (announceFirstStepOnLoadRef.current) {
+          announceFirstStepOnLoadRef.current = false;
+          const firstStep = steps[0];
+          if (soundEnabledRef.current && firstStep) {
+            speak(firstStep.verbal || firstStep.instruction);
+          }
+        }
       } catch (err) {
-        console.warn('Walk guide fetch error:', err?.message || err);
+        if (!controller.signal.aborted) {
+          console.warn('Walk guide fetch error:', err?.message || err);
+        }
+      } finally {
+        if (reqSeq === walkReqSeqRef.current) {
+          walkAbortRef.current = null;
+          setIsRerouting(false);
+        }
       }
     }
 
     loadWalk();
     return () => {
       cancelled = true;
+      if (walkAbortRef.current === controller) {
+        controller.abort();
+        walkAbortRef.current = null;
+      }
     };
   }, [phase, boardLat, boardLng, alightLat, alightLng, origin?.lat, origin?.lng, destination?.lat, destination?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -514,7 +588,19 @@ export default function LiveNavigation({
   const enterWalkingToDest = useCallback(
     (currentDistToDest) => {
       clearNativeNavTarget();
+      const dFromAlight =
+        userPosition && Number.isFinite(alightLat) && Number.isFinite(alightLng)
+          ? haversineM(userPosition.lat, userPosition.lng, alightLat, alightLng)
+          : 0;
+      const alightedOffStop = dFromAlight > 40 || missedStopFiredRef.current;
+      announceFirstStepOnLoadRef.current = alightedOffStop;
       setPhase(PHASE.WALKING_TO_DEST);
+      if (alightedOffStop) {
+        if (soundEnabledRef.current) {
+          speak('Bajaste del bus. Calculando la mejor ruta a pie desde tu ubicación.', { interrupt: true });
+        }
+        return;
+      }
       const distNum = Number.isFinite(currentDistToDest)
         ? Math.round(currentDistToDest)
         : destWalkRealDist ?? navigationOption?.alightPoint?.walkDistance;
@@ -524,7 +610,7 @@ export default function LiveNavigation({
         speak(`Bajaste del bus.${stepClause}${distClause}`, { interrupt: true });
       }
     },
-    [alightFirstWalkStep, destWalkRealDist, navigationOption]
+    [alightFirstWalkStep, alightLat, alightLng, destWalkRealDist, navigationOption, userPosition]
   );
 
   // Derived along-route distances for UI & navigation engine
@@ -617,8 +703,9 @@ export default function LiveNavigation({
       busProj,
     } = distances;
 
-    // 1) Turn-by-turn walking guidance & off-route rerouting
-    if (phase === PHASE.WALKING_TO_BOARD || phase === PHASE.WALKING_TO_DEST) {
+    // 1) Turn-by-turn walking guidance & off-route rerouting (ONLY on pedestrian phases, NEVER on bus)
+    const isPedestrianPhase = phase === PHASE.WALKING_TO_BOARD || phase === PHASE.WALKING_TO_DEST;
+    if (isPedestrianPhase) {
       if (walkGuide.phaseKey === phase && walkGuide.steps.length > 0 && nextStepIdx < walkGuide.steps.length) {
         const currentStep = walkGuide.steps[nextStepIdx];
         const dStep = haversineM(userPosition.lat, userPosition.lng, currentStep.lat, currentStep.lng);
@@ -638,32 +725,89 @@ export default function LiveNavigation({
         }
       }
 
-      if (walkProj && walkProj.distToLine > 40) {
+      const accuracy = Number(userPosition.accuracy);
+      const hasReliableAccuracy = !Number.isFinite(accuracy) || accuracy <= 50;
+      const offRouteThresholdM = Math.max(30, Math.min(55, (Number.isFinite(accuracy) ? accuracy : 0) * 1.2));
+      const requiredOffReadings = Number.isFinite(accuracy) && accuracy > 30 ? 3 : 2;
+
+      if (hasReliableAccuracy && walkProj && walkProj.distToLine > offRouteThresholdM) {
         offWalkCountRef.current += 1;
-        const nowMs = Date.now();
-        if (offWalkCountRef.current >= 2 && nowMs - lastRerouteAtRef.current >= 20000) {
+        const nowMsReroute = Date.now();
+        if (
+          offWalkCountRef.current >= requiredOffReadings &&
+          !rerouteInFlightRef.current &&
+          nowMsReroute - lastRerouteAtRef.current >= REROUTE_COOLDOWN_MS
+        ) {
           offWalkCountRef.current = 0;
-          lastRerouteAtRef.current = nowMs;
-          const targetLat = phase === PHASE.WALKING_TO_BOARD ? boardLat : destination.lat;
-          const targetLng = phase === PHASE.WALKING_TO_BOARD ? boardLng : destination.lng;
+          lastRerouteAtRef.current = nowMsReroute;
+          rerouteInFlightRef.current = true;
+          const targetPhase = phase;
+          const targetLat = targetPhase === PHASE.WALKING_TO_BOARD ? boardLat : destination?.lat;
+          const targetLng = targetPhase === PHASE.WALKING_TO_BOARD ? boardLng : destination?.lng;
+          const reqSeq = ++walkReqSeqRef.current;
+          if (walkAbortRef.current) {
+            try {
+              walkAbortRef.current.abort();
+            } catch { /* ignore */ }
+          }
+          const controller = new AbortController();
+          walkAbortRef.current = controller;
+          queueMicrotask(() => {
+            if (phaseRef.current === targetPhase && reqSeq === walkReqSeqRef.current) {
+              setIsRerouting(true);
+            }
+          });
           if (soundEnabledRef.current) {
             speak('Recalculando tu ruta a pie.', { clipKey: 'rerouting' });
           }
-          getWalkingRoute(userPosition.lat, userPosition.lng, targetLat, targetLng)
+          getWalkingRoute(userPosition.lat, userPosition.lng, targetLat, targetLng, {
+            signal: controller.signal,
+            bypassCache: true,
+          })
             .then((res) => {
-              if (!res) return;
+              if (
+                !res ||
+                reqSeq !== walkReqSeqRef.current ||
+                controller.signal.aborted ||
+                phaseRef.current !== targetPhase
+              ) {
+                return;
+              }
               preAnnouncedStepsRef.current = new Set();
               setNextStepIdx(0);
               setWalkGuide({
                 coords: res.coordinates || [],
                 steps: res.steps || [],
                 distance: res.distance ?? null,
-                phaseKey: phase,
+                phaseKey: targetPhase,
               });
+              const newSteps = res.steps || [];
+              prefetchSpeech([
+                ...newSteps.slice(0, 5).map((s) => s.verbal || s.instruction),
+                ...newSteps.slice(0, 3).map((s) => `En 50 metros, ${lowerFirst(s.instruction)}`),
+              ]);
+              if (Number.isFinite(res.distance)) {
+                if (targetPhase === PHASE.WALKING_TO_BOARD) {
+                  setBoardWalkRealDist(Math.round(res.distance));
+                } else {
+                  setDestWalkRealDist(Math.round(res.distance));
+                }
+              }
+              const firstStep = newSteps[0];
+              if (soundEnabledRef.current && firstStep) {
+                speak(firstStep.verbal || firstStep.instruction);
+              }
             })
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => {
+              if (reqSeq === walkReqSeqRef.current) {
+                rerouteInFlightRef.current = false;
+                walkAbortRef.current = null;
+                setIsRerouting(false);
+              }
+            });
         }
-      } else {
+      } else if (hasReliableAccuracy) {
         offWalkCountRef.current = 0;
       }
     }
@@ -853,7 +997,19 @@ export default function LiveNavigation({
   const handleConfirmAlighted = () => {
     fxTap();
     clearNativeNavTarget();
+    const dFromAlight =
+      userPosition && Number.isFinite(alightLat) && Number.isFinite(alightLng)
+        ? haversineM(userPosition.lat, userPosition.lng, alightLat, alightLng)
+        : 0;
+    const alightedOffStop = dFromAlight > 40 || missedStopFiredRef.current;
+    announceFirstStepOnLoadRef.current = alightedOffStop;
     setPhase(PHASE.WALKING_TO_DEST);
+    if (alightedOffStop) {
+      if (soundEnabled) {
+        speak('Bajaste del bus. Calculando la mejor ruta a pie desde tu ubicación.', { interrupt: true });
+      }
+      return;
+    }
     const distNum = Number.isFinite(distToDest)
       ? Math.round(distToDest)
       : destWalkRealDist ?? navigationOption?.alightPoint?.walkDistance;
@@ -1553,7 +1709,7 @@ export default function LiveNavigation({
 
               {/* Bloque central de maniobra */}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, rowGap: 2, marginBottom: 2 }}>
                   <span
                     className="font-mono"
                     style={{
@@ -1591,6 +1747,22 @@ export default function LiveNavigation({
                       }}
                     >
                       {config.heroMetric}
+                    </span>
+                  )}
+                  {isRerouting && (phase === PHASE.WALKING_TO_BOARD || phase === PHASE.WALKING_TO_DEST) && (
+                    <span
+                      className="font-mono"
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: 700,
+                        padding: '1px 6px',
+                        borderRadius: 5,
+                        background: 'rgba(255, 255, 255, 0.22)',
+                        color: config.gantryInk,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Recalculando...
                     </span>
                   )}
                 </div>

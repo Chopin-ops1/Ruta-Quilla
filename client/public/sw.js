@@ -1,5 +1,6 @@
-const SHELL_CACHE = 'rutaquilla-shell-v4';
-const API_CACHE = 'rutaquilla-api-v4';
+const SHELL_CACHE = 'rutaquilla-shell-v5';
+const API_CACHE = 'rutaquilla-api-v5';
+const ASSETS_CACHE = 'rutaquilla-assets-v5';
 const SHELL_ASSETS = ['/', '/logo.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -14,7 +15,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== SHELL_CACHE && key !== API_CACHE)
+          .filter((key) => key !== SHELL_CACHE && key !== API_CACHE && key !== ASSETS_CACHE)
           .map((key) => caches.delete(key))
       )
     )
@@ -30,6 +31,24 @@ self.addEventListener('fetch', (event) => {
 
   // Only handle same-origin requests; pass through external tile/routing/geocoding hosts
   if (url.origin !== self.location.origin) return;
+
+  // Cache-first for immutable hashed Vite assets
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.open(ASSETS_CACHE).then((cache) =>
+        cache.match(request).then((cached) => {
+          if (cached) return cached;
+          return fetch(request).then((res) => {
+            if (res.ok) {
+              cache.put(request, res.clone()).catch(() => {});
+            }
+            return res;
+          });
+        })
+      )
+    );
+    return;
+  }
 
   // Network-first with cache fallback ONLY for public GET /api/routes and /api/maps/transmetro-stops
   if (url.pathname === '/api/routes' || url.pathname === '/api/maps/transmetro-stops') {

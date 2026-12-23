@@ -28,11 +28,6 @@ import { reverseGeocode } from './services/routingService';
 import { isNativeApp, isAndroidPlatform } from './utils/platform';
 import { fxRouteFound, fxPinDrop } from './utils/soundAndHaptics';
 import { requestNavAlertPermission } from './utils/voiceGuide';
-import UpdateChangelogModal from './components/UpdateChangelogModal';
-import AndroidInstallGuideModal, {
-  shouldSkipInstallGuide,
-  triggerApkDownload,
-} from './components/AndroidInstallGuideModal';
 import AndroidAppInviteBanner from './components/AndroidAppInviteBanner';
 import {
   LOCAL_APP_VERSION,
@@ -46,31 +41,60 @@ import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import MapComponent from './components/MapComponent';
 import GPSTracker from './components/GPSTracker';
-import LoginModal from './components/LoginModal';
-import AndroidAuthScreen from './components/AndroidAuthScreen';
-import LegalPages from './components/LegalPages';
 import StorageNotice from './components/StorageNotice';
 import MapQuickBar from './components/MapQuickBar';
 import RouteResultBar from './components/RouteResultBar';
-import IncidentReporter from './components/IncidentReporter';
-import CommunityHub from './components/CommunityHub';
 import ReportActionPanel from './components/ReportActionPanel';
-import LiveNavigation from './components/LiveNavigation';
-import RiskZoneModal from './components/RiskZoneModal';
-import FaqModal from './components/FaqModal';
-import DonationModal from './components/DonationModal';
-import DailyCommunityModal from './components/DailyCommunityModal';
-import AccountDeleteModal from './components/AccountDeleteModal';
-import ProfileModal from './components/ProfileModal';
-import OnboardingTour from './components/OnboardingTour';
 import TransitSplashLoader from './components/TransitSplashLoader';
 import {
   hasCompletedOnboarding,
   markOnboardingDone,
 } from './utils/onboarding';
 
-// Lazy load AdminPanel — only downloaded when admin navigates to /admin
+// Lazy-loaded screens and secondary modals (keeps initial Web/Android bundle lean)
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
+const UpdateChangelogModal = lazy(() => import('./components/UpdateChangelogModal'));
+const AndroidInstallGuideModal = lazy(() => import('./components/AndroidInstallGuideModal'));
+const LoginModal = lazy(() => import('./components/LoginModal'));
+const AndroidAuthScreen = lazy(() => import('./components/AndroidAuthScreen'));
+const LegalPages = lazy(() => import('./components/LegalPages'));
+const IncidentReporter = lazy(() => import('./components/IncidentReporter'));
+const CommunityHub = lazy(() => import('./components/CommunityHub'));
+const LiveNavigation = lazy(() => import('./components/LiveNavigation'));
+const RiskZoneModal = lazy(() => import('./components/RiskZoneModal'));
+const FaqModal = lazy(() => import('./components/FaqModal'));
+const DonationModal = lazy(() => import('./components/DonationModal'));
+const DailyCommunityModal = lazy(() => import('./components/DailyCommunityModal'));
+const AccountDeleteModal = lazy(() => import('./components/AccountDeleteModal'));
+const ProfileModal = lazy(() => import('./components/ProfileModal'));
+const OnboardingTour = lazy(() => import('./components/OnboardingTour'));
+
+const INSTALL_GUIDE_SKIP_KEY = 'rutaquilla_skip_install_guide_v1';
+
+function shouldSkipInstallGuide() {
+  try {
+    return localStorage.getItem(INSTALL_GUIDE_SKIP_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function triggerApkDownload(url = DEFAULT_APK_DOWNLOAD_URL) {
+  mapsAPI.trackEvent('apk_download');
+  try {
+    const a = document.createElement('a');
+    a.href = url || DEFAULT_APK_DOWNLOAD_URL;
+    a.setAttribute('download', 'RutaQuilla.apk');
+    a.rel = 'noopener noreferrer';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } catch {
+    window.open(url || DEFAULT_APK_DOWNLOAD_URL, '_blank', 'noopener,noreferrer');
+  }
+}
+
 const NativeSystemBars = registerPlugin('NativeSystemBars');
 
 export default function App() {
@@ -162,6 +186,10 @@ export default function App() {
   // ---- GPS capture state ----
   const [isCapturing, setIsCapturing] = useState(false);
   const [userPosition, setUserPosition] = useState(null);
+  const userPositionRef = useRef(null);
+  useEffect(() => {
+    userPositionRef.current = userPosition;
+  }, [userPosition]);
   const [gpsTrack, setGpsTrack] = useState([]);
 
   // ---- Community state ----
@@ -643,9 +671,10 @@ export default function App() {
       (err) => console.log('📍 Ambient GPS:', err.message),
       {
         maxAccuracy: 100,
-        minInterval: 3000,
-        minDistanceMeters: 5,
-        enableHighAccuracy: true,
+        minInterval: 10000,
+        minDistanceMeters: 15,
+        maximumAge: 10000,
+        enableHighAccuracy: false,
       }
     );
 
@@ -836,16 +865,21 @@ export default function App() {
   // Load active reports (incidents on the map)
   const loadActiveReports = useCallback(async () => {
     try {
-      const lat = userPosition?.lat || 10.9685;
-      const lng = userPosition?.lng || -74.7813;
+      const pos = userPositionRef.current;
+      const lat = pos?.lat || 10.9685;
+      const lng = pos?.lng || -74.7813;
       const res = await reportAPI.getActive(lat, lng, 8000);
       setActiveReports(res.data || []);
     } catch (e) { console.warn('Reports load error:', e); }
-  }, [userPosition]);
+  }, []);
 
   useEffect(() => {
     loadActiveReports();
-    const interval = setInterval(loadActiveReports, 60000); // Refresh every 1 min
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        loadActiveReports();
+      }
+    }, 60000); // Refresh every 1 min while tab is visible
     return () => clearInterval(interval);
   }, [loadActiveReports]);
 
@@ -1129,21 +1163,32 @@ export default function App() {
   if (nativeApp && !isAuthenticated) {
     return (
       <div className="w-full h-full" style={{ background: 'var(--bg-dark)' }}>
-        <AndroidAuthScreen onShowLegal={setShowLegal} />
-        {showLegal && (
-          <LegalPages
-            page={showLegal}
-            onClose={() => setShowLegal(null)}
-            onNavigate={setShowLegal}
+        <Suspense
+          fallback={
+            <TransitSplashLoader
+              variant="session"
+              showLogo
+              title="RutaQuilla"
+              subtitle="Preparando tu sesión..."
+            />
+          }
+        >
+          <AndroidAuthScreen onShowLegal={setShowLegal} />
+          {showLegal && (
+            <LegalPages
+              page={showLegal}
+              onClose={() => setShowLegal(null)}
+              onNavigate={setShowLegal}
+            />
+          )}
+          <UpdateChangelogModal
+            isOpen={releaseModal.open && releaseModal.mode === 'update'}
+            mode="update"
+            release={activeRelease}
+            installedVersion={installedVersionInfo.versionName}
+            onClose={handleCloseReleaseModal}
           />
-        )}
-        <UpdateChangelogModal
-          isOpen={releaseModal.open && releaseModal.mode === 'update'}
-          mode="update"
-          release={activeRelease}
-          installedVersion={installedVersionInfo.versionName}
-          onClose={handleCloseReleaseModal}
-        />
+        </Suspense>
       </div>
     );
   }
@@ -1439,20 +1484,24 @@ export default function App() {
         onCloseConfigModal={() => setShowCaptureConfig(false)}
       />
 
-      <LoginModal
-        isOpen={showLogin}
-        onClose={handleCloseLogin}
-        reason={loginReason}
-        onShowLegal={setShowLegal}
-      />
+      <Suspense fallback={null}>
+        {showLogin && (
+          <LoginModal
+            isOpen={showLogin}
+            onClose={handleCloseLogin}
+            reason={loginReason}
+            onShowLegal={setShowLegal}
+          />
+        )}
 
-      {showLegal && (
-        <LegalPages
-          page={showLegal}
-          onClose={() => setShowLegal(null)}
-          onNavigate={setShowLegal}
-        />
-      )}
+        {showLegal && (
+          <LegalPages
+            page={showLegal}
+            onClose={() => setShowLegal(null)}
+            onNavigate={setShowLegal}
+          />
+        )}
+      </Suspense>
 
       <StorageNotice
         blocked={Boolean(showOnboarding || showLogin || showLegal || showDeleteAccount)}
@@ -1460,16 +1509,22 @@ export default function App() {
         onShowCookies={() => setShowLegal('cookies')}
       />
 
-      <ProfileModal
-        isOpen={showProfileModal}
-        onClose={() => setShowProfileModal(false)}
-        onDeleteAccount={() => setShowDeleteAccount(true)}
-      />
+      <Suspense fallback={null}>
+        {showProfileModal && (
+          <ProfileModal
+            isOpen={showProfileModal}
+            onClose={() => setShowProfileModal(false)}
+            onDeleteAccount={() => setShowDeleteAccount(true)}
+          />
+        )}
 
-      <AccountDeleteModal
-        isOpen={showDeleteAccount}
-        onClose={() => setShowDeleteAccount(false)}
-      />
+        {showDeleteAccount && (
+          <AccountDeleteModal
+            isOpen={showDeleteAccount}
+            onClose={() => setShowDeleteAccount(false)}
+          />
+        )}
+      </Suspense>
 
       <AndroidAppInviteBanner
         blocked={Boolean(
@@ -1497,89 +1552,103 @@ export default function App() {
         onOpenInstallGuide={() => setShowInstallGuide(true)}
       />
 
-      <RiskZoneModal
-        isOpen={showRiskZoneModal}
-        initialCoords={riskZoneCoords}
-        userPosition={userPosition}
-        onPickOnMap={() => {
-          setShowRiskZoneModal(false);
-          setPinMode('riskZone');
-        }}
-        onClose={() => setShowRiskZoneModal(false)}
-        onCreated={(zone) => {
-          setShowRiskZones(true);
-          if (zone && zone._id) {
-            setRiskZones((prev) => [zone, ...prev.filter((z) => z._id !== zone._id)]);
-          } else {
-            loadRiskZones({ force: true });
-          }
-        }}
-      />
-
-      <FaqModal
-        isOpen={showFaq}
-        onClose={() => setShowFaq(false)}
-        onOpenInstallGuide={() => setShowInstallGuide(true)}
-        onShowLegal={setShowLegal}
-        onOpenDonation={publicConfig?.donation?.enabled !== false ? () => setShowDonation(true) : undefined}
-        onStartTutorial={handleStartTutorial}
-      />
-
-      <DonationModal
-        isOpen={showDonation}
-        donationConfig={publicConfig?.donation}
-        onClose={() => setShowDonation(false)}
-        onShowLegal={setShowLegal}
-      />
-
-      <DailyCommunityModal
-        reminderConfig={publicConfig?.dailyReminder}
-        donationConfig={publicConfig?.donation}
-        donationEnabled={publicConfig?.donation?.enabled !== false}
-        blocked={Boolean(
-          loading ||
-          authLoading ||
-          !hasCompletedOnboarding() ||
-          (isNativeApp() && !isAuthenticated) ||
-          showLogin ||
-          showLegal ||
-          showFaq ||
-          showDonation ||
-          showRiskZoneModal ||
-          releaseModal.open ||
-          showInstallGuide ||
-          showCommunity ||
-          showOnboarding ||
-          liveNavOption ||
-          isCapturing ||
-          currentPage === 'admin'
+      <Suspense fallback={null}>
+        {showRiskZoneModal && (
+          <RiskZoneModal
+            isOpen={showRiskZoneModal}
+            initialCoords={riskZoneCoords}
+            userPosition={userPosition}
+            onPickOnMap={() => {
+              setShowRiskZoneModal(false);
+              setPinMode('riskZone');
+            }}
+            onClose={() => setShowRiskZoneModal(false)}
+            onCreated={(zone) => {
+              setShowRiskZones(true);
+              if (zone && zone._id) {
+                setRiskZones((prev) => [zone, ...prev.filter((z) => z._id !== zone._id)]);
+              } else {
+                loadRiskZones({ force: true });
+              }
+            }}
+          />
         )}
-        onOpenDonation={() => setShowDonation(true)}
-        onVisibilityChange={setDailyReminderOpen}
-      />
 
-      <OnboardingTour
-        isOpen={showOnboarding}
-        isDesktop={isDesktop}
-        onClose={() => setShowOnboarding(false)}
-        onOpenSidebar={setMenuOpen}
-        onSelectSidebarTab={handleSelectSidebarTab}
-      />
+        {showFaq && (
+          <FaqModal
+            isOpen={showFaq}
+            onClose={() => setShowFaq(false)}
+            onOpenInstallGuide={() => setShowInstallGuide(true)}
+            onShowLegal={setShowLegal}
+            onOpenDonation={publicConfig?.donation?.enabled !== false ? () => setShowDonation(true) : undefined}
+            onStartTutorial={handleStartTutorial}
+          />
+        )}
 
-      <UpdateChangelogModal
-        isOpen={releaseModal.open}
-        mode={releaseModal.mode}
-        release={activeRelease}
-        installedVersion={installedVersionInfo.versionName}
-        onClose={handleCloseReleaseModal}
-        onOpenInstallGuide={handleRequestAndroidDownload}
-      />
+        {showDonation && (
+          <DonationModal
+            isOpen={showDonation}
+            donationConfig={publicConfig?.donation}
+            onClose={() => setShowDonation(false)}
+            onShowLegal={setShowLegal}
+          />
+        )}
 
-      <AndroidInstallGuideModal
-        isOpen={showInstallGuide}
-        downloadUrl={activeRelease?.downloadUrl || DEFAULT_APK_DOWNLOAD_URL}
-        onClose={() => setShowInstallGuide(false)}
-      />
+        <DailyCommunityModal
+          reminderConfig={publicConfig?.dailyReminder}
+          donationConfig={publicConfig?.donation}
+          donationEnabled={publicConfig?.donation?.enabled !== false}
+          blocked={Boolean(
+            loading ||
+            authLoading ||
+            !hasCompletedOnboarding() ||
+            (isNativeApp() && !isAuthenticated) ||
+            showLogin ||
+            showLegal ||
+            showFaq ||
+            showDonation ||
+            showRiskZoneModal ||
+            releaseModal.open ||
+            showInstallGuide ||
+            showCommunity ||
+            showOnboarding ||
+            liveNavOption ||
+            isCapturing ||
+            currentPage === 'admin'
+          )}
+          onOpenDonation={() => setShowDonation(true)}
+          onVisibilityChange={setDailyReminderOpen}
+        />
+
+        {showOnboarding && (
+          <OnboardingTour
+            isOpen={showOnboarding}
+            isDesktop={isDesktop}
+            onClose={() => setShowOnboarding(false)}
+            onOpenSidebar={setMenuOpen}
+            onSelectSidebarTab={handleSelectSidebarTab}
+          />
+        )}
+
+        {releaseModal.open && (
+          <UpdateChangelogModal
+            isOpen={releaseModal.open}
+            mode={releaseModal.mode}
+            release={activeRelease}
+            installedVersion={installedVersionInfo.versionName}
+            onClose={handleCloseReleaseModal}
+            onOpenInstallGuide={handleRequestAndroidDownload}
+          />
+        )}
+
+        {showInstallGuide && (
+          <AndroidInstallGuideModal
+            isOpen={showInstallGuide}
+            downloadUrl={activeRelease?.downloadUrl || DEFAULT_APK_DOWNLOAD_URL}
+            onClose={() => setShowInstallGuide(false)}
+          />
+        )}
+      </Suspense>
 
       {/* Floating bottom bar for map-picked points (mobile-friendly) */}
       {!hideMobileMapChrome && (
@@ -1608,30 +1677,34 @@ export default function App() {
 
       {/* Live Navigation overlay */}
       {liveNavOption && navigationResult && (
-        <LiveNavigation
-          navigationOption={liveNavOption}
-          origin={navigationResult.origin}
-          destination={navigationResult.destination}
-          userPosition={userPosition}
-          activeReports={activeReports}
-          onCancel={handleCancelLiveNav}
-          onPhaseChange={setLiveNavPhase}
-          onNavStateChange={setLiveNavState}
-          onFocusStep={setNavFocusPoint}
-        />
+        <Suspense fallback={null}>
+          <LiveNavigation
+            navigationOption={liveNavOption}
+            origin={navigationResult.origin}
+            destination={navigationResult.destination}
+            userPosition={userPosition}
+            activeReports={activeReports}
+            onCancel={handleCancelLiveNav}
+            onPhaseChange={setLiveNavPhase}
+            onNavStateChange={setLiveNavState}
+            onFocusStep={setNavFocusPoint}
+          />
+        </Suspense>
       )}
 
       {/* Incident Reporter (floating button + modal) — hidden during live nav or open mobile drawer */}
       {!liveNavOption && !hideMobileMapChrome && (
-        <IncidentReporter
-          routes={routes}
-          userPosition={userPosition}
-          onReportCreated={loadActiveReports}
-          bottomOffset={fabBottom + (isDesktop ? 56 : 50)}
-          compact={!isDesktop}
-          reportTrigger={reportTrigger}
-          onClearReportTrigger={() => setReportTrigger(null)}
-        />
+        <Suspense fallback={null}>
+          <IncidentReporter
+            routes={routes}
+            userPosition={userPosition}
+            onReportCreated={loadActiveReports}
+            bottomOffset={fabBottom + (isDesktop ? 56 : 50)}
+            compact={!isDesktop}
+            reportTrigger={reportTrigger}
+            onClearReportTrigger={() => setReportTrigger(null)}
+          />
+        </Suspense>
       )}
 
       {/* Report Action Panel (confirm / dismiss) */}
@@ -1681,30 +1754,34 @@ export default function App() {
       )}
 
       {/* Community & Forum Secondary Screen */}
-      <CommunityHub
-        isOpen={showCommunity}
-        onClose={() => {
-          setShowCommunity(false);
-          setCommunityInitialPostId(null);
-        }}
-        routes={routes}
-        initialPostId={communityInitialPostId}
-        onClearInitialPost={() => setCommunityInitialPostId(null)}
-        onOpenProfile={() => {
-          setShowCommunity(false);
-          setShowProfileModal(true);
-        }}
-        onRequireLogin={() => handleOpenLogin('capture')}
-        onSelectRouteFromForum={(routeId) => {
-          const found = routes.find((r) => r._id === routeId);
-          if (found) {
-            setShowCommunity(false);
-            handleRouteSelect(found);
-          } else {
-            toast.info('Esta ruta ya no figura en el catálogo activo');
-          }
-        }}
-      />
+      {showCommunity && (
+        <Suspense fallback={null}>
+          <CommunityHub
+            isOpen={showCommunity}
+            onClose={() => {
+              setShowCommunity(false);
+              setCommunityInitialPostId(null);
+            }}
+            routes={routes}
+            initialPostId={communityInitialPostId}
+            onClearInitialPost={() => setCommunityInitialPostId(null)}
+            onOpenProfile={() => {
+              setShowCommunity(false);
+              setShowProfileModal(true);
+            }}
+            onRequireLogin={() => handleOpenLogin('capture')}
+            onSelectRouteFromForum={(routeId) => {
+              const found = routes.find((r) => r._id === routeId);
+              if (found) {
+                setShowCommunity(false);
+                handleRouteSelect(found);
+              } else {
+                toast.info('Esta ruta ya no figura en el catálogo activo');
+              }
+            }}
+          />
+        </Suspense>
+      )}
       </>
       )}
     </div>

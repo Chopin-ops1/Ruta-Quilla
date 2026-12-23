@@ -38,9 +38,28 @@ export default function HeroVideoBanner({
   });
   const [videoReady, setVideoReady] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [isConstrainedNetwork, setIsConstrainedNetwork] = useState(() => {
+    if (typeof navigator === 'undefined') return false;
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!conn) return false;
+    return Boolean(conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g');
+  });
   const [isPaused, setIsPaused] = useState(false);
   const [tickerIdx, setTickerIdx] = useState(0);
   const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined') return undefined;
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!conn || typeof conn.addEventListener !== 'function') return undefined;
+    const onConnChange = () => {
+      setIsConstrainedNetwork(
+        Boolean(conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g')
+      );
+    };
+    conn.addEventListener('change', onConnChange);
+    return () => conn.removeEventListener('change', onConnChange);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -72,7 +91,7 @@ export default function HeroVideoBanner({
     }
   };
 
-  const showVideo = !reducedMotion && !videoError;
+  const showVideo = !reducedMotion && !videoError && !isConstrainedNetwork;
   const activeRoute = LIVE_ROUTE_TICKER[reducedMotion ? 0 : tickerIdx];
   const tickerPosStyle =
     tickerPlacement === 'bottom-right'
@@ -133,7 +152,7 @@ export default function HeroVideoBanner({
             loop
             muted
             playsInline
-            preload="auto"
+            preload="metadata"
             poster="/media/barranquilla-hero-poster.jpg"
             onCanPlay={() => setVideoReady(true)}
             onError={() => setVideoError(true)}

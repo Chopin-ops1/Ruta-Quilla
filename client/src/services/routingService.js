@@ -173,7 +173,12 @@ function osrmStepToSpanish(step) {
   return name ? `Continúa por ${name}` : 'Continúa caminando';
 }
 
-export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
+export async function getWalkingRoute(fromLat, fromLng, toLat, toLng, options = {}) {
+  const { signal = null, timeoutMs = 7000, bypassCache = false } = options || {};
+  if (signal?.aborted) {
+    return null;
+  }
+
   const straightDistance = haversineM(fromLat, fromLng, toLat, toLng);
   const directFallback = () => {
     const roundedDist = Math.max(1, Math.round(straightDistance));
@@ -208,7 +213,7 @@ export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
   }
 
   const cacheKey = `${Number(fromLat).toFixed(5)},${Number(fromLng).toFixed(5)}->${Number(toLat).toFixed(5)},${Number(toLng).toFixed(5)}`;
-  if (walkingRouteCache.has(cacheKey)) {
+  if (!bypassCache && walkingRouteCache.has(cacheKey)) {
     return walkingRouteCache.get(cacheKey);
   }
 
@@ -225,12 +230,31 @@ export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
     return out;
   };
 
+  const fetchWithAbort = async (url, init = {}) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onExternalAbort = () => controller.abort();
+    if (signal) {
+      if (signal.aborted) {
+        clearTimeout(timer);
+        return null;
+      }
+      signal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+    try {
+      return await fetch(url, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+      if (signal) {
+        signal.removeEventListener('abort', onExternalAbort);
+      }
+    }
+  };
+
   const fetchPromise = (async () => {
     // 1. Primario: Valhalla pedestrian (calles, aceras y pasos peatonales sin sentido vehicular)
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
-      const res = await fetch(`${VALHALLA_BASE}/route`, {
+      const res = await fetchWithAbort(`${VALHALLA_BASE}/route`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -241,9 +265,8 @@ export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
           costing: 'pedestrian',
           directions_options: { language: 'es-ES', units: 'kilometers' },
         }),
-        signal: controller.signal,
       });
-      clearTimeout(timer);
+      if (!res || signal?.aborted) return null;
 
       if (res.ok) {
         const data = await res.json();
@@ -282,17 +305,18 @@ export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
         }
       }
     } catch (err) {
+      if (signal?.aborted) return null;
       console.warn('Fallo en Valhalla peatonal, intentando respaldo OSRM foot:', err?.message || err);
     }
+
+    if (signal?.aborted) return null;
 
     // 2. Respaldo: OSRM foot (bidireccional peatonal, con pasos)
     try {
       const coords = `${fromLng},${fromLat};${toLng},${toLat}`;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
       const footUrl = `${OSRM_FOOT_BASE}/route/v1/foot/${coords}?overview=full&geometries=polyline&alternatives=true&steps=true`;
-      const res = await fetch(footUrl, { signal: controller.signal });
-      clearTimeout(timer);
+      const res = await fetchWithAbort(footUrl);
+      if (!res || signal?.aborted) return null;
       const data = await res.json();
 
       if (data.code === 'Ok' && Array.isArray(data.routes) && data.routes.length > 0) {
@@ -330,26 +354,31 @@ export async function getWalkingRoute(fromLat, fromLng, toLat, toLng) {
         }
       }
     } catch (err) {
+      if (signal?.aborted) return null;
       console.warn('Fallo en servidor peatonal OSRM foot:', err?.message || err);
     }
 
+    if (signal?.aborted) return null;
     return directFallback();
   })();
 
-  if (walkingRouteCache.size >= MAX_WALK_CACHE) {
-    const oldestKey = walkingRouteCache.keys().next().value;
-    walkingRouteCache.delete(oldestKey);
+  const shouldCache = !bypassCache && !signal;
+  if (shouldCache) {
+    if (walkingRouteCache.size >= MAX_WALK_CACHE) {
+      const oldestKey = walkingRouteCache.keys().next().value;
+      walkingRouteCache.delete(oldestKey);
+    }
+    walkingRouteCache.set(cacheKey, fetchPromise);
   }
-  walkingRouteCache.set(cacheKey, fetchPromise);
 
   try {
     const result = await fetchPromise;
-    if (result?.source === 'direct' && walkingRouteCache.get(cacheKey) === fetchPromise) {
+    if (shouldCache && (!result || result.source === 'direct') && walkingRouteCache.get(cacheKey) === fetchPromise) {
       walkingRouteCache.delete(cacheKey);
     }
     return result;
   } catch (err) {
-    if (walkingRouteCache.get(cacheKey) === fetchPromise) {
+    if (shouldCache && walkingRouteCache.get(cacheKey) === fetchPromise) {
       walkingRouteCache.delete(cacheKey);
     }
     throw err;

@@ -12,8 +12,7 @@
  * - Marcadores DOM seguros (escapados contra XSS)
  */
 
-import { useEffect, useRef, useState, useCallback, createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { useEffect, useRef, useState, useCallback, memo } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -88,12 +87,18 @@ const ICON_COMPONENTS = {
   Layers,
 };
 
-const POI_ICON_SVGS = Object.fromEntries(
-  Object.entries(POI_CATEGORIES).map(([id, meta]) => {
-    const Comp = ICON_COMPONENTS[meta.icon] || MapPin;
-    return [id, renderToStaticMarkup(createElement(Comp, { size: 24, color: '#FFFFFF', strokeWidth: 2.25 }))];
-  })
-);
+const POI_ICON_SVGS = {
+  transit: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bus-front" aria-hidden="true"><path d="M4 6 2 7"></path><path d="M10 6h4"></path><path d="m22 7-2-1"></path><rect width="16" height="16" x="4" y="3" rx="2"></rect><path d="M4 11h16"></path><path d="M8 15h.01"></path><path d="M16 15h.01"></path><path d="M6 19v2"></path><path d="M18 21v-2"></path></svg>',
+  food: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-utensils" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path></svg>',
+  shopping: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shopping-bag" aria-hidden="true"><path d="M16 10a4 4 0 0 1-8 0"></path><path d="M3.103 6.034h17.794"></path><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"></path></svg>',
+  health: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart-pulse" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"></path></svg>',
+  education: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-graduation-cap" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"></path><path d="M22 10v6"></path><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"></path></svg>',
+  park: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trees" aria-hidden="true"><path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z"></path><path d="M7 16v6"></path><path d="M13 19v3"></path><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5"></path></svg>',
+  culture: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-landmark" aria-hidden="true"><path d="M10 18v-7"></path><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"></path><path d="M14 18v-7"></path><path d="M18 18v-7"></path><path d="M3 22h18"></path><path d="M6 18v-7"></path></svg>',
+  money: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-banknote" aria-hidden="true"><rect width="20" height="12" x="2" y="6" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg>',
+  lodging: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bed-double" aria-hidden="true"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"></path><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"></path><path d="M12 4v6"></path><path d="M2 18h20"></path></svg>',
+  other: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-map-pin" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></svg>',
+};
 
 const CURATED_POIS_GEOJSON = buildCuratedPoisGeoJSON(CURATED_MAP_POIS);
 
@@ -356,7 +361,7 @@ function createReportElement(report) {
   return el;
 }
 
-export default function MapComponent({
+function MapComponent({
   navigationResult,
   selectedRoute,
   loadingRouteId = null,
@@ -416,7 +421,26 @@ export default function MapComponent({
   const [poiMenuOpen, setPoiMenuOpen] = useState(false);
   const [poiCategory, setPoiCategory] = useState('all');
   const [mapZoom, setMapZoom] = useState(DEFAULT_ZOOM);
-  const [mapBearing, setMapBearing] = useState(0);
+  const dockCompassIconRef = useRef(null);
+  const navCompassIconRef = useRef(null);
+  const is3DRef = useRef(is3D);
+  is3DRef.current = is3D;
+  const syncCompassUi = useCallback((bearingOverride) => {
+    const brg = Number.isFinite(bearingOverride)
+      ? bearingOverride
+      : (mapRef.current?.getBearing?.() ?? 0);
+    const rot = `rotate(${-Math.round(brg)}deg)`;
+    if (dockCompassIconRef.current) {
+      dockCompassIconRef.current.style.transform = rot;
+      dockCompassIconRef.current.style.color = Math.abs(brg) > 2 || is3DRef.current ? 'var(--brand)' : '';
+    }
+    if (navCompassIconRef.current) {
+      navCompassIconRef.current.style.transform = rot;
+    }
+  }, []);
+  useEffect(() => {
+    syncCompassUi();
+  }, [is3D, isLiveNav, syncCompassUi]);
   const [routeDirectionFilter, setRouteDirectionFilter] = useState('all');
   const [locatingGPS, setLocatingGPS] = useState(false);
   const [followUser, setFollowUser] = useState(false);
@@ -630,8 +654,21 @@ export default function MapComponent({
 
   const walkBoardLines = [];
   const walkAlightLines = [];
+  const liveWalkReady =
+    Boolean(isLiveNav) &&
+    Array.isArray(liveNavState?.walkCoords) &&
+    liveNavState.walkCoords.length >= 2;
+  const activeWalkToBoard =
+    liveWalkReady && liveNavPhase === 'WALKING_TO_BOARD'
+      ? liveNavState.walkCoords
+      : walkToBoard;
+  const activeWalkFromAlight =
+    liveWalkReady && liveNavPhase === 'WALKING_TO_DEST'
+      ? liveNavState.walkCoords
+      : walkFromAlight;
+
   if (navigationResult && currentOption) {
-    if (walkToBoard.length > 1) walkBoardLines.push(walkToBoard.map((c) => [c[1], c[0]]));
+    if (activeWalkToBoard.length > 1) walkBoardLines.push(activeWalkToBoard.map((c) => [c[1], c[0]]));
     if (
       currentOption.isTransfer &&
       currentOption.transfer?.transferPoint?.length >= 2 &&
@@ -643,7 +680,7 @@ export default function MapComponent({
         walkBoardLines.push([p1, p2]);
       }
     }
-    if (walkFromAlight.length > 1) walkAlightLines.push(walkFromAlight.map((c) => [c[1], c[0]]));
+    if (activeWalkFromAlight.length > 1) walkAlightLines.push(activeWalkFromAlight.map((c) => [c[1], c[0]]));
   }
   const navWalkBoardGeoJSON = lineFC(walkBoardLines);
   const navWalkAlightGeoJSON = lineFC(walkAlightLines);
@@ -1633,7 +1670,7 @@ export default function MapComponent({
     map.on('zoomend', () => setMapZoom(map.getZoom()));
     map.on('rotate', () => {
       const brg = map.getBearing();
-      setMapBearing(brg);
+      syncCompassUi(brg);
       syncUserPuckArrowRotation(brg);
     });
     map.on('moveend', () => {
@@ -2320,11 +2357,28 @@ export default function MapComponent({
       const dirText = currentOption.direction === 'ida' ? 'Ida' : 'Vuelta';
       const serverWalkDist = currentOption.alightPoint?.walkDistance ?? 0;
       const serverWalkMin = currentOption.alightPoint?.walkMinutes ?? Math.ceil(serverWalkDist / 80);
+      const liveDestWalkCoords =
+        Boolean(isLiveNav) &&
+        liveNavPhase === 'WALKING_TO_DEST' &&
+        Array.isArray(liveNavState?.walkCoords) &&
+        liveNavState.walkCoords.length >= 2
+          ? liveNavState.walkCoords
+          : null;
+      const liveDestWalkDist =
+        Boolean(isLiveNav) &&
+        liveNavPhase === 'WALKING_TO_DEST' &&
+        Number.isFinite(liveNavState?.walkDistance)
+          ? Math.round(liveNavState.walkDistance)
+          : null;
       const hasRealWalkMeta = walkFromAlightMeta && Number.isFinite(walkFromAlightMeta.distance);
-      const walkAlightDist = hasRealWalkMeta ? Math.round(walkFromAlightMeta.distance) : serverWalkDist;
-      const walkAlightMin = hasRealWalkMeta
-        ? Math.max(1, Math.round((walkFromAlightMeta.duration || 0) / 60))
-        : serverWalkMin;
+      const walkAlightDist =
+        liveDestWalkDist ?? (hasRealWalkMeta ? Math.round(walkFromAlightMeta.distance) : serverWalkDist);
+      const walkAlightMin =
+        liveDestWalkDist !== null
+          ? Math.max(1, Math.ceil(liveDestWalkDist / 78))
+          : hasRealWalkMeta
+          ? Math.max(1, Math.round((walkFromAlightMeta.duration || 0) / 60))
+          : serverWalkMin;
       const alightText =
         walkAlightDist < 45
           ? 'El bus te deja frente a tu destino'
@@ -2366,20 +2420,21 @@ export default function MapComponent({
       );
 
       if (walkAlightDist >= 45) {
-        const walkPathLatLng =
-          walkFromAlight.length >= 2
-            ? walkFromAlight
-            : [
-                [currentOption.alightPoint.coordinates[1], currentOption.alightPoint.coordinates[0]],
-                [navigationResult.destination.lat, navigationResult.destination.lng],
-              ];
+        const walkPathLatLng = liveDestWalkCoords
+          ? liveDestWalkCoords
+          : walkFromAlight.length >= 2
+          ? walkFromAlight
+          : [
+              [currentOption.alightPoint.coordinates[1], currentOption.alightPoint.coordinates[0]],
+              [navigationResult.destination.lat, navigationResult.destination.lng],
+            ];
         const midLngLat = getPolylineMidpoint(walkPathLatLng);
         if (midLngLat) {
           addMarker(midLngLat, createWalkCalloutElement(walkAlightDist, walkAlightMin));
         }
       }
     }
-  }, [navigationResult, currentOption, previewOrigin, previewDestination, selectedRoute, routeDirectionFilter, walkFromAlight, walkFromAlightMeta, isLiveNav, liveNavPhase]);
+  }, [navigationResult, currentOption, previewOrigin, previewDestination, selectedRoute, routeDirectionFilter, walkFromAlight, walkFromAlightMeta, isLiveNav, liveNavPhase, liveNavState?.walkCoords, liveNavState?.walkDistance]);
 
   // ---- Sync Incident Report Markers ----
   useEffect(() => {
@@ -3183,11 +3238,12 @@ export default function MapComponent({
             aria-label="Orientar mapa al norte"
           >
             <Compass
+              ref={dockCompassIconRef}
               size={16}
               style={{
-                transform: `rotate(${-Math.round(mapBearing)}deg)`,
+                transform: 'rotate(0deg)',
                 transition: 'transform 0.15s ease-out',
-                color: Math.abs(mapBearing) > 2 || is3D ? 'var(--brand)' : undefined,
+                color: is3D ? 'var(--brand)' : undefined,
               }}
             />
           </button>
@@ -3509,9 +3565,10 @@ export default function MapComponent({
                 aria-label="Cambiar modo de orientación de brújula"
               >
                 <Compass
+                  ref={navCompassIconRef}
                   size={14}
                   style={{
-                    transform: `rotate(${-Math.round(mapBearing)}deg)`,
+                    transform: 'rotate(0deg)',
                     transition: 'transform 0.08s linear',
                   }}
                 />
@@ -3647,3 +3704,5 @@ export default function MapComponent({
     </div>
   );
 }
+
+export default memo(MapComponent);

@@ -59,6 +59,17 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), rutaquillaCspPlugin(), excludeDownloadsFromAndroidBuild()],
   build: {
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'maplibre-gl', test: /node_modules[\\/]maplibre-gl[\\/]/ },
+            { name: 'motion', test: /node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/ },
+            { name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+          ],
+        },
+      },
+    },
   },
   // Load .env from the root directory (parent of client/)
   envDir: '..',
