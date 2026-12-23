@@ -325,6 +325,16 @@ function getVerificationEmailHTML(userName, code) {
   });
 }
 
+function logEmailError(context, error) {
+  const status = error.response?.status;
+  const data = error.response?.data;
+  const details =
+    status !== undefined || data !== undefined
+      ? ` (status=${status ?? 'n/a'}, data=${JSON.stringify(data || {})})`
+      : '';
+  console.error(`❌ ${context}: ${error.message}${details}`);
+}
+
 /**
  * Envía el email de verificación.
  * 
@@ -344,7 +354,7 @@ async function sendVerificationEmail(to, userName, code) {
     console.log(`✉️ Email de verificación enviado a ${to} (${info.messageId})`);
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error('❌ Error enviando email:', error.message);
+    logEmailError('Error enviando email', error);
     throw new Error('No se pudo enviar el email de verificación');
   }
 }
@@ -426,7 +436,7 @@ async function sendQuillaBuilderEmail(to, userName) {
     console.log(`⚡ Email Quilla Builder enviado a ${to} (${info.messageId})`);
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error('❌ Error enviando email Quilla Builder:', error.message);
+    logEmailError('Error enviando email Quilla Builder', error);
     throw error;
   }
 }
@@ -468,7 +478,7 @@ async function sendPasswordResetEmail(to, userName, code) {
     console.log(`🔐 Email de recuperación enviado a ${to} (${info.messageId})`);
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error('❌ Error enviando email de recuperación:', error.message);
+    logEmailError('Error enviando email de recuperación', error);
     throw new Error('No se pudo enviar el email de recuperación');
   }
 }
@@ -510,7 +520,7 @@ async function sendAdminLoginOtpEmail(to, userName, code) {
     console.log(`🛡️ Código 2FA Admin enviado a ${to} (${info.messageId})`);
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error('❌ Error enviando email 2FA Admin:', error.message);
+    logEmailError('Error enviando email 2FA Admin', error);
     throw new Error('No se pudo enviar el código de seguridad 2FA');
   }
 }
@@ -531,7 +541,12 @@ async function verifySmtpStatus({ force = false } = {}) {
   }
 
   if (provider === 'resend' || provider === 'brevo') {
-    return { configured: true, connected: true, provider, error: null };
+    const sender = getSenderConfig();
+    const warning =
+      provider === 'resend' && sender.email === 'onboarding@resend.dev'
+        ? 'Resend está usando el remitente de pruebas onboarding@resend.dev (faltan EMAIL_FROM y ZOHO_EMAIL); verifica tu dominio y configura EMAIL_FROM.'
+        : null;
+    return { configured: true, connected: true, provider, from: sender.email, warning, error: null };
   }
 
   const ttlMs = smtpStatusCache.result?.connected ? 2 * 60 * 1000 : 5 * 60 * 1000;

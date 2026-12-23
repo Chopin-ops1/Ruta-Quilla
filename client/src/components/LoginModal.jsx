@@ -37,6 +37,7 @@ import {
   signInWithGoogleNative,
 } from '../utils/googleAuth';
 import { isNativeApp } from '../utils/platform';
+import { trackEvent } from '../utils/analytics';
 import HeroVideoBanner from './HeroVideoBanner';
 import TurnstileWidget from './TurnstileWidget';
 import OperatorBadge from './OperatorBadge';
@@ -296,6 +297,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
     if (reason === 'limit') {
       setMode('register');
     }
+    trackEvent('auth_screen_viewed', { reason: reason || 'default' });
 
     refreshPublicConfig();
     usersAPI.getFormToken()
@@ -334,6 +336,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
             if (!resp?.credential) return;
             setLocalError('');
             setGoogleLoading(true);
+            trackEvent('auth_submitted', { method: 'google', mode });
             try {
               const authRes = await loginWithGoogle(resp.credential);
               if (authRes?.requiresTwoFactor) {
@@ -343,6 +346,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
                 setVerifyStep(true);
                 return;
               }
+              trackEvent('auth_completed');
               const userName = authRes?.data?.user?.name || 'viajero';
               toast.success(`¡Bienvenido, ${userName}!`);
               setAuthSuccess(true);
@@ -352,6 +356,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         }, 380);
         return;
             } catch (err) {
+              trackEvent('auth_failed', { reason: err?.code || 'google_error' });
               setLocalError(err?.message || 'No pudimos autenticar tu cuenta de Google.');
             } finally {
               setGoogleLoading(false);
@@ -397,6 +402,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
     if (!googleClientId || googleLoading) return;
     setLocalError('');
     setGoogleLoading(true);
+    trackEvent('auth_submitted', { method: 'google', mode });
     try {
       const nativeRes = await signInWithGoogleNative(googleClientId);
       const authRes = await loginWithGoogle(nativeRes.idToken);
@@ -407,6 +413,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         setVerifyStep(true);
         return;
       }
+      trackEvent('auth_completed');
       const userName = authRes?.data?.user?.name || 'viajero';
       toast.success(`¡Bienvenido, ${userName}!`);
       onClose();
@@ -458,6 +465,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
     }
 
     setIsSubmitting(true);
+    trackEvent('auth_submitted', { method: 'password', mode });
     try {
       let currentFormToken = formToken || publicConfig?.formToken || '';
       if (mode === 'register' && !publicConfig?.turnstileEnabled && !currentFormToken) {
@@ -504,6 +512,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           return;
         }
         setAuthSuccess(true);
+        trackEvent('auth_completed');
         setIsSubmitting(false);
         setTimeout(() => {
           onClose();
@@ -531,6 +540,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           return;
         }
         setAuthSuccess(true);
+        trackEvent('auth_completed');
         setIsSubmitting(false);
         setTimeout(() => {
           onClose();
@@ -538,6 +548,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         return;
       }
     } catch (err) {
+      trackEvent('auth_failed', { reason: err?.code || 'auth_error' });
       setLocalError(err.message || 'Error de autenticación');
       setTurnstileToken('');
       setTurnstileResetSignal((n) => n + 1);
@@ -638,8 +649,10 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
       } else {
         await verifyEmailFn(verifyEmail, code);
       }
+      trackEvent('auth_completed');
       onClose();
     } catch (err) {
+      trackEvent('auth_failed', { reason: err?.code || 'verify_error' });
       setLocalError(err.message || 'Código incorrecto');
     } finally {
       setVerifyLoading(false);

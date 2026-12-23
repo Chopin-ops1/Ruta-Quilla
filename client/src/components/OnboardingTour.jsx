@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { fxTap, fxRouteFound } from '../utils/soundAndHaptics';
 import { markOnboardingDone } from '../utils/onboarding';
+import { trackEvent } from '../utils/analytics';
 
 const TOUR_WELCOME_PATH = 'M 22 114 C 74 88, 226 88, 278 114';
 
@@ -535,14 +536,23 @@ function OnboardingTourContent({
   const isLast = stepIndex === TOUR_STEPS.length - 1;
   const progressPct = Math.round(((stepIndex + 1) / TOUR_STEPS.length) * 100);
 
+  useEffect(() => {
+    trackEvent('onboarding_started');
+  }, []);
+
   const finishTour = useCallback(
     (status) => {
       markOnboardingDone(status);
-      if (status === 'completed') fxRouteFound();
-      else fxTap();
+      if (status === 'completed') {
+        trackEvent('onboarding_completed');
+        fxRouteFound();
+      } else {
+        trackEvent('onboarding_skipped', { step: stepIndex });
+        fxTap();
+      }
       onClose?.(status);
     },
-    [onClose]
+    [onClose, stepIndex]
   );
 
   const measureTarget = useCallback(() => {

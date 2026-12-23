@@ -26,6 +26,7 @@ import { routesAPI, mapsAPI, reportAPI, usersAPI } from './services/api';
 import { getCurrentPosition, startTracking, stopTracking, stopAllNativeTracking } from './services/gpsService';
 import { reverseGeocode } from './services/routingService';
 import { isNativeApp, isAndroidPlatform } from './utils/platform';
+import { trackEvent } from './utils/analytics';
 import { fxRouteFound, fxPinDrop } from './utils/soundAndHaptics';
 import { requestNavAlertPermission } from './utils/voiceGuide';
 import AndroidAppInviteBanner from './components/AndroidAppInviteBanner';
@@ -124,6 +125,11 @@ export default function App() {
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Product analytics: app opened
+  useEffect(() => {
+    trackEvent('app_opened');
   }, []);
 
   // ---- Routes data (for the list, loaded on-demand) ----
@@ -898,11 +904,17 @@ export default function App() {
     try {
       setIsNavigating(true);
       setSelectedRoute(null); // Clear single route preview
+      trackEvent('trip_search_submitted');
 
       const response = await routesAPI.navigate(origin, destination);
       setNavigationResult(response);
       setSelectedOptionIdx(0);
-      if (response?.options?.length > 0) {
+      const optionsCount = Array.isArray(response?.options) ? response.options.length : 0;
+      trackEvent('trip_search_result', {
+        found: optionsCount > 0,
+        options_count: optionsCount,
+      });
+      if (optionsCount > 0) {
         fxRouteFound();
       }
 
@@ -924,7 +936,12 @@ export default function App() {
    */
   const handleSelectOptionIdx = useCallback((idx) => {
     setSelectedOptionIdx(idx);
-  }, []);
+    const opt = navigationResult?.options?.[idx];
+    trackEvent('trip_option_selected', {
+      option_idx: idx,
+      is_transfer: Boolean(opt?.isTransfer),
+    });
+  }, [navigationResult]);
 
   /**
    * Clear navigation results.

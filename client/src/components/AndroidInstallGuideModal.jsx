@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -18,6 +18,7 @@ import { fxRouteFound, fxTap } from '../utils/soundAndHaptics';
 import { isGoogleInAppBrowser } from '../utils/platform';
 import { DEFAULT_APK_DOWNLOAD_URL } from '../config/appVersion';
 import { mapsAPI } from '../services/api';
+import { trackEvent } from '../utils/analytics';
 
 export const INSTALL_GUIDE_SKIP_KEY = 'rutaquilla_skip_install_guide_v1';
 
@@ -31,6 +32,7 @@ export function shouldSkipInstallGuide() {
 
 export function triggerApkDownload(url = DEFAULT_APK_DOWNLOAD_URL) {
   mapsAPI.trackEvent('apk_download');
+  trackEvent('apk_download_triggered');
   try {
     const a = document.createElement('a');
     a.href = url || DEFAULT_APK_DOWNLOAD_URL;
@@ -117,6 +119,10 @@ function AndroidInstallGuideContent({ downloadUrl, onClose }) {
   const [dontShowAgain, setDontShowAgain] = useState(() => shouldSkipInstallGuide());
   const [activeTab, setActiveTab] = useState(() => (isGoogleInAppBrowser() ? 'google' : 'chrome'));
   const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    trackEvent('apk_guide_opened', { in_app_browser: isGoogleInAppBrowser() });
+  }, []);
 
   const steps = activeTab === 'google' ? GOOGLE_APP_STEPS : CHROME_STEPS;
 

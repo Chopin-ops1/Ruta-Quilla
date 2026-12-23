@@ -36,6 +36,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { fxBoardBus, fxAlightAlert, fxArrived, fxTap } from '../utils/soundAndHaptics';
+import { trackEvent } from '../utils/analytics';
 import { getEffectiveRouteFare, formatCop } from '../utils/colombiaFare';
 import { getWalkingRoute, reverseGeocode } from '../services/routingService';
 import {
@@ -231,6 +232,7 @@ export default function LiveNavigation({
   const timerRef = useRef(null);
   const soundEnabledRef = useRef(soundEnabled);
   const phaseRef = useRef(phase);
+  const navEndedTrackedRef = useRef(false);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -280,6 +282,10 @@ export default function LiveNavigation({
 
   // Wake lock on mount + cleanup native target / speech / pending walk on unmount
   useEffect(() => {
+    trackEvent('live_nav_started', {
+      voice_enabled: Boolean(soundEnabledRef.current),
+      voice_profile: getVoiceProfile(),
+    });
     requestWakeLock().then((lock) => {
       wakeLockRef.current = lock;
     });
@@ -1024,6 +1030,14 @@ export default function LiveNavigation({
     fxTap();
     clearNativeNavTarget();
     setPhase(PHASE.ARRIVED);
+    if (!navEndedTrackedRef.current) {
+      navEndedTrackedRef.current = true;
+      trackEvent('live_nav_ended', {
+        reason: 'arrived',
+        last_phase: PHASE.ARRIVED,
+        elapsed_sec: elapsedSeconds,
+      });
+    }
     if (soundEnabled) {
       fxArrived();
       speak('Has llegado a tu destino. Que tengas un excelente día.', { interrupt: true, clipKey: 'arrived' });
@@ -1032,6 +1046,14 @@ export default function LiveNavigation({
 
   const handleCancelClick = () => {
     fxTap();
+    if (!navEndedTrackedRef.current) {
+      navEndedTrackedRef.current = true;
+      trackEvent('live_nav_ended', {
+        reason: phaseRef.current === PHASE.ARRIVED ? 'arrived' : 'cancelled',
+        last_phase: phaseRef.current,
+        elapsed_sec: elapsedSeconds,
+      });
+    }
     clearNativeNavTarget();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {

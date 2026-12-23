@@ -33,6 +33,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { communityAPI } from '../services/api';
 import { fxTap } from '../utils/soundAndHaptics';
+import { trackEvent } from '../utils/analytics';
 import { FORUM_CATEGORIES, formatRelativeTime } from './community/communityMeta';
 import ForumPostCard from './community/ForumPostCard';
 import ForumThreadDetail from './community/ForumThreadDetail';
@@ -160,6 +161,7 @@ export default function CommunityHub({
     if (!isOpen) {
       return undefined;
     }
+    trackEvent('community_opened', { tab });
     loadCommunityMeta();
     return () => {
       setActivePost(null);
@@ -167,6 +169,7 @@ export default function CommunityHub({
       setViewingUserProfile(null);
       setShowCreateModal(false);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, loadCommunityMeta]);
 
   useEffect(() => {
@@ -980,6 +983,7 @@ export default function CommunityHub({
           routes={routes}
           onClose={() => setShowCreateModal(false)}
           onCreated={(newPost) => {
+            trackEvent('forum_post_created');
             setShowCreateModal(false);
             setTab('forum');
             setActivePost(null);

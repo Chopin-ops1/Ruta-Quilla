@@ -16,6 +16,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { usersAPI, mapsAPI, setToken, removeToken } from '../services/api';
 import { isNativeApp } from '../utils/platform';
 import { isAnalyticsOptedOut } from '../utils/privacyConsent';
+import { initAnalytics, identifyUser, resetAnalytics } from '../utils/analytics';
 
 const AuthContext = createContext(null);
 
@@ -59,6 +60,17 @@ export function AuthProvider({ children }) {
       // Fallback silencioso a valores por defecto
     }
   }, []);
+
+  useEffect(() => {
+    initAnalytics();
+  }, []);
+
+  useEffect(() => {
+    const uid = user?._id || user?.id;
+    if (uid) {
+      identifyUser(uid);
+    }
+  }, [user?._id, user?.id]);
 
   useEffect(() => {
     const bootTimer = setTimeout(() => {
@@ -260,6 +272,7 @@ export function AuthProvider({ children }) {
     removeToken();
     setUser(null);
     setError(null);
+    resetAnalytics();
     // Clear app-level localStorage to fully clean the session
     localStorage.removeItem(USAGE_KEY);
     localStorage.removeItem('rutaquilla_favorites');

@@ -36,6 +36,7 @@ import { fxTap, fxRouteFound } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { mapsAPI, donationsAPI } from '../services/api';
+import { trackEvent } from '../utils/analytics';
 import { BusSolidarioSvg } from './BarranquillaIllustrations';
 
 const DEFAULT_DONATION = {
@@ -99,6 +100,7 @@ export default function DonationModal({
   useEffect(() => {
     if (isOpen) {
       refreshPublicConfig?.({ force: true });
+      trackEvent('donation_modal_opened');
     }
   }, [isOpen, refreshPublicConfig]);
 
@@ -189,6 +191,7 @@ function DonationModalContent({ user, isAuthenticated, donationConfig, onClose, 
 
   const handleCopy = async (id, label, value) => {
     fxTap();
+    trackEvent('donation_action', { method: id });
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(value);
@@ -205,6 +208,7 @@ function DonationModalContent({ user, isAuthenticated, donationConfig, onClose, 
     if (!safeUrl) return;
     fxRouteFound();
     mapsAPI.trackEvent('donation_click');
+    trackEvent('donation_action', { method: 'kofi' });
     window.open(safeUrl, '_blank', 'noopener,noreferrer');
   };
 
@@ -241,6 +245,7 @@ function DonationModalContent({ user, isAuthenticated, donationConfig, onClose, 
         reference: claimReference.trim(),
       });
       fxRouteFound();
+      trackEvent('donation_action', { method: `claim_${claimChannel}` });
       setClaimSubmitted(true);
       toast.success(res?.message || '¡Aviso de aporte enviado!');
     } catch (err) {

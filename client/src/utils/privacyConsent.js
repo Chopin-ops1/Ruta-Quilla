@@ -1,3 +1,5 @@
+import { setAnalyticsOptOut } from './analytics';
+
 export const STORAGE_CONSENT_KEY = 'rutaquilla_cookies_accepted';
 export const ANALYTICS_OPTOUT_KEY = 'rq_analytics_optout';
 export const ANON_SESSION_KEY = 'rq_anon_sid';
@@ -34,5 +36,6 @@ export function setStorageConsent(mode = 'all') {
   } catch {
     // Ignorado en almacenamiento restringido
   }
+  setAnalyticsOptOut(safeMode === 'essential');
   return safeMode;
 }

@@ -35,6 +35,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { usersAPI } from '../services/api';
 import { fxTap, fxLoginSuccess } from '../utils/soundAndHaptics';
+import { trackEvent } from '../utils/analytics';
 import { getGoogleClientId, signInWithGoogleNative } from '../utils/googleAuth';
 import HeroVideoBanner from './HeroVideoBanner';
 import TurnstileWidget from './TurnstileWidget';
@@ -260,6 +261,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
   const registrationDisabled = mode === 'register' && publicConfig?.registrationEnabled === false;
 
   useEffect(() => {
+    trackEvent('auth_screen_viewed', { reason: 'android_gate' });
     refreshPublicConfig();
     usersAPI
       .getFormToken()
@@ -290,6 +292,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
     fxTap();
     setLocalError('');
     setGoogleLoading(true);
+    trackEvent('auth_submitted', { method: 'google', mode });
     try {
       const nativeRes = await signInWithGoogleNative(googleClientId);
       const authRes = await loginWithGoogle(nativeRes.idToken);
@@ -301,11 +304,13 @@ export default function AndroidAuthScreen({ onShowLegal }) {
         return;
       }
       fxLoginSuccess();
+      trackEvent('auth_completed');
       const userName = authRes?.data?.user?.name || nativeRes?.name || 'viajero';
       toast.success(`¡Bienvenido, ${userName}!`);
     } catch (err) {
       const msg = err?.message || '';
       if (!/cancel/i.test(msg)) {
+        trackEvent('auth_failed', { reason: err?.code || 'google_error' });
         setLocalError(msg || 'No pudimos conectar tu cuenta de Google.');
       }
     } finally {
@@ -340,6 +345,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
     }
 
     setIsSubmitting(true);
+    trackEvent('auth_submitted', { method: 'password', mode });
     try {
       let currentFormToken = formToken || publicConfig?.formToken || '';
       if (mode === 'register' && !publicConfig?.turnstileEnabled && !currentFormToken) {
@@ -379,6 +385,7 @@ export default function AndroidAuthScreen({ onShowLegal }) {
           return;
         }
         setAuthSuccess(true);
+        trackEvent('auth_completed');
         fxLoginSuccess();
       } else {
         if (registrationDisabled) {
@@ -406,9 +413,11 @@ export default function AndroidAuthScreen({ onShowLegal }) {
           return;
         }
         setAuthSuccess(true);
+        trackEvent('auth_completed');
         fxLoginSuccess();
       }
     } catch (err) {
+      trackEvent('auth_failed', { reason: err?.code || 'auth_error' });
       setLocalError(err.message || 'No pudimos iniciar sesión. Verifica tus datos.');
       setTurnstileToken('');
       setTurnstileResetSignal((n) => n + 1);
@@ -512,8 +521,10 @@ export default function AndroidAuthScreen({ onShowLegal }) {
       } else {
         await verifyEmailFn(verifyEmailAddr, code);
       }
+      trackEvent('auth_completed');
       fxLoginSuccess();
     } catch (err) {
+      trackEvent('auth_failed', { reason: err?.code || 'verify_error' });
       setLocalError(err.message || 'Código incorrecto');
     } finally {
       setVerifyLoading(false);

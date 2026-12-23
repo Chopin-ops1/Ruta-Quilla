@@ -116,7 +116,7 @@ function PrivacyContent() {
         <p>
           Conforme al <strong>Artículo 26 de la Ley 1581 de 2012</strong>, operamos sobre proveedores con estándares
           internacionales de seguridad (MongoDB Atlas, Render, Zoho Mail/Brevo/Resend, Google OAuth, Cloudflare Turnstile,
-          OpenStreetMap/OpenFreeMap/CARTO, Photon/Nominatim/OSRM, datos.gov.co y Ko-fi para aportes voluntarios),
+          PostHog para analítica de producto anónima opcional, OpenStreetMap/OpenFreeMap/CARTO, Photon/Nominatim/OSRM, datos.gov.co y Ko-fi para aportes voluntarios),
           cuyos servidores pueden ubicarse fuera de Colombia bajo controles de confidencialidad.
         </p>
       </Section>
@@ -333,8 +333,10 @@ function CookiesContent() {
       <Section title="3. Métricas Anónimas de Uso (Opcional)">
         <p>
           Si aceptas las métricas anónimas, generamos un identificador aleatorio temporal en tu dispositivo
-          (<code>rq_anon_sid</code>) sin nombre, correo ni historial personal, para conocer cuántas personas usan la
-          plataforma en vivo, qué rutas se consultan más y detectar fallos de rendimiento.
+          (<code>rq_anon_sid</code>) y utilizamos <strong>PostHog</strong> (analítica de producto anónima opcional,
+          sin nombre, correo, coordenadas GPS exactas ni texto libre) para conocer cuántas personas usan la
+          plataforma en vivo, qué funciones y rutas se consultan más y detectar fallos de rendimiento. Al elegir
+          <strong>Solo esenciales</strong>, PostHog se desactiva inmediatamente conforme a la Ley 1581 de 2012.
         </p>
 
         <div

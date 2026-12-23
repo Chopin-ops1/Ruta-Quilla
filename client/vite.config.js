@@ -16,6 +16,12 @@ function excludeDownloadsFromAndroidBuild() {
       if (fs.existsSync(downloadsDir)) {
         fs.rmSync(downloadsDir, { recursive: true, force: true });
       }
+      for (const cfFile of ['./dist/_headers', './dist/_redirects']) {
+        const cfPath = fileURLToPath(new URL(cfFile, import.meta.url));
+        if (fs.existsSync(cfPath)) {
+          fs.rmSync(cfPath, { force: true });
+        }
+      }
     },
   };
 }
@@ -35,11 +41,11 @@ function rutaquillaCspPlugin() {
         `script-src ${scriptSrc}`,
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
         "font-src 'self' data: https://fonts.gstatic.com https://tiles.openfreemap.org",
-        "img-src 'self' data: blob: *.openstreetmap.org *.tile.openstreetmap.org tiles.stadiamaps.com https://tiles.openfreemap.org *.cartocdn.com *.googleapis.com *.gstatic.com *.google.com https://*.googleusercontent.com https://*.onrender.com",
-        "media-src 'self' blob: data: https://*.onrender.com",
+        "img-src 'self' data: blob: *.openstreetmap.org *.tile.openstreetmap.org tiles.stadiamaps.com https://tiles.openfreemap.org *.cartocdn.com *.googleapis.com *.gstatic.com *.google.com https://*.googleusercontent.com https://*.onrender.com https://media.rutaquilla.me https://*.r2.dev",
+        "media-src 'self' blob: data: https://*.onrender.com https://media.rutaquilla.me https://*.r2.dev",
         "worker-src 'self' blob:",
         "child-src 'self' blob:",
-        "connect-src 'self' blob: data: https://challenges.cloudflare.com https://accounts.google.com https://tiles.openfreemap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://geocode.arcgis.com https://router.project-osrm.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://overpass-api.de https://basemaps.cartocdn.com https://maps.googleapis.com https://roads.googleapis.com https://places.googleapis.com https://*.onrender.com https://rutaquilla.me https://app.rutaquilla.me",
+        "connect-src 'self' blob: data: https://challenges.cloudflare.com https://accounts.google.com https://tiles.openfreemap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://geocode.arcgis.com https://router.project-osrm.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://overpass-api.de https://basemaps.cartocdn.com https://maps.googleapis.com https://roads.googleapis.com https://places.googleapis.com https://*.onrender.com https://rutaquilla.me https://app.rutaquilla.me https://us.i.posthog.com https://eu.i.posthog.com https://media.rutaquilla.me https://*.r2.dev",
         "frame-src https://challenges.cloudflare.com https://accounts.google.com",
         "object-src 'none'",
         "base-uri 'self'",

@@ -38,6 +38,7 @@ const {
   validateRegistrationEmail,
 } = require('../services/emailSecurityService');
 const { logAuthEvent, isValidObjectId } = require('../middleware/security');
+const { isR2Configured, getR2PublicOrigin, uploadObject } = require('../services/r2StorageService');
 
 const { JWT_SECRET, JWT_EXPIRES_IN, ADMIN_JWT_EXPIRES_IN } = require('../config/jwt');
 
@@ -169,7 +170,32 @@ const UNLOCK_LEVEL_REQUIREMENTS = {
   },
 };
 
-async function sanitizeAvatarInput(raw) {
+function isAllowedAvatarUrl(parsed) {
+  const host = parsed.hostname.toLowerCase();
+  const origin = parsed.origin.toLowerCase();
+  const r2Origin = getR2PublicOrigin().toLowerCase();
+
+  if (
+    host.endsWith('.googleusercontent.com') ||
+    host === 'googleusercontent.com' ||
+    host === 'gravatar.com' ||
+    host === 'www.gravatar.com'
+  ) {
+    return true;
+  }
+
+  if (origin === 'https://media.rutaquilla.me' || host.endsWith('.r2.dev')) {
+    return true;
+  }
+
+  if (r2Origin && origin === r2Origin) {
+    return true;
+  }
+
+  return false;
+}
+
+async function sanitizeAvatarInput(raw, options = {}) {
   const val = String(raw || '').trim();
   if (!val) return { ok: true, value: '' };
   if (/^preset:[a-z0-9_-]{2,24}$/i.test(val)) {
@@ -178,14 +204,13 @@ async function sanitizeAvatarInput(raw) {
   if (/^https:\/\//i.test(val)) {
     try {
       const parsed = new URL(val);
-      const host = parsed.hostname.toLowerCase();
-      if (host.endsWith('.googleusercontent.com') || host === 'googleusercontent.com' || host === 'gravatar.com' || host === 'www.gravatar.com') {
+      if (isAllowedAvatarUrl(parsed)) {
         return { ok: true, value: parsed.toString().slice(0, 500) };
       }
     } catch {
       return { ok: false, message: 'URL de avatar no válida' };
     }
-    return { ok: false, message: 'Solo se permiten URLs de avatar de Google o Gravatar' };
+    return { ok: false, message: 'Solo se permiten URLs de avatar de Google, Gravatar o RutaQuilla' };
   }
   const dataMatch = val.match(/^data:image\/(webp|jpeg|jpg|png);base64,([A-Za-z0-9+/=]+)$/);
   if (dataMatch) {
@@ -219,6 +244,23 @@ async function sanitizeAvatarInput(raw) {
 
       if (cleanBuf.length > 68000) {
         return { ok: false, message: 'La imagen es demasiado pesada (máximo 65 KB comprimida)' };
+      }
+
+      if (isR2Configured() && options.userId) {
+        try {
+          const sha256_12 = crypto.createHash('sha256').update(cleanBuf).digest('hex').slice(0, 12);
+          const safeUserId = String(options.userId).replace(/[^a-zA-Z0-9_-]/g, '');
+          const r2Key = `avatars/${safeUserId}/${sha256_12}.webp`;
+          const uploaded = await uploadObject({
+            key: r2Key,
+            body: cleanBuf,
+            contentType: 'image/webp',
+            cacheControl: 'public, max-age=31536000, immutable',
+          });
+          return { ok: true, value: uploaded.url };
+        } catch (r2Err) {
+          console.warn('⚠️ Subida de avatar a R2 falló; usando fallback base64:', r2Err.message);
+        }
       }
 
       return { ok: true, value: `data:image/webp;base64,${cleanBuf.toString('base64')}` };
@@ -930,7 +972,7 @@ async function updateProfile(req, res) {
     }
 
     if (avatar !== undefined) {
-      const avatarCheck = await sanitizeAvatarInput(avatar);
+      const avatarCheck = await sanitizeAvatarInput(avatar, { userId: String(user._id) });
       if (!avatarCheck.ok) {
         return res.status(400).json({ success: false, message: avatarCheck.message });
       }

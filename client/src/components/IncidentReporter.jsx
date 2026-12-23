@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { reportAPI, routesAPI } from '../services/api';
+import { trackEvent } from '../utils/analytics';
 import OperatorBadge from './OperatorBadge';
 
 const REPORT_TYPES = [
@@ -117,6 +118,7 @@ export default function IncidentReporter({
       setFallbackLocation({ lat: 10.9685, lng: -74.7813 });
     }
     setShowModal(true);
+    trackEvent('report_flow_opened');
   }, [reportTrigger, isAuthenticated]);
 
   const effectiveLocation = userPosition || fallbackLocation;
@@ -141,6 +143,7 @@ export default function IncidentReporter({
     }
     setFallbackLocation(null);
     setShowModal(true);
+    trackEvent('report_flow_opened');
     setSelectedType(null);
     setDescription('');
     setSelectedRoute(null);
@@ -161,6 +164,7 @@ export default function IncidentReporter({
         location: { lat: effectiveLocation.lat, lng: effectiveLocation.lng },
       });
       setFeedback({ type: 'success', msg: res.message || '¡Reporte enviado!' });
+      trackEvent('report_submitted', { type: selectedType });
       handleCloseModal();
       onReportCreated?.();
     } catch (err) {

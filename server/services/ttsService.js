@@ -7,7 +7,9 @@
  * con perfiles seleccionables (Dalia, Andrea, Gonzalo), caché LRU y deduplicación.
  */
 
+const crypto = require('crypto');
 const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
+const { isR2Configured, getObjectBuffer, uploadObject } = require('./r2StorageService');
 
 const DEFAULT_VOICE_ID = 'dalia';
 
@@ -108,6 +110,27 @@ async function synthesizeColombianVoice(rawText, voiceId = DEFAULT_VOICE_ID) {
   }
 
   const promise = (async () => {
+    const r2Enabled = isR2Configured();
+    const r2Key = r2Enabled
+      ? `tts/${profile.id}/${crypto.createHash('sha256').update(text).digest('hex')}.mp3`
+      : '';
+
+    if (r2Enabled) {
+      try {
+        const remoteBuffer = await getObjectBuffer(r2Key);
+        if (remoteBuffer && remoteBuffer.length > 0) {
+          if (cache.size >= MAX_CACHE) {
+            const oldestKey = cache.keys().next().value;
+            cache.delete(oldestKey);
+          }
+          cache.set(cacheKey, { buffer: remoteBuffer, createdAt: Date.now() });
+          return remoteBuffer;
+        }
+      } catch (r2Err) {
+        console.warn('⚠️ Error leyendo caché TTS desde R2; sintetizando localmente:', r2Err.message);
+      }
+    }
+
     let buffer;
     try {
       buffer = await generateMp3Buffer(text, profile);
@@ -121,6 +144,16 @@ async function synthesizeColombianVoice(rawText, voiceId = DEFAULT_VOICE_ID) {
       cache.delete(oldestKey);
     }
     cache.set(cacheKey, { buffer, createdAt: Date.now() });
+
+    if (r2Enabled) {
+      uploadObject({
+        key: r2Key,
+        body: buffer,
+        contentType: 'audio/mpeg',
+        cacheControl: 'public, max-age=31536000, immutable',
+      }).catch(() => {});
+    }
+
     return buffer;
   })();
 
