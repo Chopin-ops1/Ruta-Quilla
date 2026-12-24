@@ -390,10 +390,10 @@ export const usersAPI = {
     }, 1, 15000),
 
   /** Iniciar sesión o registrarse con Google */
-  googleAuth: (idToken) =>
+  googleAuth: (idToken, consentMeta = {}) =>
     apiRequest('/users/google', {
       method: 'POST',
-      body: JSON.stringify({ idToken }),
+      body: JSON.stringify({ idToken, ...consentMeta }),
     }, 1, 15000),
 
   /** Obtener perfil del usuario autenticado */

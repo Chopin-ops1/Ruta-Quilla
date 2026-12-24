@@ -232,6 +232,9 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
   const [authSuccess, setAuthSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+  const [pendingGoogleToken, setPendingGoogleToken] = useState('');
+  const [pendingGoogleEmail, setPendingGoogleEmail] = useState('');
 
   // Verification step (email OTP o 2FA de Administrador)
   const [verifyStep, setVerifyStep] = useState(false);
@@ -284,6 +287,9 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
       setLocalError(''); setMode('login');
       setEmailError(''); setCapsLockOn(false); setAuthSuccess(false);
       setAcceptedTerms(false);
+      setAcceptedPrivacy(false);
+      setPendingGoogleToken('');
+      setPendingGoogleEmail('');
       setHoneypotWebsite(''); setTurnstileToken('');
       setTurnstileResetSignal(0);
       setVerifyStep(false); setTwoFactorStep(false); setVerifyEmailAddr('');
@@ -320,6 +326,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
       twoFactorStep ||
       forgotStep ||
       resetStep ||
+      pendingGoogleToken ||
       registrationDisabled
     ) {
       return;
@@ -338,7 +345,19 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
             setGoogleLoading(true);
             trackEvent('auth_submitted', { method: 'google', mode });
             try {
-              const authRes = await loginWithGoogle(resp.credential);
+              const consentPayload =
+                acceptedTerms && acceptedPrivacy
+                  ? { acceptedTerms: true, acceptedPrivacy: true }
+                  : {};
+              const authRes = await loginWithGoogle(resp.credential, consentPayload);
+              if (authRes?.requiresLegalConsent) {
+                setPendingGoogleToken(resp.credential);
+                setPendingGoogleEmail(authRes.email || '');
+                setAcceptedTerms(false);
+                setAcceptedPrivacy(false);
+                setLocalError('');
+                return;
+              }
               if (authRes?.requiresTwoFactor) {
                 setTwoFactorStep(true);
                 setVerifyEmailAddr(authRes.email || '');
@@ -392,6 +411,9 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
     twoFactorStep,
     forgotStep,
     resetStep,
+    pendingGoogleToken,
+    acceptedTerms,
+    acceptedPrivacy,
     registrationDisabled,
     loginWithGoogle,
     toast,
@@ -405,7 +427,19 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
     trackEvent('auth_submitted', { method: 'google', mode });
     try {
       const nativeRes = await signInWithGoogleNative(googleClientId);
-      const authRes = await loginWithGoogle(nativeRes.idToken);
+      const consentPayload =
+        acceptedTerms && acceptedPrivacy
+          ? { acceptedTerms: true, acceptedPrivacy: true }
+          : {};
+      const authRes = await loginWithGoogle(nativeRes.idToken, consentPayload);
+      if (authRes?.requiresLegalConsent) {
+        setPendingGoogleToken(nativeRes.idToken);
+        setPendingGoogleEmail(authRes.email || '');
+        setAcceptedTerms(false);
+        setAcceptedPrivacy(false);
+        setLocalError('');
+        return;
+      }
       if (authRes?.requiresTwoFactor) {
         setTwoFactorStep(true);
         setVerifyEmailAddr(authRes.email || '');
@@ -434,6 +468,39 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
     return () => clearTimeout(timer);
   }, [resendCooldown]);
 
+  const handleConfirmGoogleConsent = async () => {
+    if (!pendingGoogleToken || !acceptedTerms || !acceptedPrivacy) {
+      setLocalError('Debes marcar ambas casillas para crear tu cuenta con Google.');
+      return;
+    }
+    setLocalError('');
+    setGoogleLoading(true);
+    try {
+      const authRes = await loginWithGoogle(pendingGoogleToken, {
+        acceptedTerms: true,
+        acceptedPrivacy: true,
+      });
+      if (authRes?.requiresTwoFactor) {
+        setPendingGoogleToken('');
+        setTwoFactorStep(true);
+        setVerifyEmailAddr(authRes.email || '');
+        setVerifyCode(['', '', '', '', '', '']);
+        setVerifyStep(true);
+        return;
+      }
+      setPendingGoogleToken('');
+      trackEvent('auth_completed');
+      const userName = authRes?.data?.user?.name || 'viajero';
+      toast.success(`¡Bienvenido, ${userName}!`);
+      setAuthSuccess(true);
+      setTimeout(() => onClose(), 380);
+    } catch (err) {
+      setLocalError(err?.message || 'No pudimos completar tu registro con Google.');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   if (!isOpen) return null;
 
   const reasonData = REASON_MESSAGES[reason] || REASON_MESSAGES.default;
@@ -458,8 +525,8 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         setLocalError('La contraseña debe tener al menos 8 caracteres');
         return;
       }
-      if (!acceptedTerms) {
-        setLocalError('Debes aceptar la Política de Privacidad y los Términos');
+      if (!acceptedTerms || !acceptedPrivacy) {
+        setLocalError('Debes aceptar los Términos y la Política de Privacidad por separado.');
         return;
       }
     }
@@ -482,7 +549,9 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         website: honeypotWebsite,
         formToken: currentFormToken,
         turnstileToken,
-        acceptedLegal: acceptedTerms,
+        acceptedLegal: acceptedTerms && acceptedPrivacy,
+        acceptedTerms,
+        acceptedPrivacy,
       };
       if (mode === 'login') {
         if (publicConfig?.turnstileEnabled && publicConfig?.turnstileSiteKey && !turnstileToken) {
@@ -672,7 +741,7 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
 
   const errorMsg = localError || authError;
   const passScore = password.length >= 8 ? 3 : password.length >= 4 ? 2 : password.length > 0 ? 1 : 0;
-  const isSplitView = !verifyStep && !forgotStep && !resetStep;
+  const isSplitView = !verifyStep && !forgotStep && !resetStep && !pendingGoogleToken;
   const isEmailValid = isValidEmailFormat(email);
 
   const ReasonIcon = reasonData.icon;
@@ -875,7 +944,115 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
         </div>
 
         {/* === VERIFICATION STEP === */}
-        {verifyStep ? (
+        {pendingGoogleToken ? (
+          <div className="px-5 pb-6 sm:px-7 sm:pb-7">
+            <div style={{
+              padding: '12px 13px',
+              borderRadius: 12,
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-color)',
+              marginBottom: 14,
+              fontSize: 12.5,
+              color: 'var(--text-secondary)',
+              lineHeight: 1.45,
+            }}>
+              Para crear tu cuenta con <strong style={{ color: 'var(--text-primary)' }}>{pendingGoogleEmail || 'Google'}</strong>,
+              acepta cada documento por separado:
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <label htmlFor="rq-google-terms" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
+                <input
+                  id="rq-google-terms"
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="sr-only"
+                />
+                <span style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true">
+                  {acceptedTerms ? <CheckSquare size={18} color="var(--brand)" /> : <Square size={18} color="var(--text-muted)" />}
+                </span>
+                <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                  Acepto los{' '}
+                  <button
+                    type="button"
+                    style={{ background: 'none', border: 'none', padding: 0, color: 'var(--caribe)', cursor: 'pointer', textDecoration: 'underline', fontSize: 11.5, fontWeight: 600 }}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onShowLegal?.('terms'); }}
+                  >
+                    Términos, Condiciones y Reembolsos
+                  </button>{' '}
+                  de RutaQuilla.
+                </span>
+              </label>
+
+              <label htmlFor="rq-google-privacy" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
+                <input
+                  id="rq-google-privacy"
+                  type="checkbox"
+                  checked={acceptedPrivacy}
+                  onChange={(e) => setAcceptedPrivacy(e.target.checked)}
+                  className="sr-only"
+                />
+                <span style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true">
+                  {acceptedPrivacy ? <CheckSquare size={18} color="var(--brand)" /> : <Square size={18} color="var(--text-muted)" />}
+                </span>
+                <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                  Autorizo el tratamiento de mis datos conforme a la{' '}
+                  <button
+                    type="button"
+                    style={{ background: 'none', border: 'none', padding: 0, color: 'var(--caribe)', cursor: 'pointer', textDecoration: 'underline', fontSize: 11.5, fontWeight: 600 }}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onShowLegal?.('privacy'); }}
+                  >
+                    Política de Privacidad
+                  </button>{' '}
+                  (Ley 1581 de 2012).
+                </span>
+              </label>
+            </div>
+
+            {errorMsg && (
+              <div className="animate-fade-in" style={{
+                marginTop: 12, padding: '10px 12px',
+                background: 'rgba(229, 72, 77, 0.1)',
+                border: '1px solid rgba(229, 72, 77, 0.28)',
+                borderRadius: 10, fontSize: 12, color: 'var(--carnaval)',
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={googleLoading || !acceptedTerms || !acceptedPrivacy}
+              onClick={handleConfirmGoogleConsent}
+              className="rq-btn-primary rq-pressable"
+              style={{
+                width: '100%',
+                marginTop: 16,
+                padding: '12px',
+                opacity: !acceptedTerms || !acceptedPrivacy || googleLoading ? 0.5 : 1,
+                cursor: !acceptedTerms || !acceptedPrivacy || googleLoading ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {googleLoading ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
+              {googleLoading ? 'Creando cuenta...' : 'Confirmar y crear cuenta'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setPendingGoogleToken(''); setPendingGoogleEmail(''); setLocalError(''); }}
+              style={{
+                width: '100%', marginTop: 10, padding: '8px',
+                background: 'none', border: 'none', cursor: 'pointer',
+                color: 'var(--text-secondary)', fontSize: 12, fontWeight: 600,
+              }}
+            >
+              Cancelar
+            </button>
+          </div>
+        ) : verifyStep ? (
           <div className="px-5 pb-6 sm:px-7 sm:pb-7">
             {/* Code input boxes */}
             <div style={{
@@ -1380,52 +1557,81 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
             </div>
           )}
 
-          {/* Legal checkbox (only for register) */}
+          {/* Legal checkboxes (dos casillas separadas obligatorias, Ley 1581/2012) */}
           {mode === 'register' && (
-            <label
-              htmlFor="rq-register-legal-consent"
-              style={{
-                marginTop: 12,
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 10,
-                cursor: 'pointer',
-              }}
-            >
-              <input
-                id="rq-register-legal-consent"
-                type="checkbox"
-                checked={acceptedTerms}
-                onChange={(e) => setAcceptedTerms(e.target.checked)}
-                className="sr-only"
-              />
-              <span style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true">
-                {acceptedTerms ? (
-                  <CheckSquare size={18} color="var(--brand)" />
-                ) : (
-                  <Square size={18} color="var(--text-muted)" />
-                )}
-              </span>
-              <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45, margin: 0 }}>
-                Acepto la{' '}
-                <button
-                  type="button"
-                  style={{ background: 'none', border: 'none', padding: 0, color: 'var(--caribe)', cursor: 'pointer', textDecoration: 'underline', fontSize: 11.5, fontWeight: 600 }}
-                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); onShowLegal?.('privacy'); }}
-                >
-                  Política de Privacidad
-                </button>{' '}
-                y los{' '}
-                <button
-                  type="button"
-                  style={{ background: 'none', border: 'none', padding: 0, color: 'var(--caribe)', cursor: 'pointer', textDecoration: 'underline', fontSize: 11.5, fontWeight: 600 }}
-                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); onShowLegal?.('terms'); }}
-                >
-                  Términos y Condiciones
-                </button>{' '}
-                de RutaQuilla conforme a la Ley 1581 de 2012.
-              </span>
-            </label>
+            <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <label
+                htmlFor="rq-register-terms-consent"
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 9,
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  id="rq-register-terms-consent"
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="sr-only"
+                />
+                <span style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true">
+                  {acceptedTerms ? (
+                    <CheckSquare size={17} color="var(--brand)" />
+                  ) : (
+                    <Square size={17} color="var(--text-muted)" />
+                  )}
+                </span>
+                <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.4, margin: 0 }}>
+                  Acepto los{' '}
+                  <button
+                    type="button"
+                    style={{ background: 'none', border: 'none', padding: 0, color: 'var(--caribe)', cursor: 'pointer', textDecoration: 'underline', fontSize: 11.5, fontWeight: 600 }}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onShowLegal?.('terms'); }}
+                  >
+                    Términos, Condiciones y Reembolsos
+                  </button>{' '}
+                  de RutaQuilla.
+                </span>
+              </label>
+
+              <label
+                htmlFor="rq-register-privacy-consent"
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 9,
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  id="rq-register-privacy-consent"
+                  type="checkbox"
+                  checked={acceptedPrivacy}
+                  onChange={(e) => setAcceptedPrivacy(e.target.checked)}
+                  className="sr-only"
+                />
+                <span style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true">
+                  {acceptedPrivacy ? (
+                    <CheckSquare size={17} color="var(--brand)" />
+                  ) : (
+                    <Square size={17} color="var(--text-muted)" />
+                  )}
+                </span>
+                <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.4, margin: 0 }}>
+                  Autorizo el tratamiento de mis datos conforme a la{' '}
+                  <button
+                    type="button"
+                    style={{ background: 'none', border: 'none', padding: 0, color: 'var(--caribe)', cursor: 'pointer', textDecoration: 'underline', fontSize: 11.5, fontWeight: 600 }}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onShowLegal?.('privacy'); }}
+                  >
+                    Política de Privacidad
+                  </button>{' '}
+                  (Ley 1581 de 2012).
+                </span>
+              </label>
+            </div>
           )}
 
           {/* Verificación de seguridad opcional (Login y Registro) */}
@@ -1456,16 +1662,16 @@ export default function LoginModal({ isOpen, onClose, reason = null, onShowLegal
           {/* Submit */}
           <button
             type="submit"
-            disabled={isSubmitting || authSuccess || registrationDisabled || (mode === 'register' && !acceptedTerms)}
+            disabled={isSubmitting || authSuccess || registrationDisabled || (mode === 'register' && (!acceptedTerms || !acceptedPrivacy))}
             id="submit-auth-btn"
-            className={`rq-btn-primary rq-pressable ${!isSubmitting && !authSuccess && !registrationDisabled && (mode === 'login' || acceptedTerms) ? 'rq-btn-shimmer' : ''}`}
+            className={`rq-btn-primary rq-pressable ${!isSubmitting && !authSuccess && !registrationDisabled && (mode === 'login' || (acceptedTerms && acceptedPrivacy)) ? 'rq-btn-shimmer' : ''}`}
             style={{
               width: '100%', marginTop: 12, padding: '11.5px 0',
               fontSize: 13.5,
               background: authSuccess ? 'var(--mangle)' : undefined,
               color: authSuccess ? '#FFFFFF' : undefined,
-              opacity: (!authSuccess && (isSubmitting || registrationDisabled || (mode === 'register' && !acceptedTerms))) ? 0.5 : 1,
-              cursor: (isSubmitting || authSuccess || registrationDisabled || (mode === 'register' && !acceptedTerms)) ? 'not-allowed' : 'pointer',
+              opacity: (!authSuccess && (isSubmitting || registrationDisabled || (mode === 'register' && (!acceptedTerms || !acceptedPrivacy)))) ? 0.5 : 1,
+              cursor: (isSubmitting || authSuccess || registrationDisabled || (mode === 'register' && (!acceptedTerms || !acceptedPrivacy))) ? 'not-allowed' : 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               transition: 'background-color 0.2s ease, opacity 0.2s ease',
             }}

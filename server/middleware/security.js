@@ -133,6 +133,28 @@ function noStoreHeaders(req, res, next) {
   next();
 }
 
+/**
+ * Extract normalized client IP address from Express request (max 80 chars).
+ */
+function extractClientIp(req) {
+  const raw = req?.ip || req?.headers?.['x-forwarded-for'] || '';
+  const first = String(Array.isArray(raw) ? raw[0] : raw).split(',')[0].trim();
+  return first.slice(0, 80);
+}
+
+/**
+ * Strip invisible ASCII control characters and optionally angle brackets (<, >).
+ */
+function cleanPlainText(str, maxLen = 200, { stripAngles = false } = {}) {
+  if (typeof str !== 'string') return '';
+  let cleaned = str.replace(/[\u0000-\u001F\u007F]/g, ' ');
+  if (stripAngles) {
+    cleaned = cleaned.replace(/[<>]/g, '');
+  }
+  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+  return maxLen > 0 ? cleaned.slice(0, maxLen) : cleaned;
+}
+
 module.exports = {
   isValidObjectId,
   validateObjectId,
@@ -143,4 +165,6 @@ module.exports = {
   stripDangerousKeys,
   preventParamPollution,
   noStoreHeaders,
+  extractClientIp,
+  cleanPlainText,
 };

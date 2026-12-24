@@ -108,6 +108,14 @@ const donationSchema = new mongoose.Schema(
       trim: true,
       maxlength: 200,
     },
+    legalConsent: {
+      termsAccepted: { type: Boolean, default: false },
+      privacyAccepted: { type: Boolean, default: false },
+      version: { type: String, default: '', trim: true, maxlength: 24 },
+      acceptedAt: { type: Date, default: null },
+      ip: { type: String, default: '', trim: true, maxlength: 80 },
+      surface: { type: String, default: '', trim: true, maxlength: 24 },
+    },
   },
   {
     timestamps: true,

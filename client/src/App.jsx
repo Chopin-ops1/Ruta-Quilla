@@ -1530,7 +1530,13 @@ export default function App() {
       </Suspense>
 
       <StorageNotice
-        blocked={Boolean(showOnboarding || showLogin || showLegal || showDeleteAccount)}
+        blocked={Boolean(
+          (isNativeApp() && !isAuthenticated) ||
+          showOnboarding ||
+          showLogin ||
+          showLegal ||
+          showDeleteAccount
+        )}
         onShowPrivacy={() => setShowLegal('privacy')}
         onShowCookies={() => setShowLegal('cookies')}
       />

@@ -101,6 +101,13 @@ async function getZapierNextDue(req, res) {
     const provided = String(req.query.key || req.headers['x-zapier-key'] || '').trim();
 
     if (!expected || !timingSafeCompare(provided, expected)) {
+      void logAdminAction({
+        req,
+        action: 'ZAPIER_FEED_AUTH_FAILED',
+        category: 'security',
+        summary: 'Intento fallido de acceso a endpoint Zapier (next-due) con clave inválida',
+        adminEmailOverride: 'zapier-feed',
+      }).catch(() => {});
       return res.status(401).json({ success: false, message: 'Clave de feed Zapier inválida' });
     }
 
@@ -138,6 +145,13 @@ async function markZapierPublished(req, res) {
     const provided = String(req.query.key || req.headers['x-zapier-key'] || '').trim();
 
     if (!expected || !timingSafeCompare(provided, expected)) {
+      void logAdminAction({
+        req,
+        action: 'ZAPIER_FEED_AUTH_FAILED',
+        category: 'security',
+        summary: 'Intento fallido de acceso a endpoint Zapier (mark-published) con clave inválida',
+        adminEmailOverride: 'zapier-feed',
+      }).catch(() => {});
       return res.status(401).json({ success: false, message: 'Clave de feed Zapier inválida' });
     }
 

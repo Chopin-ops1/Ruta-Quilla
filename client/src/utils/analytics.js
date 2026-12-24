@@ -56,9 +56,12 @@ const BLOCKED_PROP_KEYS = new Set([
 
 function isOptedOutInStorage() {
   try {
-    return typeof localStorage !== 'undefined' && localStorage.getItem(ANALYTICS_OPTOUT_KEY) === '1';
+    if (typeof localStorage === 'undefined') return true;
+    if (localStorage.getItem(ANALYTICS_OPTOUT_KEY) === '1') return true;
+    const consent = localStorage.getItem('rutaquilla_cookies_accepted');
+    return consent !== 'all' && consent !== 'true';
   } catch {
-    return false;
+    return true;
   }
 }
 

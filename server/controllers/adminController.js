@@ -547,7 +547,7 @@ async function getUsers(req, res) {
     // Filtro especial de auditoría ("suspicious"): analiza dominios con typo/sin MX, demos o keyboard mash
     if (role === 'suspicious') {
       const allUsers = await User.find(filter)
-        .select('name email role isPremium isVerified isSuspended suspendedReason xp level contributions createdAt updatedAt')
+        .select('name email role isPremium isVerified isSuspended suspendedReason xp level contributions legalConsent createdAt updatedAt')
         .sort({ createdAt: 1 })
         .lean();
       const mxMap = await resolveMxMapForUsers(allUsers);
@@ -585,7 +585,7 @@ async function getUsers(req, res) {
 
     const [users, total] = await Promise.all([
       User.find(filter)
-        .select('name email role isPremium isVerified isSuspended suspendedReason xp level contributions createdAt updatedAt')
+        .select('name email role isPremium isVerified isSuspended suspendedReason xp level contributions legalConsent createdAt updatedAt')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(safeLimit)

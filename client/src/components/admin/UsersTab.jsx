@@ -707,6 +707,31 @@ export default function UsersTab({ refreshTick = 0 }) {
                         {auth.mxStatus && <span>· {auth.mxStatus}</span>}
                       </div>
 
+                      {u.legalConsent?.accepted && (
+                        <div
+                          className="text-[9.5px] font-mono mt-1 flex items-center gap-1.5 flex-wrap"
+                          style={{ color: 'var(--text-muted)' }}
+                          title={`Trazabilidad SIC · versión ${u.legalConsent.version || 'N/A'}${u.legalConsent.method ? ` · método: ${u.legalConsent.method}` : ''}`}
+                        >
+                          <span
+                            className="px-1.5 py-0.5 rounded font-bold"
+                            style={{ background: 'var(--mangle-soft)', color: 'var(--mangle)' }}
+                          >
+                            {u.legalConsent.terms?.accepted && u.legalConsent.privacy?.accepted
+                              ? '✓ Términos · ✓ Privacidad'
+                              : '✓ Consentimiento previo'}
+                          </span>
+                          {u.legalConsent.version && <span>v{u.legalConsent.version}</span>}
+                          {u.legalConsent.acceptedAt && (
+                            <span>
+                              · {new Date(u.legalConsent.acceptedAt).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'short' })}
+                            </span>
+                          )}
+                          {u.legalConsent.surface && <span>· {u.legalConsent.surface}</span>}
+                          {u.legalConsent.ip && <span>· {u.legalConsent.ip}</span>}
+                        </div>
+                      )}
+
                       {Array.isArray(auth.flags) && auth.flags.length > 0 && (
                         <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
                           {auth.flags.map((flag) => (

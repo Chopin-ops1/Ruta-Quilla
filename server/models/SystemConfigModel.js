@@ -87,17 +87,17 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.11', trim: true },
-      androidVersionCode: { type: Number, default: 38 },
-      title: { type: String, default: 'RutaQuilla 2.9.11 · Nuevas redes sociales con diseño barranquillero', trim: true },
+      versionName: { type: String, default: '2.9.12', trim: true },
+      androidVersionCode: { type: Number, default: 39 },
+      title: { type: String, default: 'RutaQuilla 2.9.12 · Redes en la barra superior y mayor control de privacidad', trim: true },
       summary: {
         type: String,
-        default: 'Estrenamos el nuevo apartado de redes sociales oficiales (Instagram, TikTok y Facebook) con ilustraciones animadas de Barranquilla para estar más cerca de la comunidad.',
+        default: 'Accede a nuestras redes sociales directamente desde el nuevo botón animado junto al apartado de apoyo en la barra superior, y disfruta de mayor claridad y control sobre tus preferencias de privacidad.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.11.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.12.apk',
         trim: true,
       },
       publishedAt: { type: String, default: '2026-12-24', trim: true },
@@ -193,20 +193,20 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.11',
-  androidVersionCode: 38,
-  title: 'RutaQuilla 2.9.11 · Nuevas redes sociales con diseño barranquillero',
-  summary: 'Estrenamos el nuevo apartado de redes sociales oficiales (Instagram, TikTok y Facebook) con ilustraciones animadas de Barranquilla para estar más cerca de la comunidad.',
-  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.11.apk',
+  versionName: '2.9.12',
+  androidVersionCode: 39,
+  title: 'RutaQuilla 2.9.12 · Redes en la barra superior y mayor control de privacidad',
+  summary: 'Accede a nuestras redes sociales directamente desde el nuevo botón animado junto al apartado de apoyo en la barra superior, y disfruta de mayor claridad y control sobre tus preferencias de privacidad.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.12.apk',
   publishedAt: '2026-12-24',
   highlights: [
     {
       category: 'Comunidad',
-      text: 'Nuevo apartado de redes oficiales (Instagram, TikTok y Facebook) en el menú y en Comunidad Quilla con escenas animadas de Barranquilla.',
+      text: 'Nuevo botón animado de redes sociales (Instagram, TikTok y Facebook) junto al botón de apoyo en la barra superior para web, móvil y Android, con panel interactivo y copia rápida de usuario.',
     },
     {
-      category: 'Diseño',
-      text: 'Recordatorio de apoyo voluntario más limpio y enfocado, separado de la invitación diaria para seguir nuestras redes.',
+      category: 'Privacidad',
+      text: 'Ahora eliges de forma independiente la aceptación de Términos y Política de Privacidad al crear tu cuenta o reportar un aporte, y las métricas anónimas permanecen desactivadas hasta que las autorices.',
     },
   ],
 };

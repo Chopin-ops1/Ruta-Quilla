@@ -10,14 +10,13 @@
 
 import { useState, useEffect } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { isNativeApp } from '../utils/platform';
 import { getStorageConsent, setStorageConsent } from '../utils/privacyConsent';
 
 export default function StorageNotice({ blocked = false, onShowPrivacy, onShowCookies }) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (isNativeApp() || blocked) return;
+    if (blocked) return;
     if (!getStorageConsent()) {
       const timer = setTimeout(() => setVisible(true), 1500);
       return () => clearTimeout(timer);

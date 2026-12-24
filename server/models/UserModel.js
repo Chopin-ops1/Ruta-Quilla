@@ -182,6 +182,36 @@ const userSchema = new mongoose.Schema({
     accepted: { type: Boolean, default: false },
     version: { type: String, default: '', trim: true, maxlength: 24 },
     acceptedAt: { type: Date, default: null },
+    ip: { type: String, default: '', trim: true, maxlength: 80 },
+    surface: { type: String, default: '', trim: true, maxlength: 24 },
+    method: { type: String, default: '', trim: true, maxlength: 32 },
+    userAgent: { type: String, default: '', trim: true, maxlength: 200 },
+    terms: {
+      accepted: { type: Boolean, default: false },
+      version: { type: String, default: '', trim: true, maxlength: 24 },
+      acceptedAt: { type: Date, default: null },
+    },
+    privacy: {
+      accepted: { type: Boolean, default: false },
+      version: { type: String, default: '', trim: true, maxlength: 24 },
+      acceptedAt: { type: Date, default: null },
+    },
+  },
+  consentHistory: {
+    type: [
+      {
+        document: { type: String, enum: ['terms', 'privacy'], required: true },
+        accepted: { type: Boolean, default: true },
+        version: { type: String, default: '', trim: true, maxlength: 24 },
+        acceptedAt: { type: Date, default: Date.now },
+        ip: { type: String, default: '', trim: true, maxlength: 80 },
+        surface: { type: String, default: '', trim: true, maxlength: 24 },
+        method: { type: String, default: '', trim: true, maxlength: 32 },
+        userAgent: { type: String, default: '', trim: true, maxlength: 200 },
+      },
+    ],
+    default: [],
+    select: false,
   },
   verificationCode: {
     type: String,
@@ -278,6 +308,11 @@ const userSchema = new mongoose.Schema({
       delete ret.loginOtpAttempts;
       delete ret.failedLoginAttempts;
       delete ret.lockUntil;
+      delete ret.consentHistory;
+      if (ret.legalConsent && typeof ret.legalConsent === 'object') {
+        delete ret.legalConsent.ip;
+        delete ret.legalConsent.userAgent;
+      }
       delete ret.__v;
       return ret;
     },

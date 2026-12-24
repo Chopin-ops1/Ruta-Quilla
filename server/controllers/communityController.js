@@ -110,7 +110,7 @@ async function getLeaderboard(req, res) {
   try {
     const limit = Math.min(parseInt(req.query.limit) || 10, 25);
 
-    const users = await User.find({ contributions: { $gt: 0 } })
+    const users = await User.find({ contributions: { $gt: 0 }, isSuspended: { $ne: true } })
       .select('name avatar nameColor avatarFrame profileBanner profileFlair profileTitle xp level badges contributions')
       .sort({ xp: -1, contributions: -1 })
       .limit(limit)
@@ -239,7 +239,7 @@ async function getPublicProfile(req, res) {
   try {
     const { XP_LEVELS, BADGE_DEFINITIONS } = User;
 
-    const user = await User.findById(req.params.id)
+    const user = await User.findOne({ _id: req.params.id, isSuspended: { $ne: true } })
       .select('name avatar nameColor avatarFrame profileBanner profileFlair bio favoriteSector profileTitle xp level badges contributions createdAt')
       .lean();
 
@@ -607,50 +607,62 @@ async function replyForumPost(req, res) {
 
 /**
  * POST /api/community/forum/:id/upvote
- * Alterna voto útil. Si otro usuario vota positivamente por primera vez, el autor gana +2 XP.
+ * Alterna voto útil de forma atómica. Si otro usuario vota positivamente por primera vez, el autor gana +2 XP.
  */
 async function toggleForumUpvote(req, res) {
   try {
-    const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' }).select('+rewardedUpvoters');
-    if (!post) {
-      return res.status(404).json({ success: false, message: 'Publicación no encontrada' });
-    }
+    const postId = req.params.id;
+    const viewerObjId = req.user._id;
 
-    const viewerId = String(req.user._id);
-    const idx = post.upvotes.findIndex((u) => String(u) === viewerId);
+    let post = await ForumPost.findOneAndUpdate(
+      { _id: postId, status: 'active', upvotes: viewerObjId },
+      { $pull: { upvotes: viewerObjId } },
+      { new: true }
+    );
     let hasUpvoted = false;
 
-    if (idx >= 0) {
-      post.upvotes.splice(idx, 1);
-      hasUpvoted = false;
-    } else {
-      post.upvotes.push(req.user._id);
+    if (!post) {
+      post = await ForumPost.findOneAndUpdate(
+        { _id: postId, status: 'active', upvotes: { $ne: viewerObjId } },
+        { $addToSet: { upvotes: viewerObjId } },
+        { new: true }
+      );
+      if (!post) {
+        return res.status(404).json({ success: false, message: 'Publicación no encontrada' });
+      }
       hasUpvoted = true;
-      const alreadyRewarded = (post.rewardedUpvoters || []).some((u) => String(u) === viewerId);
-      if (String(post.authorId) !== viewerId && !alreadyRewarded) {
-        post.rewardedUpvoters = [...(post.rewardedUpvoters || []), req.user._id];
-        await awardCommunityXP(post.authorId, 2);
+
+      const rewardedPost = await ForumPost.findOneAndUpdate(
+        { _id: postId, status: 'active', authorId: { $ne: viewerObjId }, rewardedUpvoters: { $ne: viewerObjId } },
+        { $addToSet: { rewardedUpvoters: viewerObjId } },
+        { new: false }
+      );
+      if (rewardedPost) {
+        await awardCommunityXP(rewardedPost.authorId, 2);
         await createSafeNotification({
-          userId: post.authorId,
+          userId: rewardedPost.authorId,
           type: 'forum_upvote',
           title: `A ${req.user.name} le pareció útil tu aporte`,
-          body: post.title.slice(0, 120),
+          body: String(rewardedPost.title || '').slice(0, 120),
           actorName: req.user.name,
           actorAvatar: req.user.avatar || '',
           actorColor: req.user.nameColor || '',
           linkType: 'forum_post',
-          linkId: String(post._id),
+          linkId: String(rewardedPost._id),
         });
       }
     }
-    post.upvoteCount = post.upvotes.length;
-    await post.save();
+
+    const upvoteCount = Array.isArray(post.upvotes) ? post.upvotes.length : 0;
+    if (post.upvoteCount !== upvoteCount) {
+      await ForumPost.updateOne({ _id: post._id }, { $set: { upvoteCount } });
+    }
 
     res.json({
       success: true,
       data: {
         id: post._id,
-        upvoteCount: post.upvoteCount,
+        upvoteCount,
         hasUpvoted,
       },
     });
@@ -750,42 +762,50 @@ async function deleteForumReply(req, res) {
 
 /**
  * POST /api/community/forum/:id/reply/:replyId/upvote
- * Votar útil una respuesta individual dentro de un hilo.
+ * Votar útil una respuesta individual dentro de un hilo (atómico).
  */
 async function toggleReplyUpvote(req, res) {
   try {
     if (!isValidObjectId(req.params.replyId)) {
       return res.status(400).json({ success: false, message: 'ID de respuesta inválido', code: 'INVALID_ID' });
     }
-    const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' });
-    if (!post) {
-      return res.status(404).json({ success: false, message: 'Publicación no encontrada' });
-    }
-    const reply = post.replies.id(req.params.replyId);
-    if (!reply) {
-      return res.status(404).json({ success: false, message: 'Respuesta no encontrada' });
-    }
+    const postId = req.params.id;
+    const replyId = req.params.replyId;
+    const viewerObjId = req.user._id;
 
-    const viewerId = String(req.user._id);
-    if (!Array.isArray(reply.upvotes)) reply.upvotes = [];
-    const idx = reply.upvotes.findIndex((u) => String(u) === viewerId);
+    let post = await ForumPost.findOneAndUpdate(
+      { _id: postId, status: 'active', replies: { $elemMatch: { _id: replyId, upvotes: viewerObjId } } },
+      { $pull: { 'replies.$.upvotes': viewerObjId } },
+      { new: true }
+    );
     let hasUpvoted = false;
 
-    if (idx >= 0) {
-      reply.upvotes.splice(idx, 1);
-      hasUpvoted = false;
-    } else {
-      reply.upvotes.push(req.user._id);
+    if (!post) {
+      post = await ForumPost.findOneAndUpdate(
+        { _id: postId, status: 'active', replies: { $elemMatch: { _id: replyId, upvotes: { $ne: viewerObjId } } } },
+        { $addToSet: { 'replies.$.upvotes': viewerObjId } },
+        { new: true }
+      );
+      if (!post) {
+        return res.status(404).json({ success: false, message: 'Publicación o respuesta no encontrada' });
+      }
       hasUpvoted = true;
     }
-    reply.upvoteCount = reply.upvotes.length;
-    await post.save();
+
+    const reply = post.replies.id(replyId);
+    const upvoteCount = Array.isArray(reply?.upvotes) ? reply.upvotes.length : 0;
+    if (reply && reply.upvoteCount !== upvoteCount) {
+      await ForumPost.updateOne(
+        { _id: post._id, 'replies._id': reply._id },
+        { $set: { 'replies.$.upvoteCount': upvoteCount } }
+      );
+    }
 
     res.json({
       success: true,
       data: {
-        replyId: reply._id,
-        upvoteCount: reply.upvoteCount,
+        replyId: reply ? reply._id : replyId,
+        upvoteCount,
         hasUpvoted,
       },
     });
@@ -797,14 +817,14 @@ async function toggleReplyUpvote(req, res) {
 
 /**
  * PATCH /api/community/forum/:id/reply/:replyId/verify
- * Marca o desmarca una respuesta como útil/verificada por el autor del hilo o admin (+10 XP).
+ * Marca o desmarca una respuesta como útil/verificada por el autor del hilo o admin (+10 XP atómico).
  */
 async function toggleVerifiedReply(req, res) {
   try {
     if (!isValidObjectId(req.params.replyId)) {
       return res.status(400).json({ success: false, message: 'ID de respuesta inválido', code: 'INVALID_ID' });
     }
-    const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' }).select('+rewardedVerifiedReplies');
+    const post = await ForumPost.findOne({ _id: req.params.id, status: 'active' });
     if (!post) {
       return res.status(404).json({ success: false, message: 'Publicación no encontrada' });
     }
@@ -818,30 +838,38 @@ async function toggleVerifiedReply(req, res) {
 
     const clearing = post.verifiedReplyId && String(post.verifiedReplyId) === String(reply._id);
     if (clearing) {
+      await ForumPost.updateOne({ _id: post._id }, { $set: { verifiedReplyId: null } });
       post.verifiedReplyId = null;
     } else {
+      await ForumPost.updateOne(
+        { _id: post._id },
+        { $set: { verifiedReplyId: reply._id, isResolved: true } }
+      );
       post.verifiedReplyId = reply._id;
       post.isResolved = true;
-      const alreadyRewarded = (post.rewardedVerifiedReplies || []).some(
-        (rid) => String(rid) === String(reply._id)
-      );
-      if (String(reply.authorId) !== String(req.user._id) && !alreadyRewarded) {
-        post.rewardedVerifiedReplies = [...(post.rewardedVerifiedReplies || []), reply._id];
-        await awardCommunityXP(reply.authorId, 10);
-        await createSafeNotification({
-          userId: reply.authorId,
-          type: 'reply_verified',
-          title: '¡Tu respuesta fue marcada como verificada! (+10 XP)',
-          body: post.title.slice(0, 120),
-          actorName: req.user.name,
-          actorAvatar: req.user.avatar || '',
-          actorColor: req.user.nameColor || '',
-          linkType: 'forum_post',
-          linkId: String(post._id),
-        });
+
+      if (String(reply.authorId) !== String(req.user._id)) {
+        const rewarded = await ForumPost.findOneAndUpdate(
+          { _id: post._id, rewardedVerifiedReplies: { $ne: reply._id } },
+          { $addToSet: { rewardedVerifiedReplies: reply._id } },
+          { new: false }
+        );
+        if (rewarded) {
+          await awardCommunityXP(reply.authorId, 10);
+          await createSafeNotification({
+            userId: reply.authorId,
+            type: 'reply_verified',
+            title: '¡Tu respuesta fue marcada como verificada! (+10 XP)',
+            body: String(post.title || '').slice(0, 120),
+            actorName: req.user.name,
+            actorAvatar: req.user.avatar || '',
+            actorColor: req.user.nameColor || '',
+            linkType: 'forum_post',
+            linkId: String(post._id),
+          });
+        }
       }
     }
-    await post.save();
 
     res.json({
       success: true,

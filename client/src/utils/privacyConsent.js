@@ -15,12 +15,17 @@ export function getStorageConsent() {
   }
 }
 
+export function hasAnalyticsConsent() {
+  return getStorageConsent() === 'all';
+}
+
 export function isAnalyticsOptedOut() {
   try {
-    return localStorage.getItem(ANALYTICS_OPTOUT_KEY) === '1';
+    if (localStorage.getItem(ANALYTICS_OPTOUT_KEY) === '1') return true;
   } catch {
-    return false;
+    return true;
   }
+  return !hasAnalyticsConsent();
 }
 
 export function setStorageConsent(mode = 'all') {

@@ -17,11 +17,15 @@ const Donation = require('../models/DonationModel');
 const User = require('../models/UserModel');
 const Notification = require('../models/NotificationModel');
 const { logAdminAction } = require('../models/AdminLogModel');
+const { logAuthEvent, extractClientIp } = require('../middleware/security');
 const {
   SystemConfig,
   getSystemConfig,
   invalidateSystemConfigCache,
 } = require('../models/SystemConfigModel');
+
+const LEGAL_POLICY_VERSION = '2026-12-24';
+const ALLOWED_SURFACES = new Set(['web_desktop', 'web_mobile', 'android']);
 
 const COP_PER_USD = 4000;
 const EMAIL_EXTRACT_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
@@ -150,6 +154,14 @@ async function handleKofiWebhook(req, res) {
     ).trim();
 
     if (!expectedToken) {
+      logAuthEvent('KOFI_WEBHOOK_UNCONFIGURED', 'kofi-webhook', extractClientIp(req), false);
+      void logAdminAction({
+        req,
+        action: 'KOFI_WEBHOOK_INVALID_TOKEN',
+        category: 'security',
+        summary: 'Intento de webhook Ko-fi rechazado (token no configurado en servidor)',
+        adminEmailOverride: 'kofi-webhook',
+      }).catch(() => {});
       return res.status(401).json({
         success: false,
         message: 'Webhook de Ko-fi no configurado',
@@ -157,6 +169,14 @@ async function handleKofiWebhook(req, res) {
     }
 
     if (!safeCompareTokens(payload.verification_token, expectedToken)) {
+      logAuthEvent('KOFI_WEBHOOK_INVALID_TOKEN', 'kofi-webhook', extractClientIp(req), false);
+      void logAdminAction({
+        req,
+        action: 'KOFI_WEBHOOK_INVALID_TOKEN',
+        category: 'security',
+        summary: 'Intento de webhook Ko-fi con token inválido rechazado',
+        adminEmailOverride: 'kofi-webhook',
+      }).catch(() => {});
       return res.status(401).json({
         success: false,
         message: 'Token de verificación inválido',
@@ -234,13 +254,13 @@ async function handleKofiWebhook(req, res) {
 
     const donation = await Donation.create(donationData);
 
-    if (matchedUser) {
+    if (matchedUser && amount > 0) {
       await grantImpulsorBenefits(matchedUser);
       await notifyAdmins(
         '💛 Ko-fi auto-activado',
         `${matchedUser.name} (${matchedUser.email}) donó ${formatMoney(amount, currency)}. Quilla-Pass e insignia activados automáticamente.`
       );
-    } else {
+    } else if (!matchedUser) {
       await notifyAdmins(
         '💛 Donación Ko-fi sin cuenta vinculada',
         `${donorName} (${donorEmail || 'sin correo'}) donó ${formatMoney(amount, currency)}. Vincúlala en 1 clic desde Admin → Usuarios.`
@@ -272,6 +292,19 @@ async function submitDonationClaim(req, res) {
   try {
     const rawChannel = String(req.body?.channel || 'breb').trim().toLowerCase();
     const channel = VALID_CHANNELS.has(rawChannel) ? rawChannel : 'breb';
+
+    if (req.body?.acceptedTerms !== true || req.body?.acceptedPrivacy !== true) {
+      return res.status(400).json({
+        success: false,
+        code: 'CONSENT_REQUIRED',
+        message: 'Debes aceptar los Términos y Condiciones y la Política de Privacidad por separado para enviar el aviso.',
+      });
+    }
+
+    const rawSurface = String(req.headers['x-rutaquilla-client'] || '').trim().toLowerCase();
+    const safeSurface = ALLOWED_SURFACES.has(rawSurface) ? rawSurface : 'web_desktop';
+    const consentIp = extractClientIp(req);
+    const consentNow = new Date();
 
     const rawAmount = Number(req.body?.amount);
     if (!Number.isFinite(rawAmount) || rawAmount <= 0 || rawAmount > 50000000) {
@@ -356,6 +389,14 @@ async function submitDonationClaim(req, res) {
       userName: targetUser ? targetUser.name : '',
       matchedBy,
       goalIncremented: false,
+      legalConsent: {
+        termsAccepted: true,
+        privacyAccepted: true,
+        version: LEGAL_POLICY_VERSION,
+        acceptedAt: consentNow,
+        ip: consentIp,
+        surface: safeSurface,
+      },
     });
 
     const channelLabel =
@@ -469,36 +510,55 @@ async function approveDonationAdmin(req, res) {
       });
     }
 
+    const lockedDonation = await Donation.findOneAndUpdate(
+      { _id: req.params.id, status: { $nin: ['approved', 'auto_approved'] } },
+      {
+        $set: {
+          status: 'approved',
+          reviewedBy: req.user?.email || 'admin',
+          reviewedAt: new Date(),
+          reviewNote: String(note || '').trim().slice(0, 200),
+          userId: targetUser._id,
+          userEmail: targetUser.email,
+          userName: targetUser.name,
+          matchedBy: overrideEmail ? 'admin_manual' : donation.matchedBy,
+        },
+      },
+      { new: false }
+    );
+
+    if (!lockedDonation) {
+      return res.status(409).json({
+        success: false,
+        message: 'Este aporte ya fue aprobado anteriormente',
+      });
+    }
+
     await grantImpulsorBenefits(targetUser);
 
-    if (updateGoal !== false && !donation.goalIncremented && donation.amount > 0) {
+    let goalIncremented = Boolean(lockedDonation.goalIncremented);
+    if (updateGoal !== false && !goalIncremented && lockedDonation.amount > 0) {
       try {
-        await incrementDonationGoal(donation.amount, donation.currency);
-        donation.goalIncremented = true;
+        await incrementDonationGoal(lockedDonation.amount, lockedDonation.currency);
+        goalIncremented = true;
+        await Donation.updateOne({ _id: lockedDonation._id }, { $set: { goalIncremented: true } });
       } catch (err) {
         console.warn('Error actualizando meta al aprobar aporte:', err.message);
       }
     }
 
-    donation.status = 'approved';
-    donation.userId = targetUser._id;
-    donation.userEmail = targetUser.email;
-    donation.userName = targetUser.name;
-    donation.reviewedBy = req.user?.email || 'admin';
-    donation.reviewedAt = new Date();
-    donation.reviewNote = String(note || '').trim().slice(0, 200);
-    await donation.save();
+    const updatedDonation = await Donation.findById(lockedDonation._id).lean();
 
     await logAdminAction({
       req,
       action: 'donation_approved',
       category: 'users',
-      summary: `Aporte ${formatMoney(donation.amount, donation.currency)} (${donation.channel}) aprobado para ${targetUser.email}`,
+      summary: `Aporte ${formatMoney(lockedDonation.amount, lockedDonation.currency)} (${lockedDonation.channel}) aprobado para ${targetUser.email}`,
       metadata: {
-        donationId: String(donation._id),
-        channel: donation.channel,
-        amount: donation.amount,
-        currency: donation.currency,
+        donationId: String(lockedDonation._id),
+        channel: lockedDonation.channel,
+        amount: lockedDonation.amount,
+        currency: lockedDonation.currency,
         targetUserId: String(targetUser._id),
         targetUserEmail: targetUser.email,
       },
@@ -507,7 +567,7 @@ async function approveDonationAdmin(req, res) {
     return res.json({
       success: true,
       message: `Aporte aprobado · Quilla-Pass e insignia activados para ${targetUser.name}`,
-      data: donation,
+      data: updatedDonation,
     });
   } catch (error) {
     console.error('Error en approveDonationAdmin:', error);

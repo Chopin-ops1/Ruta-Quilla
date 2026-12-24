@@ -216,6 +216,9 @@ export default function AndroidAuthScreen({ onShowLegal }) {
   const [authSuccess, setAuthSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+  const [pendingGoogleToken, setPendingGoogleToken] = useState('');
+  const [pendingGoogleEmail, setPendingGoogleEmail] = useState('');
 
   // Verificación OTP / 2FA
   const [verifyStep, setVerifyStep] = useState(false);
@@ -295,7 +298,19 @@ export default function AndroidAuthScreen({ onShowLegal }) {
     trackEvent('auth_submitted', { method: 'google', mode });
     try {
       const nativeRes = await signInWithGoogleNative(googleClientId);
-      const authRes = await loginWithGoogle(nativeRes.idToken);
+      const consentPayload =
+        acceptedTerms && acceptedPrivacy
+          ? { acceptedTerms: true, acceptedPrivacy: true }
+          : {};
+      const authRes = await loginWithGoogle(nativeRes.idToken, consentPayload);
+      if (authRes?.requiresLegalConsent) {
+        setPendingGoogleToken(nativeRes.idToken);
+        setPendingGoogleEmail(authRes.email || '');
+        setAcceptedTerms(false);
+        setAcceptedPrivacy(false);
+        setLocalError('');
+        return;
+      }
       if (authRes?.requiresTwoFactor) {
         setTwoFactorStep(true);
         setVerifyEmailAddr(authRes.email || '');
@@ -338,8 +353,8 @@ export default function AndroidAuthScreen({ onShowLegal }) {
         setLocalError('La contraseña debe tener al menos 8 caracteres');
         return;
       }
-      if (!acceptedTerms) {
-        setLocalError('Acepta la Política de Privacidad y los Términos para continuar');
+      if (!acceptedTerms || !acceptedPrivacy) {
+        setLocalError('Acepta los Términos y la Política de Privacidad por separado para continuar');
         return;
       }
     }
@@ -402,7 +417,9 @@ export default function AndroidAuthScreen({ onShowLegal }) {
           website: honeypotWebsite,
           formToken: currentFormToken,
           turnstileToken,
-          acceptedLegal: acceptedTerms,
+          acceptedLegal: acceptedTerms && acceptedPrivacy,
+          acceptedTerms,
+          acceptedPrivacy,
         });
         if (result?.data?.requiresVerification) {
           setTwoFactorStep(false);
@@ -542,8 +559,40 @@ export default function AndroidAuthScreen({ onShowLegal }) {
     }
   };
 
+  const handleConfirmGoogleConsent = async () => {
+    if (!pendingGoogleToken || !acceptedTerms || !acceptedPrivacy) {
+      setLocalError('Debes marcar ambas casillas para crear tu cuenta con Google.');
+      return;
+    }
+    setLocalError('');
+    setGoogleLoading(true);
+    try {
+      const authRes = await loginWithGoogle(pendingGoogleToken, {
+        acceptedTerms: true,
+        acceptedPrivacy: true,
+      });
+      if (authRes?.requiresTwoFactor) {
+        setPendingGoogleToken('');
+        setTwoFactorStep(true);
+        setVerifyEmailAddr(authRes.email || '');
+        setVerifyCode(['', '', '', '', '', '']);
+        setVerifyStep(true);
+        return;
+      }
+      setPendingGoogleToken('');
+      fxLoginSuccess();
+      trackEvent('auth_completed');
+      const userName = authRes?.data?.user?.name || 'viajero';
+      toast.success(`¡Bienvenido, ${userName}!`);
+    } catch (err) {
+      setLocalError(err?.message || 'No pudimos completar tu registro con Google.');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   const errorMsg = localError || authError;
-  const activeAuthStep = verifyStep ? 'verify' : forgotStep ? 'forgot' : resetStep ? 'reset' : 'auth';
+  const activeAuthStep = pendingGoogleToken ? 'google_consent' : verifyStep ? 'verify' : forgotStep ? 'forgot' : resetStep ? 'reset' : 'auth';
   const passScore = password.length >= 8 ? 3 : password.length >= 4 ? 2 : password.length > 0 ? 1 : 0;
 
   return (
@@ -713,7 +762,98 @@ export default function AndroidAuthScreen({ onShowLegal }) {
               }}
             >
               <AnimatePresence mode="wait">
-                {activeAuthStep === 'verify' ? (
+                {activeAuthStep === 'google_consent' ? (
+                  <Motion.div
+                    key="google-consent-step"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
+                    className="space-y-3"
+                  >
+                    <div
+                      className="p-3 rounded-xl text-xs leading-relaxed"
+                      style={{
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--border-color)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      Para crear tu cuenta con{' '}
+                      <strong style={{ color: 'var(--text-primary)' }}>{pendingGoogleEmail || 'Google'}</strong>,
+                      acepta cada documento por separado:
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={acceptedTerms}
+                          aria-label="Acepto los Términos, Condiciones y Reembolsos"
+                          onClick={() => setAcceptedTerms((v) => !v)}
+                          style={{ background: 'none', border: 'none', padding: 0, marginTop: 1, color: acceptedTerms ? 'var(--brand)' : 'var(--text-muted)', flexShrink: 0 }}
+                        >
+                          {acceptedTerms ? <CheckSquare size={17} /> : <Square size={17} />}
+                        </button>
+                        <span className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                          Acepto los{' '}
+                          <button type="button" onClick={(e) => { e.preventDefault(); onShowLegal?.('terms'); }} style={{ background: 'none', border: 'none', color: 'var(--caribe)', padding: 0, textDecoration: 'underline', fontSize: 11 }}>
+                            Términos, Condiciones y Reembolsos
+                          </button>{' '}
+                          de RutaQuilla.
+                        </span>
+                      </label>
+
+                      <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={acceptedPrivacy}
+                          aria-label="Autorizo la Política de Privacidad"
+                          onClick={() => setAcceptedPrivacy((v) => !v)}
+                          style={{ background: 'none', border: 'none', padding: 0, marginTop: 1, color: acceptedPrivacy ? 'var(--brand)' : 'var(--text-muted)', flexShrink: 0 }}
+                        >
+                          {acceptedPrivacy ? <CheckSquare size={17} /> : <Square size={17} />}
+                        </button>
+                        <span className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                          Autorizo el tratamiento de mis datos conforme a la{' '}
+                          <button type="button" onClick={(e) => { e.preventDefault(); onShowLegal?.('privacy'); }} style={{ background: 'none', border: 'none', color: 'var(--caribe)', padding: 0, textDecoration: 'underline', fontSize: 11 }}>
+                            Política de Privacidad
+                          </button>{' '}
+                          (Ley 1581 de 2012).
+                        </span>
+                      </label>
+                    </div>
+
+                    {errorMsg && (
+                      <div className="p-2.5 rounded-xl flex items-center gap-2 text-xs" style={{ background: 'rgba(229, 72, 77, 0.1)', border: '1px solid rgba(229, 72, 77, 0.28)', color: 'var(--carnaval)' }}>
+                        <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={googleLoading || !acceptedTerms || !acceptedPrivacy}
+                      onClick={handleConfirmGoogleConsent}
+                      className="rq-btn-primary rq-pressable w-full"
+                      style={{ padding: '12px', opacity: googleLoading || !acceptedTerms || !acceptedPrivacy ? 0.5 : 1 }}
+                    >
+                      {googleLoading ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
+                      {googleLoading ? 'Creando cuenta...' : 'Confirmar y crear cuenta'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => { setPendingGoogleToken(''); setPendingGoogleEmail(''); setLocalError(''); }}
+                      className="w-full text-xs font-semibold"
+                      style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', padding: 6 }}
+                    >
+                      Cancelar
+                    </button>
+                  </Motion.div>
+                ) : activeAuthStep === 'verify' ? (
                   <Motion.div
                     key="verify-step"
                     initial={{ opacity: 0, y: 8 }}
@@ -1185,49 +1325,75 @@ export default function AndroidAuthScreen({ onShowLegal }) {
                       </div>
                     )}
 
-                    <label className="flex items-start gap-2.5 cursor-pointer select-none">
-                      <button
-                        type="button"
-                        role="checkbox"
-                        aria-checked={acceptedTerms}
-                        aria-label="Acepto la Política de Privacidad y los Términos y Condiciones"
-                        onClick={() => setAcceptedTerms((v) => !v)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          padding: 0,
-                          marginTop: 1,
-                          color: acceptedTerms ? 'var(--brand)' : 'var(--text-muted)',
-                          flexShrink: 0,
-                        }}
-                      >
-                        {acceptedTerms ? <CheckSquare size={17} /> : <Square size={17} />}
-                      </button>
-                      <span className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                        Acepto la{' '}
+                    <div className="space-y-2">
+                      <label className="flex items-start gap-2.5 cursor-pointer select-none">
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onShowLegal?.('privacy');
+                          role="checkbox"
+                          aria-checked={acceptedTerms}
+                          aria-label="Acepto los Términos, Condiciones y Reembolsos"
+                          onClick={() => setAcceptedTerms((v) => !v)}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            marginTop: 1,
+                            color: acceptedTerms ? 'var(--brand)' : 'var(--text-muted)',
+                            flexShrink: 0,
                           }}
-                          style={{ background: 'none', border: 'none', color: 'var(--caribe)', padding: 0, textDecoration: 'underline', fontSize: 11 }}
                         >
-                          Política de Privacidad
-                        </button>{' '}
-                        y los{' '}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onShowLegal?.('terms');
-                          }}
-                          style={{ background: 'none', border: 'none', color: 'var(--caribe)', padding: 0, textDecoration: 'underline', fontSize: 11 }}
-                        >
-                          Términos y Condiciones
+                          {acceptedTerms ? <CheckSquare size={17} /> : <Square size={17} />}
                         </button>
-                      </span>
-                    </label>
+                        <span className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                          Acepto los{' '}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onShowLegal?.('terms');
+                            }}
+                            style={{ background: 'none', border: 'none', color: 'var(--caribe)', padding: 0, textDecoration: 'underline', fontSize: 11 }}
+                          >
+                            Términos, Condiciones y Reembolsos
+                          </button>{' '}
+                          de RutaQuilla.
+                        </span>
+                      </label>
+
+                      <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={acceptedPrivacy}
+                          aria-label="Autorizo la Política de Privacidad"
+                          onClick={() => setAcceptedPrivacy((v) => !v)}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            marginTop: 1,
+                            color: acceptedPrivacy ? 'var(--brand)' : 'var(--text-muted)',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {acceptedPrivacy ? <CheckSquare size={17} /> : <Square size={17} />}
+                        </button>
+                        <span className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                          Autorizo el tratamiento de mis datos conforme a la{' '}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onShowLegal?.('privacy');
+                            }}
+                            style={{ background: 'none', border: 'none', color: 'var(--caribe)', padding: 0, textDecoration: 'underline', fontSize: 11 }}
+                          >
+                            Política de Privacidad
+                          </button>{' '}
+                          (Ley 1581 de 2012).
+                        </span>
+                      </label>
+                    </div>
                   </div>
                 )}
 

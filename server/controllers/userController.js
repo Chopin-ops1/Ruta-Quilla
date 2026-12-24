@@ -27,7 +27,8 @@ const RiskZone = require('../models/RiskZoneModel');
 const Notification = require('../models/NotificationModel');
 const { getSystemConfig } = require('../models/SystemConfigModel');
 
-const LEGAL_POLICY_VERSION = '2026-12-15';
+const LEGAL_POLICY_VERSION = '2026-12-24';
+const ALLOWED_SURFACES = new Set(['web_desktop', 'web_mobile', 'android']);
 const { logAdminAction } = require('../models/AdminLogModel');
 const { generateVerificationCode, sendVerificationEmail, sendPasswordResetEmail, sendAdminLoginOtpEmail, verifyConnection, isEmailDeliveryReady } = require('../services/emailService');
 const {
@@ -37,7 +38,40 @@ const {
   verifyTurnstileToken,
   validateRegistrationEmail,
 } = require('../services/emailSecurityService');
-const { logAuthEvent, isValidObjectId } = require('../middleware/security');
+const { logAuthEvent, isValidObjectId, extractClientIp, cleanPlainText } = require('../middleware/security');
+
+function buildTraceableConsent(req, method = 'register_form') {
+  const now = new Date();
+  const rawSurface = String(req?.headers?.['x-rutaquilla-client'] || '').trim().toLowerCase();
+  const surface = ALLOWED_SURFACES.has(rawSurface) ? rawSurface : 'web_desktop';
+  const ip = extractClientIp(req);
+  const userAgent = String(req?.headers?.['user-agent'] || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 200);
+  const docEntry = (document) => ({
+    document,
+    accepted: true,
+    version: LEGAL_POLICY_VERSION,
+    acceptedAt: now,
+    ip,
+    surface,
+    method,
+    userAgent,
+  });
+
+  return {
+    legalConsent: {
+      accepted: true,
+      version: LEGAL_POLICY_VERSION,
+      acceptedAt: now,
+      ip,
+      surface,
+      method,
+      userAgent,
+      terms: { accepted: true, version: LEGAL_POLICY_VERSION, acceptedAt: now },
+      privacy: { accepted: true, version: LEGAL_POLICY_VERSION, acceptedAt: now },
+    },
+    historyEntries: [docEntry('terms'), docEntry('privacy')],
+  };
+}
 const { isR2Configured, getR2PublicOrigin, uploadObject } = require('../services/r2StorageService');
 
 const { JWT_SECRET, JWT_EXPIRES_IN, ADMIN_JWT_EXPIRES_IN } = require('../config/jwt');
@@ -314,15 +348,23 @@ async function register(req, res) {
       });
     }
 
-    const { name, email, password, website, formToken, turnstileToken, acceptedLegal } = req.body || {};
+    const { name, email, password, website, formToken, turnstileToken, acceptedLegal, acceptedTerms, acceptedPrivacy } = req.body || {};
 
-    if (acceptedLegal !== true) {
+    const hasGranularConsent = acceptedTerms !== undefined || acceptedPrivacy !== undefined;
+    const consentOk = hasGranularConsent
+      ? (acceptedTerms === true && acceptedPrivacy === true)
+      : acceptedLegal === true;
+
+    if (!consentOk) {
       return res.status(400).json({
         success: false,
         code: 'CONSENT_REQUIRED',
-        message: 'Debes aceptar la Política de Privacidad y los Términos de Uso para registrarte.',
+        message: 'Debes aceptar los Términos y Condiciones y la Política de Privacidad por separado para registrarte.',
       });
     }
+
+    const consentMethod = hasGranularConsent ? 'register_form' : 'legacy_register_form';
+    const traceableConsent = buildTraceableConsent(req, consentMethod);
 
     if (sysConfig.botShieldEnabled && typeof website === 'string' && website.trim().length > 0) {
       logAuthEvent('BOT_HONEYPOT_BLOCKED', String(email || 'unknown'), req.ip, false);
@@ -389,7 +431,13 @@ async function register(req, res) {
       });
     }
 
-    const cleanName = name.trim();
+    const cleanName = cleanPlainText(name, 80, { stripAngles: true });
+    if (cleanName.length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ingresa un nombre válido (mínimo 2 caracteres, sin símbolos especiales).',
+      });
+    }
     const normalizedEmail = email.trim().toLowerCase();
 
     if (sysConfig.strictEmailValidation) {
@@ -425,11 +473,11 @@ async function register(req, res) {
           existingUser.verificationCode = hashVerificationCode(code);
           existingUser.verificationCodeExpiry = new Date(Date.now() + 15 * 60 * 1000); // 15 min
           existingUser.verificationAttempts = 0;
-          existingUser.legalConsent = {
-            accepted: true,
-            version: LEGAL_POLICY_VERSION,
-            acceptedAt: new Date(),
-          };
+          existingUser.legalConsent = traceableConsent.legalConsent;
+          existingUser.consentHistory = [
+            ...(Array.isArray(existingUser.consentHistory) ? existingUser.consentHistory : []),
+            ...traceableConsent.historyEntries,
+          ].slice(-20);
           await existingUser.save();
           if (!turnstileActive && sysConfig.botShieldEnabled) {
             consumeFormTokenNonce(formToken);
@@ -454,11 +502,11 @@ async function register(req, res) {
         existingUser.verificationCode = undefined;
         existingUser.verificationCodeExpiry = undefined;
         existingUser.verificationAttempts = 0;
-        existingUser.legalConsent = {
-          accepted: true,
-          version: LEGAL_POLICY_VERSION,
-          acceptedAt: new Date(),
-        };
+        existingUser.legalConsent = traceableConsent.legalConsent;
+        existingUser.consentHistory = [
+          ...(Array.isArray(existingUser.consentHistory) ? existingUser.consentHistory : []),
+          ...traceableConsent.historyEntries,
+        ].slice(-20);
         await existingUser.save();
         if (!turnstileActive && sysConfig.botShieldEnabled) {
           consumeFormTokenNonce(formToken);
@@ -511,11 +559,8 @@ async function register(req, res) {
       verificationCode: mustVerify ? hashVerificationCode(code) : undefined,
       verificationCodeExpiry: mustVerify ? new Date(Date.now() + 15 * 60 * 1000) : undefined,
       verificationAttempts: 0,
-      legalConsent: {
-        accepted: true,
-        version: LEGAL_POLICY_VERSION,
-        acceptedAt: new Date(),
-      },
+      legalConsent: traceableConsent.legalConsent,
+      consentHistory: traceableConsent.historyEntries,
     });
 
     await user.save();
@@ -633,8 +678,32 @@ async function verifyEmail(req, res) {
 
     // Check code using constant-time comparison against SHA-256 hash
     if (!compareVerificationCode(code.trim(), user.verificationCode)) {
-      user.verificationAttempts = (user.verificationAttempts || 0) + 1;
-      await user.save();
+      const updated = await User.findOneAndUpdate(
+        { _id: user._id },
+        { $inc: { verificationAttempts: 1 } },
+        { new: true }
+      ).select('+verificationAttempts');
+      if ((updated?.verificationAttempts || 0) >= 5) {
+        await User.updateOne(
+          { _id: user._id },
+          { $unset: { verificationCode: 1, verificationCodeExpiry: 1 } }
+        );
+        logAuthEvent('OTP_VERIFY_BRUTE_FORCE', normalizedEmail, req.ip, false);
+        void logAdminAction({
+          req,
+          action: 'OTP_VERIFY_BRUTE_FORCE',
+          category: 'security',
+          targetType: 'User',
+          targetId: user._id,
+          summary: `Bloqueo por 5 intentos fallidos de código de verificación (${normalizedEmail})`,
+          adminEmailOverride: normalizedEmail,
+        }).catch(() => {});
+        return res.status(429).json({
+          success: false,
+          message: 'Demasiados intentos fallidos. Solicita un nuevo código.',
+          code: 'TOO_MANY_ATTEMPTS',
+        });
+      }
       return res.status(400).json({
         success: false,
         message: 'Código inválido o expirado',
@@ -815,17 +884,15 @@ async function login(req, res) {
           { $set: { failedLoginAttempts: 0, lockUntil } }
         );
         logAuthEvent('LOGIN_LOCKOUT_TRIGGERED', normalizedEmail, req.ip, false);
-        if (user.role === 'admin') {
-          await logAdminAction({
-            req,
-            action: 'ADMIN_LOGIN_LOCKOUT',
-            category: 'security',
-            targetType: 'User',
-            targetId: user._id,
-            summary: `Bloqueo temporal por intentos fallidos en cuenta admin (${normalizedEmail})`,
-            adminEmailOverride: normalizedEmail,
-          });
-        }
+        void logAdminAction({
+          req,
+          action: user.role === 'admin' ? 'ADMIN_LOGIN_LOCKOUT' : 'USER_LOGIN_LOCKOUT',
+          category: 'security',
+          targetType: 'User',
+          targetId: user._id,
+          summary: `Bloqueo temporal por intentos fallidos en cuenta ${user.role === 'admin' ? 'admin' : 'usuario'} (${normalizedEmail})`,
+          adminEmailOverride: normalizedEmail,
+        }).catch(() => {});
       } else {
         await User.updateOne(
           { _id: user._id },
@@ -964,7 +1031,7 @@ async function updateProfile(req, res) {
     const isAdminUser = user.role === 'admin' || Boolean(user.isPremium);
 
     if (typeof name === 'string') {
-      const cleanName = name.replace(/\s+/g, ' ').trim();
+      const cleanName = cleanPlainText(name, 80, { stripAngles: true });
       if (cleanName.length < 2 || cleanName.length > 80) {
         return res.status(400).json({ success: false, message: 'El nombre debe tener entre 2 y 80 caracteres' });
       }
@@ -1038,15 +1105,15 @@ async function updateProfile(req, res) {
     }
 
     if (bio !== undefined) {
-      user.bio = String(bio || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      user.bio = cleanPlainText(String(bio || ''), 140, { stripAngles: true });
     }
 
     if (favoriteSector !== undefined) {
-      user.favoriteSector = String(favoriteSector || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      user.favoriteSector = cleanPlainText(String(favoriteSector || ''), 60, { stripAngles: true });
     }
 
     if (profileTitle !== undefined) {
-      user.profileTitle = String(profileTitle || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      user.profileTitle = cleanPlainText(String(profileTitle || ''), 40, { stripAngles: true });
     }
 
     await user.save();
@@ -1316,8 +1383,32 @@ async function resetPassword(req, res) {
     }
 
     if (!compareVerificationCode(code.trim(), user.resetCode)) {
-      user.resetAttempts = (user.resetAttempts || 0) + 1;
-      await user.save();
+      const updated = await User.findOneAndUpdate(
+        { _id: user._id },
+        { $inc: { resetAttempts: 1 } },
+        { new: true }
+      ).select('+resetAttempts');
+      if ((updated?.resetAttempts || 0) >= 5) {
+        await User.updateOne(
+          { _id: user._id },
+          { $unset: { resetCode: 1, resetCodeExpiry: 1 } }
+        );
+        logAuthEvent('PASSWORD_RESET_BRUTE_FORCE', normalizedEmail, req.ip, false);
+        void logAdminAction({
+          req,
+          action: 'PASSWORD_RESET_BRUTE_FORCE',
+          category: 'security',
+          targetType: 'User',
+          targetId: user._id,
+          summary: `Bloqueo por 5 intentos fallidos de recuperación de contraseña (${normalizedEmail})`,
+          adminEmailOverride: normalizedEmail,
+        }).catch(() => {});
+        return res.status(429).json({
+          success: false,
+          message: 'Demasiados intentos fallidos. Solicita un nuevo código.',
+          code: 'TOO_MANY_ATTEMPTS',
+        });
+      }
       return res.status(400).json({
         success: false,
         message: 'Código inválido o expirado',
@@ -1389,8 +1480,32 @@ async function verifyLogin2FA(req, res) {
     }
 
     if (!compareVerificationCode(code.trim(), user.loginOtpCode)) {
-      user.loginOtpAttempts = (user.loginOtpAttempts || 0) + 1;
-      await user.save();
+      const updated = await User.findOneAndUpdate(
+        { _id: user._id },
+        { $inc: { loginOtpAttempts: 1 } },
+        { new: true }
+      ).select('+loginOtpAttempts');
+      if ((updated?.loginOtpAttempts || 0) >= 5) {
+        await User.updateOne(
+          { _id: user._id },
+          { $unset: { loginOtpCode: 1, loginOtpExpiry: 1 } }
+        );
+        logAuthEvent('ADMIN_2FA_BRUTE_FORCE', normalizedEmail, req.ip, false);
+        void logAdminAction({
+          req,
+          action: 'ADMIN_2FA_BRUTE_FORCE',
+          category: 'security',
+          targetType: 'User',
+          targetId: user._id,
+          summary: `Bloqueo por 5 intentos fallidos de 2FA Admin (${normalizedEmail})`,
+          adminEmailOverride: normalizedEmail,
+        }).catch(() => {});
+        return res.status(429).json({
+          success: false,
+          message: 'Demasiados intentos fallidos. Inicia sesión nuevamente.',
+          code: 'TOO_MANY_ATTEMPTS',
+        });
+      }
       return res.status(400).json({
         success: false,
         message: 'Código inválido o expirado',
@@ -1439,7 +1554,7 @@ async function verifyLogin2FA(req, res) {
 async function googleAuth(req, res) {
   try {
     const sysConfig = await getSystemConfig();
-    const { idToken } = req.body || {};
+    const { idToken, acceptedTerms, acceptedPrivacy } = req.body || {};
 
     if (typeof idToken !== 'string' || !idToken.trim()) {
       return res.status(400).json({
@@ -1531,19 +1646,31 @@ async function googleAuth(req, res) {
         });
       }
 
+      if (acceptedTerms !== true || acceptedPrivacy !== true) {
+        return res.status(200).json({
+          success: true,
+          message: 'Confirma Términos y Política de Privacidad para completar tu registro.',
+          data: {
+            requiresLegalConsent: true,
+            email: normalizedEmail,
+            name: displayName,
+          },
+        });
+      }
+
+      const traceableConsent = buildTraceableConsent(req, 'google_oauth');
+      const safeDisplayName = cleanPlainText(displayName, 80, { stripAngles: true });
+
       user = await User.create({
-        name: displayName.length >= 2 ? displayName : 'Pasajero RutaQuilla',
+        name: safeDisplayName.length >= 2 ? safeDisplayName : 'Pasajero RutaQuilla',
         email: normalizedEmail,
         googleId: googleSub,
         authProvider: 'google',
         avatar: pictureUrl,
         googleAvatar: pictureUrl,
         isVerified: true,
-        legalConsent: {
-          accepted: true,
-          version: LEGAL_POLICY_VERSION,
-          acceptedAt: new Date(),
-        },
+        legalConsent: traceableConsent.legalConsent,
+        consentHistory: traceableConsent.historyEntries,
       });
     }
 

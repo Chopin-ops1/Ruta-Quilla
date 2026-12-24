@@ -132,6 +132,8 @@ function DonationModalContent({ user, isAuthenticated, donationConfig, onClose, 
   const [claimSubmitting, setClaimSubmitting] = useState(false);
   const [claimError, setClaimError] = useState('');
   const [claimSubmitted, setClaimSubmitted] = useState(false);
+  const [claimAcceptedTerms, setClaimAcceptedTerms] = useState(false);
+  const [claimAcceptedPrivacy, setClaimAcceptedPrivacy] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -234,6 +236,11 @@ function DonationModalContent({ user, isAuthenticated, donationConfig, onClose, 
       return;
     }
 
+    if (!claimAcceptedTerms || !claimAcceptedPrivacy) {
+      setClaimError('Debes aceptar los Términos y la Política de Privacidad por separado.');
+      return;
+    }
+
     setClaimSubmitting(true);
     try {
       const res = await donationsAPI.submitClaim({
@@ -243,6 +250,8 @@ function DonationModalContent({ user, isAuthenticated, donationConfig, onClose, 
         donorName: cleanName,
         email: cleanEmail,
         reference: claimReference.trim(),
+        acceptedTerms: true,
+        acceptedPrivacy: true,
       });
       fxRouteFound();
       trackEvent('donation_action', { method: `claim_${claimChannel}` });
@@ -972,6 +981,56 @@ function DonationModalContent({ user, isAuthenticated, donationConfig, onClose, 
                         />
                       </div>
 
+                      <div className="space-y-2 pt-1">
+                        <label className="flex items-start gap-2 cursor-pointer text-[10.5px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                          <input
+                            type="checkbox"
+                            checked={claimAcceptedTerms}
+                            onChange={(e) => setClaimAcceptedTerms(e.target.checked)}
+                            className="mt-0.5 flex-shrink-0"
+                            style={{ accentColor: 'var(--brand)' }}
+                          />
+                          <span>
+                            Acepto los{' '}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                onShowLegal?.('terms');
+                              }}
+                              className="bg-transparent border-0 p-0 underline cursor-pointer font-semibold"
+                              style={{ color: 'var(--caribe)', fontSize: 'inherit' }}
+                            >
+                              Términos y Política de Reembolsos
+                            </button>.
+                          </span>
+                        </label>
+
+                        <label className="flex items-start gap-2 cursor-pointer text-[10.5px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                          <input
+                            type="checkbox"
+                            checked={claimAcceptedPrivacy}
+                            onChange={(e) => setClaimAcceptedPrivacy(e.target.checked)}
+                            className="mt-0.5 flex-shrink-0"
+                            style={{ accentColor: 'var(--brand)' }}
+                          />
+                          <span>
+                            Autorizo el tratamiento de estos datos según la{' '}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                onShowLegal?.('privacy');
+                              }}
+                              className="bg-transparent border-0 p-0 underline cursor-pointer font-semibold"
+                              style={{ color: 'var(--caribe)', fontSize: 'inherit' }}
+                            >
+                              Política de Privacidad
+                            </button>.
+                          </span>
+                        </label>
+                      </div>
+
                       {claimError && (
                         <p className="text-[11px] font-semibold m-0" style={{ color: 'var(--carnaval)' }}>
                           {claimError}
@@ -980,8 +1039,9 @@ function DonationModalContent({ user, isAuthenticated, donationConfig, onClose, 
 
                       <button
                         type="submit"
-                        disabled={claimSubmitting}
+                        disabled={claimSubmitting || !claimAcceptedTerms || !claimAcceptedPrivacy}
                         className="rq-btn-primary w-full py-2.5 px-4 text-xs font-bold inline-flex items-center justify-center gap-2"
+                        style={{ opacity: claimSubmitting || !claimAcceptedTerms || !claimAcceptedPrivacy ? 0.55 : 1 }}
                       >
                         {claimSubmitting ? (
                           <>

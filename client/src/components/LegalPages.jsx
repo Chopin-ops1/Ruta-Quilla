@@ -54,7 +54,7 @@ function PrivacyContent() {
             Política de Privacidad y Tratamiento de Datos
           </h2>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
-            Última actualización: 15 de diciembre de 2026 · Barranquilla, Colombia
+            Última actualización: 24 de diciembre de 2026 · Barranquilla, Colombia
           </p>
         </div>
       </div>
@@ -88,7 +88,7 @@ function PrivacyContent() {
         <p>Aplicamos el principio de minimización de datos y solicitamos únicamente lo indispensable:</p>
         <ul>
           <li>
-            <strong>Registro tradicional:</strong> nombre, correo electrónico, contraseña almacenada mediante hash criptográfico irreversible (<strong>bcrypt</strong>) y registro de fecha/versión de aceptación de estas políticas (Art. 8 Decreto 1377 de 2013).
+            <strong>Registro tradicional:</strong> nombre, correo electrónico, contraseña almacenada mediante hash criptográfico irreversible (<strong>bcrypt</strong>) y registro electrónico trazable de la autorización independiente de Términos y Política de Privacidad (fecha, hora, dirección IP, superficie, método y versión vigente, conforme al Art. 8 del Decreto 1377 de 2013 y vigilancia de la SIC).
           </li>
           <li>
             <strong>Inicio de sesión con Google (OAuth 2.0):</strong> solicitamos únicamente los alcances básicos (<code>openid</code>, <code>userinfo.email</code>, <code>userinfo.profile</code>) para nombre, correo verificado y foto opcional. RutaQuilla cumple la <strong>Google API Services User Data Policy (Limited Use)</strong> y jamás vende ni usa estos datos para publicidad.
@@ -180,7 +180,7 @@ function TermsContent() {
             Términos, Condiciones y Reembolsos
           </h2>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
-            Última actualización: 15 de diciembre de 2026 · Barranquilla, Colombia
+            Última actualización: 24 de diciembre de 2026 · Barranquilla, Colombia
           </p>
         </div>
       </div>
@@ -316,7 +316,8 @@ function CookiesContent() {
         <p>
           <strong>No.</strong> RutaQuilla no utiliza cookies de publicidad comportamental, remarketing ni rastreadores de
           redes sociales o anuncios de terceros. Utilizamos almacenamiento local del navegador (<code>localStorage</code> y
-          caché PWA) únicamente para operar la plataforma y medir de forma anónima la estabilidad del servicio.
+          caché PWA) únicamente para operar la plataforma y, solo si nos das tu consentimiento previo (<em>opt-in</em>),
+          medir de forma anónima la estabilidad del servicio.
         </p>
       </Section>
 
@@ -330,13 +331,13 @@ function CookiesContent() {
         </ul>
       </Section>
 
-      <Section title="3. Métricas Anónimas de Uso (Opcional)">
+      <Section title="3. Métricas Anónimas de Uso (Opcional — Opt-in)">
         <p>
-          Si aceptas las métricas anónimas, generamos un identificador aleatorio temporal en tu dispositivo
+          Las métricas anónimas permanecen <strong>desactivadas por defecto</strong> hasta que pulses <strong>Aceptar</strong> en el aviso de almacenamiento o actives el interruptor aquí abajo. Al aceptarlas, generamos un identificador aleatorio temporal en tu dispositivo
           (<code>rq_anon_sid</code>) y utilizamos <strong>PostHog</strong> (analítica de producto anónima opcional,
           sin nombre, correo, coordenadas GPS exactas ni texto libre) para conocer cuántas personas usan la
           plataforma en vivo, qué funciones y rutas se consultan más y detectar fallos de rendimiento. Al elegir
-          <strong>Solo esenciales</strong>, PostHog se desactiva inmediatamente conforme a la Ley 1581 de 2012.
+          <strong>Solo esenciales</strong>, PostHog permanece desactivado conforme a la Ley 1581 de 2012.
         </p>
 
         <div

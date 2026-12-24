@@ -9,9 +9,12 @@
  * - Facebook (Ruta Quilla): Gran Malecón del Río y Aleta del Tiburón
  */
 
-import { ExternalLink } from 'lucide-react';
+import { useState } from 'react';
+import { motion as Motion } from 'motion/react';
+import { ExternalLink, Copy, Check } from 'lucide-react';
 import { mapsAPI } from '../services/api';
-import { fxRouteFound } from '../utils/soundAndHaptics';
+import { fxRouteFound, fxTap } from '../utils/soundAndHaptics';
+import { useToast } from '../context/ToastContext';
 import {
   SocialInstagramSceneSvg,
   SocialTikTokSceneSvg,
@@ -77,6 +80,8 @@ export default function SocialNetworksShowcase({
   layout = 'stack',
   onNetworkClick,
 }) {
+  const toast = useToast();
+  const [copiedId, setCopiedId] = useState(null);
   const links = resolveSocialLinks(socialConfig);
   const isGrid = layout === 'grid';
 
@@ -136,14 +141,32 @@ export default function SocialNetworksShowcase({
     onNetworkClick?.(net.id);
   };
 
+  const handleCopyHandle = async (net) => {
+    fxTap();
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(net.handle);
+      }
+      setCopiedId(net.id);
+      toast?.success?.(`${net.label}: ${net.handle} copiado`);
+      setTimeout(() => setCopiedId((curr) => (curr === net.id ? null : curr)), 2200);
+    } catch {
+      toast?.info?.(`${net.label}: ${net.handle}`);
+    }
+  };
+
   return (
     <div className={isGrid ? 'grid grid-cols-1 md:grid-cols-3 gap-3.5' : 'space-y-3'}>
-      {networks.map((net) => {
+      {networks.map((net, idx) => {
         const Icon = net.Icon;
         const Scene = net.Scene;
+        const isCopied = copiedId === net.id;
         return (
-          <article
+          <Motion.article
             key={net.id}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, delay: idx * 0.055, ease: [0.22, 1, 0.36, 1] }}
             className="rq-social-card rounded-2xl overflow-hidden flex flex-col"
             style={{
               '--social-accent': net.accent,
@@ -187,16 +210,33 @@ export default function SocialNetworksShowcase({
                     {net.handle}
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => handleCopyHandle(net)}
+                  aria-label={`Copiar usuario de ${net.label}`}
+                  title={`Copiar ${net.handle}`}
+                  className="rq-chip flex-shrink-0"
+                  style={{
+                    padding: '4px 8px',
+                    fontSize: 10.5,
+                    color: isCopied ? 'var(--mangle)' : 'var(--text-secondary)',
+                    borderColor: isCopied ? 'var(--mangle)' : 'var(--border-color)',
+                  }}
+                >
+                  {isCopied ? <Check size={11} /> : <Copy size={11} />}
+                  <span>{isCopied ? 'Copiado' : 'Copiar'}</span>
+                </button>
               </div>
 
               <p className="text-[12px] leading-snug m-0 flex-1" style={{ color: 'var(--text-secondary)' }}>
                 {net.description}
               </p>
 
-              <button
+              <Motion.button
                 type="button"
+                whileTap={{ scale: 0.985 }}
                 onClick={() => handleOpen(net)}
-                className="w-full py-2.5 px-3.5 rounded-xl text-[12px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-opacity hover:opacity-95"
+                className="rq-btn-shimmer w-full py-2.5 px-3.5 rounded-xl text-[12px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-opacity hover:opacity-95"
                 style={{
                   background: net.ctaBg,
                   color: '#FFFFFF',
@@ -206,9 +246,9 @@ export default function SocialNetworksShowcase({
                 <Icon size={13} />
                 <span>{net.cta}</span>
                 <ExternalLink size={12} />
-              </button>
+              </Motion.button>
             </div>
-          </article>
+          </Motion.article>
         );
       })}
     </div>

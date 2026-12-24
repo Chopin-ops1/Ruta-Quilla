@@ -247,10 +247,17 @@ export function AuthProvider({ children }) {
   /**
    * Iniciar sesión o registrarse con Google OAuth.
    */
-  const loginWithGoogle = useCallback(async (idToken) => {
+  const loginWithGoogle = useCallback(async (idToken, consentMeta = {}) => {
     setError(null);
     try {
-      const response = await usersAPI.googleAuth(idToken);
+      const response = await usersAPI.googleAuth(idToken, consentMeta);
+      if (response.data?.requiresLegalConsent) {
+        return {
+          requiresLegalConsent: true,
+          email: response.data.email,
+          name: response.data.name,
+        };
+      }
       if (response.data?.requiresTwoFactor) {
         return { requiresTwoFactor: true, email: response.data.email };
       }

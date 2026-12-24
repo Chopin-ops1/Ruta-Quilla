@@ -31,8 +31,18 @@ import {
   CheckCheck,
   LogOut,
   Pencil,
-  Share2,
 } from 'lucide-react';
+import {
+  InstagramBrandIcon,
+  TikTokBrandIcon,
+  FacebookBrandIcon,
+} from './SocialNetworksShowcase';
+
+const HEADER_SOCIAL_CYCLE = [
+  { id: 'ig', color: '#DD2A7B', Icon: InstagramBrandIcon },
+  { id: 'tt', color: '#25F4EE', Icon: TikTokBrandIcon },
+  { id: 'fb', color: '#1877F2', Icon: FacebookBrandIcon },
+];
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { isNativeApp } from '../utils/platform';
@@ -104,9 +114,21 @@ export default function Header({
   const [showGuestMenu, setShowGuestMenu] = useState(false);
   const [soundMuted, setSoundMuted] = useState(() => isSoundMuted());
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [activeSocialIdx, setActiveSocialIdx] = useState(0);
   const menuRef = useRef(null);
   const notifRef = useRef(null);
   const guestMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!onOpenSocial) return undefined;
+    const timer = setInterval(() => {
+      setActiveSocialIdx((prev) => (prev + 1) % HEADER_SOCIAL_CYCLE.length);
+    }, 2800);
+    return () => clearInterval(timer);
+  }, [onOpenSocial]);
+
+  const activeSocial = HEADER_SOCIAL_CYCLE[activeSocialIdx];
+  const ActiveSocialIcon = activeSocial.Icon;
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -162,13 +184,12 @@ export default function Header({
       }}
     >
       {/* Left: Menú + Marca completa siempre visible */}
-      <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
         <button
           onClick={onMenuToggle}
           id="menu-toggle-btn"
+          className="w-8 h-8 sm:w-[34px] sm:h-[34px]"
           style={{
-            width: 34,
-            height: 34,
             borderRadius: 9,
             border: `1px solid ${menuOpen ? 'var(--brand)' : 'var(--border-color)'}`,
             background: menuOpen ? 'var(--brand)' : 'var(--bg-card)',
@@ -185,9 +206,9 @@ export default function Header({
           {menuOpen ? <X size={16} /> : <Menu size={16} />}
         </button>
 
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
           <div
-            className="w-[26px] h-[26px] sm:w-[28px] sm:h-[28px]"
+            className="w-6 h-6 sm:w-[28px] sm:h-[28px]"
             style={{
               borderRadius: 7,
               flexShrink: 0,
@@ -204,7 +225,7 @@ export default function Header({
           </div>
           <div className="flex-shrink-0">
             <h1
-              className="font-display text-[14.5px] sm:text-[15.5px]"
+              className="font-display text-[13.5px] sm:text-[15.5px]"
               style={{
                 fontWeight: 800,
                 color: 'var(--text-primary)',
@@ -362,41 +383,6 @@ export default function Header({
           )
         )}
 
-        {/* Redes sociales (solo lg+) */}
-        {onOpenSocial && (
-          <button
-            type="button"
-            id="social-hub-btn"
-            aria-label="Nuestras redes sociales"
-            title="Instagram, TikTok y Facebook"
-            onClick={() => {
-              fxTap();
-              onOpenSocial();
-            }}
-            className="rq-chip hidden lg:inline-flex"
-            style={{
-              height: 32,
-              padding: '0 10px',
-              gap: 6,
-            }}
-          >
-            <Share2 size={13} />
-            <span style={{ fontSize: 11.5, fontWeight: 700 }}>Redes</span>
-            <span
-              aria-hidden="true"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 2,
-              }}
-            >
-              <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#DD2A7B' }} />
-              <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#25F4EE' }} />
-              <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#1877F2' }} />
-            </span>
-          </button>
-        )}
-
         {/* FAQ y Novedades para visitantes (solo md+) */}
         {!isAuthenticated && onStartTutorial && (
           <button
@@ -472,16 +458,14 @@ export default function Header({
           </button>
         )}
 
-        {/* Botón Tema (siempre visible, tamaño cómodo 34px) */}
+        {/* Botón Tema (siempre visible) */}
         <button
           onClick={toggleTheme}
           id="theme-toggle-btn"
           aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
           title={isDark ? 'Modo claro' : 'Modo oscuro'}
-          className="rq-icon-btn"
+          className="rq-icon-btn w-8 h-8 sm:w-[34px] sm:h-[34px]"
           style={{
-            width: 34,
-            height: 34,
             borderRadius: 9,
             color: isDark ? 'var(--brand)' : 'var(--text-primary)',
           }}
@@ -509,18 +493,17 @@ export default function Header({
           )}
         </button>
 
-        {/* Botón Admin (cuando es admin, 34px en móvil, chip en sm+) */}
+        {/* Botón Admin (cuando es admin) */}
         {onAdminClick && (
           <button
             onClick={onAdminClick}
             id="admin-btn"
             aria-label="Panel de administración"
             title="Panel de administración"
-            className="rq-chip"
+            className="rq-chip h-8 sm:h-[34px]"
             style={{
-              height: 34,
               borderRadius: 9,
-              padding: '0 9px',
+              padding: '0 8px',
               borderColor: 'color-mix(in srgb, var(--brand) 48%, var(--border-color))',
               color: 'var(--brand)',
             }}
@@ -530,7 +513,7 @@ export default function Header({
           </button>
         )}
 
-        {/* Botón Apoyar proyecto (usuarios no-admin, entre tema y notificaciones) */}
+        {/* Botón Apoyar proyecto (usuarios no-admin, junto a tema y redes) */}
         {!onAdminClick && donationEnabled && onOpenDonation && (
           <button
             type="button"
@@ -541,9 +524,8 @@ export default function Header({
             }}
             aria-label="Apoyar a RutaQuilla"
             title="Apoyar a RutaQuilla"
-            className="rq-chip w-[34px] sm:w-auto justify-center px-0 sm:px-2.5"
+            className="rq-chip w-8 h-8 sm:w-auto sm:h-[34px] justify-center px-0 sm:px-2.5"
             style={{
-              height: 34,
               borderRadius: 9,
               borderColor: 'color-mix(in srgb, var(--mangle) 48%, var(--border-color))',
               background: 'color-mix(in srgb, var(--mangle) 10%, var(--bg-card))',
@@ -561,6 +543,59 @@ export default function Header({
           </button>
         )}
 
+        {/* Botón Redes Sociales animado (justo al lado de Donaciones, visible en Web, móvil y Android) */}
+        {onOpenSocial && (
+          <button
+            type="button"
+            id="social-hub-btn"
+            aria-label="Nuestras redes sociales"
+            title="Síguenos en Instagram, TikTok y Facebook"
+            onClick={() => {
+              fxTap();
+              onOpenSocial();
+            }}
+            className="rq-chip rq-pressable relative w-8 h-8 sm:w-auto sm:h-[34px] justify-center px-0 sm:px-2.5"
+            style={{
+              borderRadius: 9,
+              gap: 6,
+              borderColor: `color-mix(in srgb, ${activeSocial.color} 46%, var(--border-color))`,
+              background: `color-mix(in srgb, ${activeSocial.color} 10%, var(--bg-card))`,
+              color: 'var(--text-primary)',
+              transition: 'border-color 0.35s ease, background 0.35s ease',
+            }}
+          >
+            <span className="relative inline-flex items-center justify-center w-[15px] h-[15px]">
+              <AnimatePresence mode="wait">
+                <Motion.span
+                  key={activeSocial.id}
+                  initial={{ scale: 0.65, rotate: -18, opacity: 0 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  exit={{ scale: 0.65, rotate: 18, opacity: 0 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ display: 'inline-flex', color: activeSocial.color }}
+                >
+                  <ActiveSocialIcon size={14} />
+                </Motion.span>
+              </AnimatePresence>
+            </span>
+            <span className="hidden sm:inline lg:hidden xl:inline" style={{ fontSize: 12, fontWeight: 700 }}>
+              Redes
+            </span>
+            <span
+              aria-hidden="true"
+              className="animate-pulse hidden sm:inline-block"
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                background: activeSocial.color,
+                boxShadow: `0 0 0 2px color-mix(in srgb, ${activeSocial.color} 22%, transparent)`,
+                transition: 'background 0.35s ease',
+              }}
+            />
+          </button>
+        )}
+
         {/* Menú rápido compacto [⋯] en móvil/tablet para visitantes (!isAuthenticated) */}
         {!isAuthenticated && (
           <div ref={guestMenuRef} className="md:hidden" style={{ position: 'relative' }}>
@@ -573,11 +608,9 @@ export default function Header({
               }}
               aria-label="Más opciones y accesos"
               title="Comunidad, ayuda y app"
-              className="rq-icon-btn"
+              className="rq-icon-btn w-8 h-8 sm:w-[34px] sm:h-[34px]"
               style={{
                 position: 'relative',
-                width: 34,
-                height: 34,
                 borderRadius: 9,
                 borderColor: showGuestMenu ? 'var(--brand)' : 'var(--border-color)',
                 color: showGuestMenu ? 'var(--brand)' : 'var(--text-primary)',
@@ -746,7 +779,7 @@ export default function Header({
                     }}
                     style={menuRowStyle}
                   >
-                    <Share2 size={14} />
+                    <ActiveSocialIcon size={14} />
                     <span className="flex-1">Redes sociales</span>
                     <span
                       className="font-mono text-[9.5px] font-bold px-1.5 py-0.5 rounded"
@@ -803,11 +836,9 @@ export default function Header({
                 }}
                 aria-label="Notificaciones"
                 title="Notificaciones"
-                className="rq-icon-btn"
+                className="rq-icon-btn w-8 h-8 sm:w-[34px] sm:h-[34px]"
                 style={{
                   position: 'relative',
-                  width: 34,
-                  height: 34,
                   borderRadius: 9,
                   borderColor: showNotifs ? 'var(--brand)' : 'var(--border-color)',
                   color: unreadNotifications > 0 ? 'var(--brand)' : 'var(--text-primary)',
@@ -980,9 +1011,8 @@ export default function Header({
                   setShowUserMenu((v) => !v);
                 }}
                 id="user-menu-btn"
-                className="px-1.5 sm:px-2 sm:pl-1.5"
+                className="px-1 sm:px-2 sm:pl-1.5 h-8 sm:h-[34px]"
                 style={{
-                  height: 34,
                   position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
@@ -1029,6 +1059,7 @@ export default function Header({
                 <ChevronDown
                   size={13}
                   color="var(--text-muted)"
+                  className="hidden sm:block"
                   style={{ transition: 'transform 0.18s', transform: showUserMenu ? 'rotate(180deg)' : 'none' }}
                 />
               </button>
@@ -1363,7 +1394,7 @@ export default function Header({
                             }}
                             style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12 }}
                           >
-                            <Share2 size={13} />
+                            <ActiveSocialIcon size={13} />
                             <span className="flex-1">Redes sociales</span>
                             <span
                               className="font-mono text-[9.5px] font-bold px-1.5 py-0.5 rounded"
@@ -1422,11 +1453,10 @@ export default function Header({
           <button
             onClick={onLoginClick}
             id="login-btn"
-            className="rq-btn-primary px-2.5 sm:px-3"
+            className="rq-btn-primary px-2.5 sm:px-3 h-8 sm:h-[34px]"
             style={{
-              fontSize: 12.5,
+              fontSize: 12,
               fontWeight: 700,
-              height: 34,
               borderRadius: 9,
               whiteSpace: 'nowrap',
             }}
