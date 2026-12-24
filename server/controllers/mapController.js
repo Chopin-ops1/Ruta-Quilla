@@ -1062,6 +1062,7 @@ async function getPublicConfig(req, res) {
           return publicDonation;
         })(),
         dailyReminder: cfg.dailyReminder,
+        socialLinks: cfg.socialLinks,
         formToken: issueFormToken(),
       },
     });
@@ -1160,7 +1161,13 @@ async function createRiskZone(req, res) {
   }
 }
 
-const VALID_FUNNEL_EVENTS = new Set(['donation_click', 'instagram_click', 'apk_download']);
+const VALID_FUNNEL_EVENTS = new Set([
+  'donation_click',
+  'instagram_click',
+  'tiktok_click',
+  'facebook_click',
+  'apk_download',
+]);
 
 /**
  * POST /api/maps/telemetry-event

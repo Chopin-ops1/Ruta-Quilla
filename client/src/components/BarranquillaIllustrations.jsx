@@ -802,3 +802,319 @@ export function CarnavalCelebrationBurst() {
     </svg>
   );
 }
+
+/**
+ * Escena animada Instagram: Ventana al Mundo y Atardecer Caribeño.
+ * Mosaico de vitrales de colores con barrido de luz prismático y chispas de carnaval.
+ */
+export function SocialInstagramSceneSvg({ compact = false }) {
+  const rawId = useId();
+  const uid = `rq-soc-ig-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  return (
+    <svg
+      viewBox="0 0 360 112"
+      preserveAspectRatio="xMidYMid slice"
+      width="100%"
+      height={compact ? 84 : 104}
+      role="img"
+      aria-label="Ventana al Mundo al atardecer en Barranquilla"
+      style={{ display: 'block' }}
+    >
+      <defs>
+        <linearGradient id={`${uid}-sky`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="color-mix(in srgb, #F58529 22%, var(--bg-surface))" />
+          <stop offset="52%" stopColor="color-mix(in srgb, #DD2A7B 20%, var(--bg-surface))" />
+          <stop offset="100%" stopColor="color-mix(in srgb, #8134AF 22%, var(--bg-surface))" />
+        </linearGradient>
+        <radialGradient id={`${uid}-sun`} cx="50%" cy="55%" r="50%">
+          <stop offset="0%" stopColor="#FFC21A" stopOpacity="0.65" />
+          <stop offset="55%" stopColor="#F58529" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#DD2A7B" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`${uid}-gleam`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.6" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
+        <clipPath id={`${uid}-tower-left`}>
+          <path d="M 142 96 L 154 20 L 176 20 L 166 96 Z" />
+        </clipPath>
+        <clipPath id={`${uid}-tower-right`}>
+          <path d="M 184 20 L 206 20 L 222 96 L 194 96 Z" />
+        </clipPath>
+        <clipPath id={`${uid}-arch`}>
+          <path d="M 142 96 L 154 20 L 206 20 L 222 96 L 194 96 L 190 66 Q 180 48 170 66 L 166 96 Z" />
+        </clipPath>
+      </defs>
+
+      {/* Cielo atardecer caribeño */}
+      <rect width="360" height="112" fill={`url(#${uid}-sky)`} />
+      <circle cx="180" cy="68" r="68" fill={`url(#${uid}-sun)`} />
+
+      {/* Nubes estilizadas */}
+      <path d="M 28 32 Q 48 24 68 31 Q 84 22 100 32 Z" fill="var(--bg-card)" fillOpacity="0.45" />
+      <path d="M 252 28 Q 272 20 294 28 Q 312 19 332 29 Z" fill="var(--bg-card)" fillOpacity="0.4" />
+
+      {/* Skyline suave al fondo */}
+      <path
+        d="M 0 96 L 0 78 L 28 78 L 28 66 L 44 66 L 44 82 L 72 82 L 72 72 L 96 72 L 96 86 L 264 86 L 264 74 L 288 74 L 288 64 L 308 64 L 308 80 L 336 80 L 336 72 L 360 72 L 360 96 Z"
+        fill="var(--text-primary)"
+        fillOpacity="0.08"
+      />
+
+      {/* Base / glorieta de la Ventana al Mundo */}
+      <ellipse cx="182" cy="97" rx="88" ry="8" fill="var(--mangle)" fillOpacity="0.22" />
+      <rect x="0" y="96" width="360" height="16" fill="var(--bg-card)" fillOpacity="0.65" />
+      <line x1="0" y1="96" x2="360" y2="96" stroke="var(--border-color)" strokeWidth="1" />
+
+      {/* Palmeras laterales */}
+      {[92, 272].map((px, i) => (
+        <g key={px} opacity="0.62">
+          <path d={`M ${px} 96 Q ${px + (i === 0 ? -4 : 4)} 78 ${px + (i === 0 ? 2 : -2)} 62`} stroke="var(--text-secondary)" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <path d={`M ${px + (i === 0 ? 2 : -2)} 62 Q ${px - 12} 54 ${px - 18} 64`} stroke="var(--mangle)" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <path d={`M ${px + (i === 0 ? 2 : -2)} 62 Q ${px + 14} 52 ${px + 20} 63`} stroke="var(--mangle)" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <path d={`M ${px + (i === 0 ? 2 : -2)} 62 Q ${px + 2} 47 ${px - 6} 52`} stroke="var(--mangle)" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+        </g>
+      ))}
+
+      {/* Ventana al Mundo: torres de vitral multicolor */}
+      <path d="M 154 20 L 206 20 L 222 96 L 194 96 L 190 66 Q 180 48 170 66 L 166 96 L 142 96 Z" fill="var(--bg-card)" stroke="var(--border-color)" strokeWidth="1.2" />
+      <BannerMosaic cols={3} rows={6} x0={142} y0={20} w={34} h={76} palette={VENTANA_FRONT_MOSAIC} clipId={`${uid}-tower-left`} />
+      <BannerMosaic cols={3} rows={6} x0={184} y0={20} w={38} h={76} palette={VENTANA_BACK_MOSAIC} clipId={`${uid}-tower-right`} />
+      {/* Viga superior de unión */}
+      <rect x="154" y="18" width="52" height="9" rx="2" fill="#F58529" fillOpacity="0.92" />
+      <rect x="154" y="21" width="52" height="3" fill="#FFC21A" />
+      {/* Abertura interior luminosa */}
+      <path d="M 166 96 L 170 66 Q 180 48 190 66 L 194 96 Z" fill="var(--window-inner)" fillOpacity="0.45" stroke="var(--window-shade)" strokeWidth="0.9" />
+
+      {/* Barrido de luz prismático sobre el vitral */}
+      <g clipPath={`url(#${uid}-arch)`}>
+        <rect className="rq-social-ig-gleam" x="120" y="10" width="26" height="96" transform="skewX(-18)" fill={`url(#${uid}-gleam)`} />
+      </g>
+
+      {/* Destellos carnavaleros animados */}
+      <circle className="rq-social-spark" cx="126" cy="34" r="3" fill="#FFC21A" />
+      <circle className="rq-social-spark" cx="242" cy="30" r="2.6" fill="#DD2A7B" style={{ animationDelay: '0.55s' }} />
+      <circle className="rq-social-spark" cx="114" cy="54" r="2" fill="#1F9D6B" style={{ animationDelay: '1.1s' }} />
+      <circle className="rq-social-spark" cx="250" cy="52" r="2.2" fill="#3B8BF0" style={{ animationDelay: '1.5s' }} />
+      <path className="rq-social-spark" d="M 228 18 l 1.6 3.6 3.6 1.6 -3.6 1.6 -1.6 3.6 -1.6 -3.6 -3.6 -1.6 3.6 -1.6 z" fill="#FFFFFF" style={{ animationDelay: '0.8s' }} />
+    </svg>
+  );
+}
+
+/**
+ * Escena animada TikTok: Ritmo del Carnaval — Sombrero Vueltiao y Comparsa.
+ * Trenzado geométrico con barras ecualizadoras cian/coral y notas flotantes.
+ */
+export function SocialTikTokSceneSvg({ compact = false }) {
+  const rawId = useId();
+  const uid = `rq-soc-tt-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  const eqBars = [
+    { x: 56, h: 24, delay: '0s', color: '#25F4EE' },
+    { x: 66, h: 42, delay: '0.18s', color: '#FE2C55' },
+    { x: 76, h: 30, delay: '0.32s', color: '#FFC21A' },
+    { x: 86, h: 48, delay: '0.12s', color: '#25F4EE' },
+    { x: 96, h: 28, delay: '0.42s', color: '#FE2C55' },
+    { x: 256, h: 28, delay: '0.26s', color: '#FE2C55' },
+    { x: 266, h: 46, delay: '0.08s', color: '#25F4EE' },
+    { x: 276, h: 32, delay: '0.38s', color: '#FFC21A' },
+    { x: 286, h: 40, delay: '0.2s', color: '#FE2C55' },
+    { x: 296, h: 24, delay: '0.48s', color: '#25F4EE' },
+  ];
+
+  return (
+    <svg
+      viewBox="0 0 360 112"
+      preserveAspectRatio="xMidYMid slice"
+      width="100%"
+      height={compact ? 84 : 104}
+      role="img"
+      aria-label="Sombrero Vueltiao y ritmo del Carnaval de Barranquilla"
+      style={{ display: 'block' }}
+    >
+      <defs>
+        <linearGradient id={`${uid}-bg`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="color-mix(in srgb, #25F4EE 16%, var(--bg-surface))" />
+          <stop offset="50%" stopColor="var(--bg-surface)" />
+          <stop offset="100%" stopColor="color-mix(in srgb, #FE2C55 18%, var(--bg-surface))" />
+        </linearGradient>
+        <pattern id={`${uid}-weave`} width="10" height="8" patternUnits="userSpaceOnUse">
+          <rect width="10" height="8" fill="#F4EDE0" />
+          <polygon points="0,4 5,0 10,4 5,8" fill="#18181B" />
+          <circle cx="5" cy="4" r="1.1" fill="#F4EDE0" />
+        </pattern>
+      </defs>
+
+      <rect width="360" height="112" fill={`url(#${uid}-bg)`} />
+
+      {/* Aros cromáticos de pulso de bajo */}
+      <circle cx="180" cy="60" r="46" fill="none" stroke="#25F4EE" strokeWidth="1.2" strokeOpacity="0.28" className="rq-social-tt-beat" />
+      <circle cx="180" cy="60" r="38" fill="none" stroke="#FE2C55" strokeWidth="1.2" strokeOpacity="0.28" className="rq-social-tt-beat" style={{ animationDelay: '0.35s' }} />
+
+      {/* Piso sutil */}
+      <rect x="0" y="96" width="360" height="16" fill="var(--bg-card)" fillOpacity="0.6" />
+      <line x1="0" y1="96" x2="360" y2="96" stroke="var(--border-color)" strokeWidth="1" />
+
+      {/* Barras ecualizadoras a ritmo de cumbia/champeta */}
+      {eqBars.map((b, i) => (
+        <rect
+          key={i}
+          className="rq-social-eq-bar"
+          x={b.x}
+          y={94 - b.h}
+          width="6"
+          height={b.h}
+          rx="3"
+          fill={b.color}
+          fillOpacity="0.86"
+          style={{ animationDelay: b.delay }}
+        />
+      ))}
+
+      {/* Sombrero Vueltiao detallado */}
+      <g className="rq-social-tt-beat" style={{ transformOrigin: '180px 62px' }}>
+        {/* Sombra proyectada */}
+        <ellipse cx="180" cy="86" rx="54" ry="8" fill="#000000" fillOpacity="0.2" />
+        {/* Ala inferior con borde negro/dorado */}
+        <ellipse cx="180" cy="68" rx="60" ry="15" fill="#18181B" />
+        <ellipse cx="180" cy="66.5" rx="55" ry="12.5" fill={`url(#${uid}-weave)`} stroke="#18181B" strokeWidth="1.5" />
+        {/* Anillo interior dorado del ala */}
+        <ellipse cx="180" cy="65.5" rx="37" ry="8.5" fill="none" stroke="#FFC21A" strokeWidth="2.2" />
+        {/* Copa del sombrero */}
+        <path d="M 148 64 C 149 38, 160 28, 180 28 C 200 28, 211 38, 212 64 Z" fill="#F4EDE0" stroke="#18181B" strokeWidth="1.8" />
+        {/* Cinta geométrica tradicional */}
+        <path d="M 149 54 Q 180 61 211 54 L 212 63 Q 180 70 148 63 Z" fill="#18181B" />
+        <path d="M 150 56.5 Q 180 63 210 56.5" stroke="#FFC21A" strokeWidth="1.8" fill="none" strokeDasharray="5 4" />
+        {/* Trencilla superior */}
+        <path d="M 156 42 Q 180 48 204 42" stroke="#18181B" strokeWidth="2.4" fill="none" strokeDasharray="4 3" />
+        <ellipse cx="180" cy="29" rx="14" ry="3.5" fill="#18181B" />
+        <ellipse cx="180" cy="29" rx="8" ry="1.8" fill="#FFC21A" />
+        {/* Destello sutil estilo TikTok en el borde */}
+        <path d="M 122 67 Q 124 72 132 76" stroke="#25F4EE" strokeWidth="1.6" fill="none" strokeLinecap="round" opacity="0.7" />
+        <path d="M 238 67 Q 236 72 228 76" stroke="#FE2C55" strokeWidth="1.6" fill="none" strokeLinecap="round" opacity="0.7" />
+      </g>
+
+      {/* Notas musicales flotantes */}
+      <g className="rq-social-note" transform="translate(122, 26)" fill="#25F4EE">
+        <path d="M 6 0 L 6 10.5 A 3 3 0 1 1 4 7.7 L 4 2.5 L 11 0.8 L 11 8.5 A 3 3 0 1 1 9 5.7 L 9 0 Z" />
+      </g>
+      <g className="rq-social-note" transform="translate(230, 20)" fill="#FE2C55" style={{ animationDelay: '0.8s' }}>
+        <path d="M 5 0 L 5 9.5 A 2.6 2.6 0 1 1 3 7 L 3 0 Z" />
+      </g>
+      <circle className="rq-social-spark" cx="152" cy="18" r="2.2" fill="#FFC21A" style={{ animationDelay: '0.4s' }} />
+      <circle className="rq-social-spark" cx="212" cy="18" r="2" fill="#25F4EE" style={{ animationDelay: '1.0s' }} />
+    </svg>
+  );
+}
+
+/**
+ * Escena animada Facebook: Gran Malecón del Río Magdalena y Aleta del Tiburón.
+ * Olas animadas del río, farolas cálidas y balizas comunitarias en azul Caribe.
+ */
+export function SocialFacebookSceneSvg({ compact = false }) {
+  const rawId = useId();
+  const uid = `rq-soc-fb-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  return (
+    <svg
+      viewBox="0 0 360 112"
+      preserveAspectRatio="xMidYMid slice"
+      width="100%"
+      height={compact ? 84 : 104}
+      role="img"
+      aria-label="Gran Malecón del Río Magdalena y Ventana de Campeones"
+      style={{ display: 'block' }}
+    >
+      <defs>
+        <linearGradient id={`${uid}-sky`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="color-mix(in srgb, #1877F2 18%, var(--bg-surface))" />
+          <stop offset="60%" stopColor="color-mix(in srgb, var(--caribe) 14%, var(--bg-surface))" />
+          <stop offset="100%" stopColor="color-mix(in srgb, var(--mangle) 14%, var(--bg-surface))" />
+        </linearGradient>
+        <linearGradient id={`${uid}-fin`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#DC2626" />
+          <stop offset="46%" stopColor="#E11D48" />
+          <stop offset="50%" stopColor="#F8FAFC" />
+          <stop offset="58%" stopColor="#F8FAFC" />
+          <stop offset="62%" stopColor="#1877F2" />
+          <stop offset="100%" stopColor="#1D4ED8" />
+        </linearGradient>
+        <linearGradient id={`${uid}-river`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1877F2" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#0E4AA3" stopOpacity="0.65" />
+        </linearGradient>
+      </defs>
+
+      {/* Cielo del malecón */}
+      <rect width="360" height="112" fill={`url(#${uid}-sky)`} />
+
+      {/* Orilla oriental / Isla Salamanca */}
+      <path d="M 0 76 Q 72 68 148 74 T 292 72 T 360 69 L 360 80 L 0 80 Z" fill="var(--mangle)" fillOpacity="0.18" />
+
+      {/* Balizas comunitarias con onda expansiva */}
+      <g transform="translate(86, 36)">
+        <circle className="rq-social-fb-beacon" cx="0" cy="0" r="8" fill="none" stroke="#1877F2" strokeWidth="1.4" />
+        <circle cx="0" cy="0" r="4" fill="#1877F2" />
+        <circle cx="0" cy="0" r="1.6" fill="#FFFFFF" />
+      </g>
+      <g transform="translate(274, 32)">
+        <circle className="rq-social-fb-beacon" cx="0" cy="0" r="8" fill="none" stroke="#3B8BF0" strokeWidth="1.4" style={{ animationDelay: '0.9s' }} />
+        <circle cx="0" cy="0" r="3.6" fill="#3B8BF0" />
+        <circle cx="0" cy="0" r="1.4" fill="#FFFFFF" />
+      </g>
+
+      {/* Puente / línea sutil conectando comunidad */}
+      <path d="M 90 36 Q 180 12 270 32" fill="none" stroke="#3B8BF0" strokeWidth="1" strokeDasharray="4 4" opacity="0.5" />
+
+      {/* Paseo del Gran Malecón y farolas */}
+      <rect x="0" y="75" width="360" height="7" fill="var(--bg-card)" stroke="var(--border-color)" strokeWidth="0.8" />
+      {[34, 78, 122, 238, 282, 326].map((x) => (
+        <g key={x}>
+          <line x1={x} y1="58" x2={x} y2="75" stroke="var(--text-muted)" strokeWidth="1.2" strokeOpacity="0.65" />
+          <circle cx={x} cy="56" r="2.2" fill="var(--brand)" />
+          <circle cx={x} cy="56" r="5" fill="var(--brand)" fillOpacity="0.2" />
+        </g>
+      ))}
+
+      {/* Ventana de Campeones — Aleta del Tiburón */}
+      <g>
+        <rect x="150" y="70" width="60" height="6" rx="1.5" fill="var(--bg-card)" stroke="var(--border-color)" strokeWidth="0.9" />
+        <path
+          d="M 158 70 C 164 36, 178 16, 204 8 C 194 31, 195 51, 202 70 Z"
+          fill={`url(#${uid}-fin)`}
+          stroke="#FFFFFF"
+          strokeOpacity="0.45"
+          strokeWidth="1"
+        />
+        <path
+          d="M 172 70 C 176 48, 184 31, 198 18"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity="0.35"
+          strokeWidth="0.9"
+        />
+      </g>
+
+      {/* Río Magdalena con olas animadas */}
+      <rect x="0" y="82" width="360" height="30" fill={`url(#${uid}-river)`} />
+      <g className="rq-wave-drift">
+        <path
+          d="M -40 89 Q -20 84 0 89 T 40 89 T 80 89 T 120 89 T 160 89 T 200 89 T 240 89 T 280 89 T 320 89 T 360 89 T 400 89"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity="0.34"
+          strokeWidth="1.4"
+        />
+        <path
+          d="M -20 99 Q 0 94 20 99 T 60 99 T 100 99 T 140 99 T 180 99 T 220 99 T 260 99 T 300 99 T 340 99 T 380 99 T 420 99"
+          fill="none"
+          stroke="#93C5FD"
+          strokeOpacity="0.38"
+          strokeWidth="1.2"
+        />
+      </g>
+    </svg>
+  );
+}

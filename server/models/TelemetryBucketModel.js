@@ -48,6 +48,8 @@ const telemetryBucketSchema = new mongoose.Schema(
     funnel: {
       donationClicks: { type: Number, default: 0, min: 0 },
       instagramClicks: { type: Number, default: 0, min: 0 },
+      tiktokClicks: { type: Number, default: 0, min: 0 },
+      facebookClicks: { type: Number, default: 0, min: 0 },
       apkDownloads: { type: Number, default: 0, min: 0 },
     },
     endpoints: {

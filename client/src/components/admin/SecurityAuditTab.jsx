@@ -1203,13 +1203,13 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
               </div>
             </div>
 
-            {/* Anuncio Diario (Donación + Instagram) */}
+            {/* Anuncio Diario (Donación) */}
             <div className="p-3 rounded-xl space-y-2.5" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <Megaphone size={14} color="var(--brand)" />
                   <span className="text-[12px] font-bold" style={{ color: 'var(--text-primary)' }}>
-                    Anuncio Diario (Donación + Instagram)
+                    Anuncio Diario (Donación)
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1258,45 +1258,6 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
-                    Usuario Instagram
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={60}
-                    placeholder="@ruta.quilla"
-                    value={config.dailyReminder?.instagramHandle || ''}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        dailyReminder: { ...(prev.dailyReminder || {}), instagramHandle: e.target.value },
-                      }))
-                    }
-                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
-                    URL Instagram (HTTPS)
-                  </label>
-                  <input
-                    type="url"
-                    maxLength={220}
-                    placeholder="https://instagram.com/ruta.quilla"
-                    value={config.dailyReminder?.instagramUrl || ''}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        dailyReminder: { ...(prev.dailyReminder || {}), instagramUrl: e.target.value },
-                      }))
-                    }
-                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
-                  />
-                </div>
-              </div>
-
               <div>
                 <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
                   Título del anuncio diario
@@ -1323,7 +1284,7 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                 <textarea
                   rows={2}
                   maxLength={320}
-                  placeholder="Invitación diaria para seguir en Instagram y apoyar el proyecto."
+                  placeholder="Invitación diaria para apoyar el proyecto y mantener los servidores 24/7."
                   value={config.dailyReminder?.message || ''}
                   onChange={(e) =>
                     setConfig((prev) => ({
@@ -1335,20 +1296,146 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                 />
               </div>
 
+              <div>
+                <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                  Texto botón Donación
+                </label>
+                <input
+                  type="text"
+                  maxLength={50}
+                  placeholder="Apoyar con una donación"
+                  value={config.dailyReminder?.donationCtaLabel || ''}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      dailyReminder: { ...(prev.dailyReminder || {}), donationCtaLabel: e.target.value },
+                    }))
+                  }
+                  className="rq-input w-full px-2.5 py-1.5 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Redes Sociales (Instagram · TikTok · Facebook) */}
+            <div className="p-3 rounded-xl space-y-2.5" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Megaphone size={14} color="var(--caribe)" />
+                  <span className="text-[12px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                    Redes Sociales (Instagram · TikTok · Facebook)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      socialLinks: {
+                        ...(prev.socialLinks || {}),
+                        dailyPopupEnabled: prev.socialLinks?.dailyPopupEnabled === false,
+                      },
+                    }))
+                  }
+                  className="rq-chip"
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: 10.5,
+                    background: config.socialLinks?.dailyPopupEnabled !== false ? 'var(--mangle-soft)' : 'var(--bg-card)',
+                    color: config.socialLinks?.dailyPopupEnabled !== false ? 'var(--mangle)' : 'var(--text-muted)',
+                  }}
+                >
+                  {config.socialLinks?.dailyPopupEnabled !== false ? 'Popup 1x/día activo' : 'Popup pausado'}
+                </button>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
-                    Texto botón Instagram
+                    Usuario Instagram
                   </label>
                   <input
                     type="text"
-                    maxLength={50}
-                    placeholder="Seguir en Instagram"
-                    value={config.dailyReminder?.instagramCtaLabel || ''}
+                    maxLength={60}
+                    placeholder="@ruta.quilla"
+                    value={config.socialLinks?.instagramHandle || ''}
                     onChange={(e) =>
                       setConfig((prev) => ({
                         ...prev,
-                        dailyReminder: { ...(prev.dailyReminder || {}), instagramCtaLabel: e.target.value },
+                        socialLinks: { ...(prev.socialLinks || {}), instagramHandle: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    URL Instagram (HTTPS)
+                  </label>
+                  <input
+                    type="url"
+                    maxLength={220}
+                    placeholder="https://www.instagram.com/ruta.quilla/"
+                    value={config.socialLinks?.instagramUrl || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        socialLinks: { ...(prev.socialLinks || {}), instagramUrl: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Usuario TikTok
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    placeholder="@rutaquilla"
+                    value={config.socialLinks?.tiktokHandle || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        socialLinks: { ...(prev.socialLinks || {}), tiktokHandle: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    URL TikTok (HTTPS)
+                  </label>
+                  <input
+                    type="url"
+                    maxLength={220}
+                    placeholder="https://www.tiktok.com/@rutaquilla"
+                    value={config.socialLinks?.tiktokUrl || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        socialLinks: { ...(prev.socialLinks || {}), tiktokUrl: e.target.value },
+                      }))
+                    }
+                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Nombre Facebook
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    placeholder="Ruta Quilla"
+                    value={config.socialLinks?.facebookName || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        socialLinks: { ...(prev.socialLinks || {}), facebookName: e.target.value },
                       }))
                     }
                     className="rq-input w-full px-2.5 py-1.5 text-xs"
@@ -1356,20 +1443,20 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
-                    Texto botón Donación
+                    URL Facebook (HTTPS)
                   </label>
                   <input
-                    type="text"
-                    maxLength={50}
-                    placeholder="Apoyar con una donación"
-                    value={config.dailyReminder?.donationCtaLabel || ''}
+                    type="url"
+                    maxLength={240}
+                    placeholder="https://www.facebook.com/profile.php?id=61596726377711"
+                    value={config.socialLinks?.facebookUrl || ''}
                     onChange={(e) =>
                       setConfig((prev) => ({
                         ...prev,
-                        dailyReminder: { ...(prev.dailyReminder || {}), donationCtaLabel: e.target.value },
+                        socialLinks: { ...(prev.socialLinks || {}), facebookUrl: e.target.value },
                       }))
                     }
-                    className="rq-input w-full px-2.5 py-1.5 text-xs"
+                    className="rq-input w-full px-2.5 py-1.5 text-xs font-mono"
                   />
                 </div>
               </div>

@@ -340,6 +340,8 @@ function recordFunnelEvent(eventName) {
     const hourKey = getUtcHourKey();
     if (eventName === 'donation_click') addPendingIncrement(hourKey, 'funnel.donationClicks', 1);
     else if (eventName === 'instagram_click') addPendingIncrement(hourKey, 'funnel.instagramClicks', 1);
+    else if (eventName === 'tiktok_click') addPendingIncrement(hourKey, 'funnel.tiktokClicks', 1);
+    else if (eventName === 'facebook_click') addPendingIncrement(hourKey, 'funnel.facebookClicks', 1);
     else if (eventName === 'apk_download') addPendingIncrement(hourKey, 'funnel.apkDownloads', 1);
   } catch (_) {}
 }
@@ -418,7 +420,7 @@ function createEmptyAgg() {
     maxLatencyMs: 0,
     platforms: { web: 0, webDesktop: 0, webMobile: 0, android: 0, other: 0 },
     navigation: { searches: 0, covered: 0, uncovered: 0 },
-    funnel: { donationClicks: 0, instagramClicks: 0, apkDownloads: 0 },
+    funnel: { donationClicks: 0, instagramClicks: 0, tiktokClicks: 0, facebookClicks: 0, apkDownloads: 0 },
     endpoints: new Map(),
     topRoutes: new Map(),
   };
@@ -449,6 +451,8 @@ function mergeDocIntoAgg(agg, doc) {
 
   agg.funnel.donationClicks += Number(doc.funnel?.donationClicks || 0);
   agg.funnel.instagramClicks += Number(doc.funnel?.instagramClicks || 0);
+  agg.funnel.tiktokClicks += Number(doc.funnel?.tiktokClicks || 0);
+  agg.funnel.facebookClicks += Number(doc.funnel?.facebookClicks || 0);
   agg.funnel.apkDownloads += Number(doc.funnel?.apkDownloads || 0);
 
   const epSource = doc.endpoints instanceof Map ? Object.fromEntries(doc.endpoints) : (doc.endpoints || {});
@@ -488,6 +492,8 @@ function mergePendingIntoAgg(agg, entry) {
 
   agg.funnel.donationClicks += Number(inc['funnel.donationClicks'] || 0);
   agg.funnel.instagramClicks += Number(inc['funnel.instagramClicks'] || 0);
+  agg.funnel.tiktokClicks += Number(inc['funnel.tiktokClicks'] || 0);
+  agg.funnel.facebookClicks += Number(inc['funnel.facebookClicks'] || 0);
   agg.funnel.apkDownloads += Number(inc['funnel.apkDownloads'] || 0);
 
   for (const [field, val] of Object.entries(inc)) {

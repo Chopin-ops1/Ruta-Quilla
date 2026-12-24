@@ -2697,6 +2697,90 @@ textarea::placeholder,
   white-space: nowrap;
 }
 
+/* ---- Escenas animadas de Redes Sociales (Barranquilla) ---- */
+@keyframes rqSocialIgGleam {
+  0% { transform: translateX(-80px) skewX(-18deg); opacity: 0; }
+  20% { opacity: 0.9; }
+  55% { opacity: 0.9; }
+  75%, 100% { transform: translateX(130px) skewX(-18deg); opacity: 0; }
+}
+
+@keyframes rqSocialSpark {
+  0%, 100% { transform: scale(0.7); opacity: 0.35; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+
+@keyframes rqSocialEqBar {
+  0%, 100% { transform: scaleY(0.38); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes rqSocialTtBeat {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.035); }
+  50% { transform: scale(0.99); }
+  75% { transform: scale(1.025); }
+}
+
+@keyframes rqSocialNote {
+  0% { transform: translateY(4px) scale(0.92); opacity: 0.45; }
+  50% { transform: translateY(-5px) scale(1.05); opacity: 1; }
+  100% { transform: translateY(4px) scale(0.92); opacity: 0.45; }
+}
+
+@keyframes rqSocialFbBeacon {
+  0% { transform: scale(0.55); opacity: 0.9; }
+  100% { transform: scale(2.35); opacity: 0; }
+}
+
+.rq-social-card {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.22s ease,
+              box-shadow 0.22s ease;
+}
+
+.rq-social-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--social-accent, var(--brand)) !important;
+  box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--social-accent, var(--brand)) 55%, transparent);
+}
+
+.rq-social-card:active {
+  transform: translateY(0) scale(0.99);
+}
+
+.rq-social-ig-gleam {
+  animation: rqSocialIgGleam 4.2s ease-in-out infinite;
+}
+
+.rq-social-spark {
+  animation: rqSocialSpark 2.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rq-social-eq-bar {
+  animation: rqSocialEqBar 1.15s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}
+
+.rq-social-tt-beat {
+  animation: rqSocialTtBeat 1.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rq-social-note {
+  animation: rqSocialNote 2.4s ease-in-out infinite;
+}
+
+.rq-social-fb-beacon {
+  animation: rqSocialFbBeacon 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rq-hero-pan,
   .rq-btn-shimmer::after,
@@ -2720,7 +2804,13 @@ textarea::placeholder,
   .rq-radar-pin-pulse,
   .rq-radar-ring-out,
   .rq-radar-bus-bob,
-  .rq-signal-dot {
+  .rq-signal-dot,
+  .rq-social-ig-gleam,
+  .rq-social-spark,
+  .rq-social-eq-bar,
+  .rq-social-tt-beat,
+  .rq-social-note,
+  .rq-social-fb-beacon {
     animation: none !important;
   }
   *, *::before, *::after {

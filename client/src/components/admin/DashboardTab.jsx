@@ -485,7 +485,13 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
   const telPlatforms = telemetry?.platforms || { web: 0, webDesktop: 0, webMobile: 0, android: 0, other: 0 };
   const telEndpoints = telemetry?.endpoints || [];
   const telTopRoutes = telemetry?.topRoutes || [];
-  const telFunnel = telemetry?.funnel || { donationClicks: 0, instagramClicks: 0, apkDownloads: 0 };
+  const telFunnel = telemetry?.funnel || {
+    donationClicks: 0,
+    instagramClicks: 0,
+    tiktokClicks: 0,
+    facebookClicks: 0,
+    apkDownloads: 0,
+  };
   const telPeakHours = telemetry?.peakHours || [];
   const growth = telemetry?.growth || {};
   const live = telemetry?.live || {
@@ -1332,10 +1338,12 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
               <Heart size={11} color="var(--mangle)" />
               <span className="rq-section-label">Embudo Comunidad ({range})</span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5 text-center">
+            <div className="grid grid-cols-5 gap-1.5 text-center">
               {[
                 { label: 'Donar', val: telFunnel.donationClicks || 0, color: 'var(--mangle)' },
-                { label: 'Instagram', val: telFunnel.instagramClicks || 0, color: 'var(--brand)' },
+                { label: 'IG', val: telFunnel.instagramClicks || 0, color: '#DD2A7B' },
+                { label: 'TikTok', val: telFunnel.tiktokClicks || 0, color: '#25F4EE' },
+                { label: 'FB', val: telFunnel.facebookClicks || 0, color: '#1877F2' },
                 { label: 'APK', val: telFunnel.apkDownloads || 0, color: 'var(--caribe)' },
               ].map((item) => (
                 <div

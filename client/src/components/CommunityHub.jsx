@@ -28,6 +28,7 @@ import {
   MapPin,
   Award,
   Star,
+  Share2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -40,6 +41,7 @@ import ForumThreadDetail from './community/ForumThreadDetail';
 import CreateForumPostModal from './community/CreateForumPostModal';
 import { RankingTab, FeedTab, ProfileTab } from './community/CommunityTabs';
 import { UserAvatar, StyledUserName } from './UserAvatar';
+import SocialNetworksShowcase from './SocialNetworksShowcase';
 import {
   AletaTiburonBannerSvg,
   ProfileBannerSvg,
@@ -56,7 +58,7 @@ export default function CommunityHub({
   onClearInitialPost,
   onOpenProfile,
 }) {
-  const { user, isAuthenticated, isAdmin } = useAuth();
+  const { user, isAuthenticated, isAdmin, publicConfig } = useAuth();
   const toast = useToast();
   const viewerId = user?._id || user?.id || null;
 
@@ -466,6 +468,7 @@ export default function CommunityHub({
     { id: 'forum', label: 'Foro', icon: MessageSquare },
     { id: 'feed', label: 'En vivo', icon: Activity },
     { id: 'ranking', label: 'Ranking', icon: Trophy },
+    { id: 'social', label: 'Redes', icon: Share2 },
     { id: 'profile', label: 'Perfil', icon: User },
   ];
 
@@ -592,7 +595,7 @@ export default function CommunityHub({
                   }}
                   style={{
                     flex: 1,
-                    minWidth: 74,
+                    minWidth: 62,
                     padding: '9px 6px',
                     border: 'none',
                     cursor: 'pointer',
@@ -934,6 +937,40 @@ export default function CommunityHub({
               ) : (
                 <RankingTab data={leaderboard} onOpenUserProfile={handleOpenUserProfile} />
               )}
+            </div>
+          )}
+
+          {tab === 'social' && (
+            <div className="space-y-4">
+              <div
+                className="rq-card overflow-hidden"
+                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}
+              >
+                <div style={{ display: 'flex', height: 3 }}>
+                  <div style={{ width: '40%', background: 'var(--brand)' }} />
+                  <div style={{ width: '30%', background: 'var(--mangle)' }} />
+                  <div style={{ width: '30%', background: 'var(--caribe)' }} />
+                </div>
+                <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div
+                      className="font-mono inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider mb-1"
+                      style={{ color: 'var(--brand)' }}
+                    >
+                      <Share2 size={11} />
+                      Canales oficiales · Barranquilla
+                    </div>
+                    <h3 className="font-display text-[17px] font-extrabold m-0" style={{ color: 'var(--text-primary)' }}>
+                      Sigue a RutaQuilla en redes
+                    </h3>
+                    <p className="text-[12px] m-0 mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                      Novedades de rutas, reels con tips y avisos de movilidad hechos para La Arenosa.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <SocialNetworksShowcase socialConfig={publicConfig?.socialLinks} layout="grid" />
             </div>
           )}
 

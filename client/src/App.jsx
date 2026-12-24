@@ -66,6 +66,7 @@ const RiskZoneModal = lazy(() => import('./components/RiskZoneModal'));
 const FaqModal = lazy(() => import('./components/FaqModal'));
 const DonationModal = lazy(() => import('./components/DonationModal'));
 const DailyCommunityModal = lazy(() => import('./components/DailyCommunityModal'));
+const SocialFollowModal = lazy(() => import('./components/SocialFollowModal'));
 const AccountDeleteModal = lazy(() => import('./components/AccountDeleteModal'));
 const ProfileModal = lazy(() => import('./components/ProfileModal'));
 const OnboardingTour = lazy(() => import('./components/OnboardingTour'));
@@ -162,6 +163,8 @@ export default function App() {
   const [showFaq, setShowFaq] = useState(false);
   const [showDonation, setShowDonation] = useState(false);
   const [dailyReminderOpen, setDailyReminderOpen] = useState(false);
+  const [showSocialModal, setShowSocialModal] = useState(false);
+  const [socialReminderOpen, setSocialReminderOpen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [requestedSidebarTab, setRequestedSidebarTab] = useState(null);
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
@@ -429,6 +432,8 @@ export default function App() {
     if (hasCompletedOnboarding()) return;
     if (
       dailyReminderOpen ||
+      socialReminderOpen ||
+      showSocialModal ||
       showLogin ||
       showLegal ||
       showFaq ||
@@ -450,6 +455,8 @@ export default function App() {
     currentPage,
     isAuthenticated,
     dailyReminderOpen,
+    socialReminderOpen,
+    showSocialModal,
     showLogin,
     showLegal,
     showFaq,
@@ -463,6 +470,7 @@ export default function App() {
   const handleStartTutorial = useCallback(() => {
     setShowFaq(false);
     setShowDonation(false);
+    setShowSocialModal(false);
     setShowCommunity(false);
     setReleaseModal((prev) => ({ ...prev, open: false }));
     setShowOnboarding(true);
@@ -1250,6 +1258,7 @@ export default function App() {
         routeCount={routes.length}
         canInstallPWA={Boolean(installPromptEvent)}
         onOpenCommunity={() => setShowCommunity(true)}
+        onOpenSocial={() => setShowSocialModal(true)}
         onInstallPWA={handleInstallPWA}
         onOpenChangelog={handleOpenManualChangelog}
         hasAndroidUpdate={androidUpdateAvailable}
@@ -1553,6 +1562,8 @@ export default function App() {
           showDonation ||
           showProfileModal ||
           dailyReminderOpen ||
+          socialReminderOpen ||
+          showSocialModal ||
           showRiskZoneModal ||
           releaseModal.open ||
           showInstallGuide ||
@@ -1624,6 +1635,8 @@ export default function App() {
             showLegal ||
             showFaq ||
             showDonation ||
+            socialReminderOpen ||
+            showSocialModal ||
             showRiskZoneModal ||
             releaseModal.open ||
             showInstallGuide ||
@@ -1635,6 +1648,32 @@ export default function App() {
           )}
           onOpenDonation={() => setShowDonation(true)}
           onVisibilityChange={setDailyReminderOpen}
+        />
+
+        <SocialFollowModal
+          socialConfig={publicConfig?.socialLinks}
+          manualOpen={showSocialModal}
+          onCloseManual={() => setShowSocialModal(false)}
+          blocked={Boolean(
+            loading ||
+            authLoading ||
+            !hasCompletedOnboarding() ||
+            (isNativeApp() && !isAuthenticated) ||
+            showLogin ||
+            showLegal ||
+            showFaq ||
+            showDonation ||
+            dailyReminderOpen ||
+            showRiskZoneModal ||
+            releaseModal.open ||
+            showInstallGuide ||
+            showCommunity ||
+            showOnboarding ||
+            liveNavOption ||
+            isCapturing ||
+            currentPage === 'admin'
+          )}
+          onVisibilityChange={setSocialReminderOpen}
         />
 
         {showOnboarding && (

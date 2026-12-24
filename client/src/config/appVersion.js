@@ -4,26 +4,26 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.10';
-export const LOCAL_ANDROID_VERSION_CODE = 37;
+export const LOCAL_APP_VERSION = '2.9.11';
+export const LOCAL_ANDROID_VERSION_CODE = 38;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
-export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.10.apk';
+export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.11.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.10 · Fotos de perfil más rápidas y mayor estabilidad',
-  summary: 'Corregimos la carga de fotos de perfil en la app Android y optimizamos la velocidad de carga y estabilidad general para todos tus viajes.',
+  title: 'RutaQuilla 2.9.11 · Nuevas redes sociales con diseño barranquillero',
+  summary: 'Estrenamos el nuevo apartado de redes sociales oficiales (Instagram, TikTok y Facebook) con ilustraciones animadas de Barranquilla para estar más cerca de la comunidad.',
   downloadUrl: DEFAULT_VERSIONED_APK_URL,
-  publishedAt: '2026-12-23',
+  publishedAt: '2026-12-24',
   highlights: [
     {
-      category: 'Perfiles',
-      text: 'Corregida la visualización de fotos de perfil en la app Android, con carga más rápida y confiable.',
+      category: 'Comunidad',
+      text: 'Nuevo apartado de redes oficiales (Instagram, TikTok y Facebook) en el menú y en Comunidad Quilla con escenas animadas de Barranquilla.',
     },
     {
-      category: 'Rendimiento',
-      text: 'Menor consumo de datos y carga más ágil al navegar en redes móviles.',
+      category: 'Diseño',
+      text: 'Recordatorio de apoyo voluntario más limpio y enfocado, separado de la invitación diaria para seguir nuestras redes.',
     },
   ],
 };

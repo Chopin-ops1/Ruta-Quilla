@@ -31,6 +31,7 @@ import {
   CheckCheck,
   LogOut,
   Pencil,
+  Share2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -38,14 +39,7 @@ import { isNativeApp } from '../utils/platform';
 import { DEFAULT_APK_DOWNLOAD_URL } from '../config/appVersion';
 import { isSoundMuted, toggleSoundMuted, fxTap } from '../utils/soundAndHaptics';
 import { VOICE_OPTIONS, getVoiceProfile, setVoiceProfile, speak } from '../utils/voiceGuide';
-import { mapsAPI } from '../services/api';
 import { UserAvatar, StyledUserName } from './UserAvatar';
-
-const InstagramIcon = ({ size = 14 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z" />
-  </svg>
-);
 
 const menuRowStyle = {
   width: '100%',
@@ -88,6 +82,7 @@ export default function Header({
   appVersion = '2.4.2',
   onDownloadAndroid,
   onOpenCommunity,
+  onOpenSocial,
   onOpenFaq,
   onOpenDonation,
   donationEnabled = true,
@@ -99,11 +94,8 @@ export default function Header({
   onNotificationClick,
   onRefreshNotifications,
 }) {
-  const { user, isAuthenticated, isPremium, logout, remainingFreeSearches, maxFreeSearches, publicConfig } = useAuth();
+  const { user, isAuthenticated, isPremium, logout, remainingFreeSearches, maxFreeSearches } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const rawInstaUrl = String(publicConfig?.dailyReminder?.instagramUrl || '').trim();
-  const instagramUrl = /^https:\/\//i.test(rawInstaUrl) ? rawInstaUrl : 'https://instagram.com/ruta.quilla';
-  const instagramHandle = publicConfig?.dailyReminder?.instagramHandle || '@ruta.quilla';
 
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
@@ -370,20 +362,40 @@ export default function Header({
           )
         )}
 
-        {/* Instagram (solo lg+) */}
-        <a
-          href={instagramUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          id="instagram-btn"
-          aria-label="Síguenos en Instagram"
-          title={`Instagram ${instagramHandle}`}
-          onClick={() => mapsAPI.trackEvent('instagram_click')}
-          className="rq-icon-btn hidden lg:inline-flex"
-          style={{ width: 32, height: 32, textDecoration: 'none' }}
-        >
-          <InstagramIcon size={14} />
-        </a>
+        {/* Redes sociales (solo lg+) */}
+        {onOpenSocial && (
+          <button
+            type="button"
+            id="social-hub-btn"
+            aria-label="Nuestras redes sociales"
+            title="Instagram, TikTok y Facebook"
+            onClick={() => {
+              fxTap();
+              onOpenSocial();
+            }}
+            className="rq-chip hidden lg:inline-flex"
+            style={{
+              height: 32,
+              padding: '0 10px',
+              gap: 6,
+            }}
+          >
+            <Share2 size={13} />
+            <span style={{ fontSize: 11.5, fontWeight: 700 }}>Redes</span>
+            <span
+              aria-hidden="true"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 2,
+              }}
+            >
+              <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#DD2A7B' }} />
+              <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#25F4EE' }} />
+              <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#1877F2' }} />
+            </span>
+          </button>
+        )}
 
         {/* FAQ y Novedades para visitantes (solo md+) */}
         {!isAuthenticated && onStartTutorial && (
@@ -724,18 +736,26 @@ export default function Header({
                   </button>
                 )}
 
-                <a
-                  href={instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    mapsAPI.trackEvent('instagram_click');
-                    setShowGuestMenu(false);
-                  }}
-                  style={menuRowStyle}
-                >
-                  <InstagramIcon size={14} /> Instagram ({instagramHandle})
-                </a>
+                {onOpenSocial && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      setShowGuestMenu(false);
+                      onOpenSocial();
+                    }}
+                    style={menuRowStyle}
+                  >
+                    <Share2 size={14} />
+                    <span className="flex-1">Redes sociales</span>
+                    <span
+                      className="font-mono text-[9.5px] font-bold px-1.5 py-0.5 rounded"
+                      style={{ background: 'var(--subtle-bg)', color: 'var(--text-muted)' }}
+                    >
+                      IG · TT · FB
+                    </span>
+                  </button>
+                )}
 
                 {donationEnabled && onOpenDonation && (
                   <button
@@ -1333,18 +1353,26 @@ export default function Header({
                           </a>
                         )}
 
-                        <a
-                          href={instagramUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => {
-                            mapsAPI.trackEvent('instagram_click');
-                            setShowUserMenu(false);
-                          }}
-                          style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12 }}
-                        >
-                          <InstagramIcon size={13} /> Instagram ({instagramHandle})
-                        </a>
+                        {onOpenSocial && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              fxTap();
+                              setShowUserMenu(false);
+                              onOpenSocial();
+                            }}
+                            style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12 }}
+                          >
+                            <Share2 size={13} />
+                            <span className="flex-1">Redes sociales</span>
+                            <span
+                              className="font-mono text-[9.5px] font-bold px-1.5 py-0.5 rounded"
+                              style={{ background: 'var(--subtle-bg)', color: 'var(--text-muted)' }}
+                            >
+                              IG · TT · FB
+                            </span>
+                          </button>
+                        )}
 
                         <button
                           type="button"

@@ -87,20 +87,20 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.10', trim: true },
-      androidVersionCode: { type: Number, default: 37 },
-      title: { type: String, default: 'RutaQuilla 2.9.10 · Fotos de perfil más rápidas y mayor estabilidad', trim: true },
+      versionName: { type: String, default: '2.9.11', trim: true },
+      androidVersionCode: { type: Number, default: 38 },
+      title: { type: String, default: 'RutaQuilla 2.9.11 · Nuevas redes sociales con diseño barranquillero', trim: true },
       summary: {
         type: String,
-        default: 'Corregimos la carga de fotos de perfil en la app Android y optimizamos la velocidad de carga y estabilidad general para todos tus viajes.',
+        default: 'Estrenamos el nuevo apartado de redes sociales oficiales (Instagram, TikTok y Facebook) con ilustraciones animadas de Barranquilla para estar más cerca de la comunidad.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.10.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.11.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-23', trim: true },
+      publishedAt: { type: String, default: '2026-12-24', trim: true },
       highlights: {
         type: [
           {
@@ -143,16 +143,25 @@ const SystemConfigSchema = new mongoose.Schema(
       enabled: { type: Boolean, default: true },
       maxShowsPerDay: { type: Number, default: 2, min: 1, max: 6 },
       instagramHandle: { type: String, default: '@ruta.quilla', trim: true, maxlength: 60 },
-      instagramUrl: { type: String, default: 'https://instagram.com/ruta.quilla', trim: true, maxlength: 220 },
+      instagramUrl: { type: String, default: 'https://www.instagram.com/ruta.quilla/', trim: true, maxlength: 220 },
       title: { type: String, default: '¡Gracias por moverte con RutaQuilla!', trim: true, maxlength: 90 },
       message: {
         type: String,
-        default: 'RutaQuilla es gratis e independiente para toda Barranquilla. Síguenos en Instagram para novedades de rutas y apóyanos si puedes para mantener los servidores 24/7.',
+        default: 'RutaQuilla es gratis e independiente para toda Barranquilla. Apóyanos si puedes para mantener los servidores 24/7 y seguir mejorando tus rutas.',
         trim: true,
         maxlength: 320,
       },
       donationCtaLabel: { type: String, default: 'Apoyar con una donación', trim: true, maxlength: 50 },
       instagramCtaLabel: { type: String, default: 'Seguir en Instagram', trim: true, maxlength: 50 },
+    },
+    socialLinks: {
+      dailyPopupEnabled: { type: Boolean, default: true },
+      instagramHandle: { type: String, default: '@ruta.quilla', trim: true, maxlength: 60 },
+      instagramUrl: { type: String, default: 'https://www.instagram.com/ruta.quilla/', trim: true, maxlength: 220 },
+      tiktokHandle: { type: String, default: '@rutaquilla', trim: true, maxlength: 60 },
+      tiktokUrl: { type: String, default: 'https://www.tiktok.com/@rutaquilla', trim: true, maxlength: 220 },
+      facebookName: { type: String, default: 'Ruta Quilla', trim: true, maxlength: 80 },
+      facebookUrl: { type: String, default: 'https://www.facebook.com/profile.php?id=61596726377711', trim: true, maxlength: 240 },
     },
     marketing: {
       enabled: { type: Boolean, default: true },
@@ -184,20 +193,20 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.10',
-  androidVersionCode: 37,
-  title: 'RutaQuilla 2.9.10 · Fotos de perfil más rápidas y mayor estabilidad',
-  summary: 'Corregimos la carga de fotos de perfil en la app Android y optimizamos la velocidad de carga y estabilidad general para todos tus viajes.',
-  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.10.apk',
-  publishedAt: '2026-12-23',
+  versionName: '2.9.11',
+  androidVersionCode: 38,
+  title: 'RutaQuilla 2.9.11 · Nuevas redes sociales con diseño barranquillero',
+  summary: 'Estrenamos el nuevo apartado de redes sociales oficiales (Instagram, TikTok y Facebook) con ilustraciones animadas de Barranquilla para estar más cerca de la comunidad.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.11.apk',
+  publishedAt: '2026-12-24',
   highlights: [
     {
-      category: 'Perfiles',
-      text: 'Corregida la visualización de fotos de perfil en la app Android, con carga más rápida y confiable.',
+      category: 'Comunidad',
+      text: 'Nuevo apartado de redes oficiales (Instagram, TikTok y Facebook) en el menú y en Comunidad Quilla con escenas animadas de Barranquilla.',
     },
     {
-      category: 'Rendimiento',
-      text: 'Menor consumo de datos y carga más ágil al navegar en redes móviles.',
+      category: 'Diseño',
+      text: 'Recordatorio de apoyo voluntario más limpio y enfocado, separado de la invitación diaria para seguir nuestras redes.',
     },
   ],
 };
@@ -326,11 +335,40 @@ function normalizeDonation(raw) {
   };
 }
 
+const DEFAULT_SOCIAL_LINKS = {
+  dailyPopupEnabled: true,
+  instagramHandle: '@ruta.quilla',
+  instagramUrl: 'https://www.instagram.com/ruta.quilla/',
+  tiktokHandle: '@rutaquilla',
+  tiktokUrl: 'https://www.tiktok.com/@rutaquilla',
+  facebookName: 'Ruta Quilla',
+  facebookUrl: 'https://www.facebook.com/profile.php?id=61596726377711',
+};
+
+function normalizeSocialLinks(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  const rawIgUrl = String(s.instagramUrl || DEFAULT_SOCIAL_LINKS.instagramUrl).trim().slice(0, 220);
+  const rawTtUrl = String(s.tiktokUrl || DEFAULT_SOCIAL_LINKS.tiktokUrl).trim().slice(0, 220);
+  const rawFbUrl = String(s.facebookUrl || DEFAULT_SOCIAL_LINKS.facebookUrl).trim().slice(0, 240);
+  const rawIgHandle = String(s.instagramHandle || DEFAULT_SOCIAL_LINKS.instagramHandle).trim().slice(0, 60) || DEFAULT_SOCIAL_LINKS.instagramHandle;
+  const rawTtHandle = String(s.tiktokHandle || DEFAULT_SOCIAL_LINKS.tiktokHandle).trim().slice(0, 60) || DEFAULT_SOCIAL_LINKS.tiktokHandle;
+  const rawFbName = String(s.facebookName || DEFAULT_SOCIAL_LINKS.facebookName).trim().slice(0, 80) || DEFAULT_SOCIAL_LINKS.facebookName;
+  return {
+    dailyPopupEnabled: s.dailyPopupEnabled !== false,
+    instagramHandle: rawIgHandle.startsWith('@') ? rawIgHandle : `@${rawIgHandle}`,
+    instagramUrl: /^https:\/\//i.test(rawIgUrl) ? rawIgUrl : DEFAULT_SOCIAL_LINKS.instagramUrl,
+    tiktokHandle: rawTtHandle.startsWith('@') ? rawTtHandle : `@${rawTtHandle}`,
+    tiktokUrl: /^https:\/\//i.test(rawTtUrl) ? rawTtUrl : DEFAULT_SOCIAL_LINKS.tiktokUrl,
+    facebookName: rawFbName,
+    facebookUrl: /^https:\/\//i.test(rawFbUrl) ? rawFbUrl : DEFAULT_SOCIAL_LINKS.facebookUrl,
+  };
+}
+
 function normalizeDailyReminder(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
-  const rawUrl = String(r.instagramUrl || 'https://instagram.com/ruta.quilla').trim().slice(0, 220);
-  const safeUrl = /^https:\/\//i.test(rawUrl) ? rawUrl : 'https://instagram.com/ruta.quilla';
-  const rawHandle = String(r.instagramHandle || '@ruta.quilla').trim().slice(0, 60) || '@ruta.quilla';
+  const rawUrl = String(r.instagramUrl || DEFAULT_SOCIAL_LINKS.instagramUrl).trim().slice(0, 220);
+  const safeUrl = /^https:\/\//i.test(rawUrl) ? rawUrl : DEFAULT_SOCIAL_LINKS.instagramUrl;
+  const rawHandle = String(r.instagramHandle || DEFAULT_SOCIAL_LINKS.instagramHandle).trim().slice(0, 60) || DEFAULT_SOCIAL_LINKS.instagramHandle;
   const rawShows = Number(r.maxShowsPerDay);
   const safeShows = Number.isFinite(rawShows) ? Math.max(1, Math.min(6, Math.round(rawShows))) : 2;
   return {
@@ -342,7 +380,7 @@ function normalizeDailyReminder(raw) {
     message:
       String(
         r.message ||
-          'RutaQuilla es gratis e independiente para toda Barranquilla. Síguenos en Instagram para novedades de rutas y apóyanos si puedes para mantener los servidores 24/7.'
+          'RutaQuilla es gratis e independiente para toda Barranquilla. Apóyanos si puedes para mantener los servidores 24/7 y seguir mejorando tus rutas.'
       )
         .trim()
         .slice(0, 320),
@@ -395,6 +433,7 @@ function normalizeConfigDoc(doc) {
     appRelease: normalizeAppRelease(doc?.appRelease),
     donation: normalizeDonation(doc?.donation),
     dailyReminder: normalizeDailyReminder(doc?.dailyReminder),
+    socialLinks: normalizeSocialLinks(doc?.socialLinks),
     marketing: normalizeMarketing(doc?.marketing),
     updatedBy: doc?.updatedBy || '',
     updatedAt: doc?.updatedAt || null,
@@ -525,6 +564,10 @@ async function updateSystemConfig(patch = {}, adminEmail = '') {
     safeSet.dailyReminder = normalizeDailyReminder(patch.dailyReminder);
   }
 
+  if (patch.socialLinks && typeof patch.socialLinks === 'object') {
+    safeSet.socialLinks = normalizeSocialLinks(patch.socialLinks);
+  }
+
   if (patch.marketing && typeof patch.marketing === 'object') {
     const existing = await SystemConfig.findOne({ key: 'global' }).select('marketing.zapierFeedSecret').lean();
     const currentSecret = existing?.marketing?.zapierFeedSecret || crypto.randomBytes(18).toString('hex');
@@ -555,6 +598,7 @@ module.exports = {
   updateSystemConfig,
   invalidateSystemConfigCache,
   normalizeDailyReminder,
+  normalizeSocialLinks,
   sanitizeApkDownloadUrl,
   sanitizeZapierWebhookUrl,
 };
