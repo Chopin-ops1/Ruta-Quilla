@@ -27,6 +27,8 @@ import {
   Flame,
   BarChart3,
   Radar,
+  ExternalLink,
+  HardDrive,
 } from 'lucide-react';
 import { adminAPI, communityAPI } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -566,6 +568,10 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
   const pct5xx = statusTotal > 0 ? Math.round(((telSummary.status5xx || 0) / statusTotal) * 100) : 0;
 
   const netTotal = (stats.routes?.masivo || 0) + (stats.routes?.urbano || 0) + (stats.routes?.intermunicipal || 0);
+  const r2Configured = Boolean(health?.storage?.configured);
+  const r2Bucket = health?.storage?.bucket || '';
+  const posthogActive = Boolean(import.meta.env.VITE_POSTHOG_KEY);
+  const posthogUrl = import.meta.env.VITE_POSTHOG_DASHBOARD_URL || 'https://us.posthog.com';
 
   return (
     <div className="animate-fade-in p-3 sm:p-4 space-y-3.5 max-w-[1260px] mx-auto">
@@ -618,9 +624,50 @@ export default function DashboardTab({ refreshTick = 0, onNavigateTab }) {
                 : ''}
             </span>
           </div>
+
+          <div
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded font-mono text-[10px] font-bold"
+            style={{
+              background: r2Configured ? 'var(--mangle-soft)' : 'var(--brand-soft)',
+              color: r2Configured ? 'var(--mangle)' : 'var(--brand)',
+            }}
+            title={
+              r2Configured
+                ? `Cloudflare R2 activo${health?.storage?.publicOrigin ? ` · ${health.storage.publicOrigin}` : ''}`
+                : 'Cloudflare R2 no configurado (modo fallback)'
+            }
+          >
+            <HardDrive size={11} />
+            <span>{r2Configured ? `R2: OK (${r2Bucket || 'bucket'})` : 'R2: Fallback'}</span>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <a
+            href={posthogUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rq-chip inline-flex items-center gap-1.5 no-underline"
+            style={{
+              padding: '4px 10px',
+              fontSize: 11,
+              color: 'var(--text-primary)',
+            }}
+            title={posthogActive ? 'PostHog activo en este entorno' : 'VITE_POSTHOG_KEY no definida en este entorno'}
+          >
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: '999px',
+                background: posthogActive ? 'var(--mangle)' : 'var(--text-muted)',
+                flexShrink: 0,
+              }}
+            />
+            <span>Abrir PostHog ↗</span>
+            <ExternalLink size={11} />
+          </a>
+
           <button
             type="button"
             onClick={() => onNavigateTab?.('security')}

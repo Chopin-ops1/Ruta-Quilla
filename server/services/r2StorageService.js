@@ -60,6 +60,15 @@ function getR2PublicOrigin() {
   }
 }
 
+function getR2Status() {
+  const { bucketName } = getR2Config();
+  return {
+    configured: isR2Configured(),
+    bucket: bucketName || null,
+    publicOrigin: getR2PublicOrigin() || null,
+  };
+}
+
 function getS3Client() {
   const cfg = getR2Config();
   if (!cfg.accountId || !cfg.accessKeyId || !cfg.secretAccessKey) {
@@ -192,6 +201,7 @@ async function deleteObject(key) {
 module.exports = {
   isR2Configured,
   getR2PublicOrigin,
+  getR2Status,
   uploadObject,
   getObjectBuffer,
   objectExists,

@@ -20,6 +20,7 @@ import {
   Bot,
   Heart,
   Copy,
+  Mail,
 } from 'lucide-react';
 import { adminAPI } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -237,6 +238,53 @@ export default function SecurityAuditTab({ refreshTick = 0 }) {
 
   return (
     <div className="animate-fade-in p-3 sm:p-4 space-y-3.5 max-w-[1100px] mx-auto">
+      {config?.smtp && (!config.smtp.connected || config.smtp.warning) && (() => {
+        const smtpInfo = config.smtp;
+        const isDisconnected = !smtpInfo.connected;
+        const providerName =
+          smtpInfo.provider === 'resend'
+            ? 'Resend'
+            : smtpInfo.provider === 'brevo'
+              ? 'Brevo'
+              : smtpInfo.provider === 'zoho-smtp'
+                ? 'Zoho'
+                : smtpInfo.provider || 'Sin proveedor';
+        const toneColor = isDisconnected ? 'var(--carnaval)' : 'var(--brand)';
+        const toneBg = isDisconnected ? 'var(--carnaval-soft)' : 'var(--brand-soft)';
+
+        return (
+          <div
+            className="rq-card px-3.5 py-2.5 flex items-start gap-2.5 text-[11.5px]"
+            style={{
+              background: toneBg,
+              borderColor: `color-mix(in srgb, ${toneColor} 35%, var(--border-color))`,
+              color: 'var(--text-primary)',
+            }}
+            role="status"
+          >
+            <Mail size={15} color={toneColor} className="flex-shrink-0 mt-0.5" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap font-bold" style={{ color: toneColor }}>
+                <span>
+                  {isDisconnected ? 'Servicio de correo sin conexión' : 'Aviso de configuración de correo'}
+                </span>
+                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded" style={{ background: 'rgba(0,0,0,0.12)' }}>
+                  {providerName}
+                </span>
+                {smtpInfo.from && (
+                  <span className="font-mono text-[10px] font-normal truncate" style={{ color: 'var(--text-secondary)' }}>
+                    from: {smtpInfo.from}
+                  </span>
+                )}
+              </div>
+              <p className="m-0 mt-0.5 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                {smtpInfo.warning || smtpInfo.error || 'Verifica las variables de entorno del proveedor de correo.'}
+              </p>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Controles Interactivos del Sitio y Seguridad */}
       <div className="rq-card p-3.5 space-y-4">
         <div className="flex items-center justify-between gap-2 flex-wrap">

@@ -87,17 +87,17 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.9', trim: true },
-      androidVersionCode: { type: Number, default: 36 },
-      title: { type: String, default: 'RutaQuilla 2.9.9 · Recálculo a pie inteligente y app más rápida', trim: true },
+      versionName: { type: String, default: '2.9.10', trim: true },
+      androidVersionCode: { type: Number, default: 37 },
+      title: { type: String, default: 'RutaQuilla 2.9.10 · Fotos de perfil más rápidas y mayor estabilidad', trim: true },
       summary: {
         type: String,
-        default: 'Si tomas otra calle caminando o te bajas en otro punto, ahora recalculamos tu ruta a pie giro a giro. Además optimizamos la app para cargar más rápido y gastar menos batería y datos.',
+        default: 'Corregimos la carga de fotos de perfil en la app Android y optimizamos la velocidad de carga y estabilidad general para todos tus viajes.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.9.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.10.apk',
         trim: true,
       },
       publishedAt: { type: String, default: '2026-12-23', trim: true },
@@ -184,24 +184,20 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.9',
-  androidVersionCode: 36,
-  title: 'RutaQuilla 2.9.9 · Recálculo a pie inteligente y app más rápida',
-  summary: 'Si tomas otra calle caminando o te bajas en otro punto, ahora recalculamos tu ruta a pie giro a giro. Además optimizamos la app para cargar más rápido y gastar menos batería y datos.',
-  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.9.apk',
+  versionName: '2.9.10',
+  androidVersionCode: 37,
+  title: 'RutaQuilla 2.9.10 · Fotos de perfil más rápidas y mayor estabilidad',
+  summary: 'Corregimos la carga de fotos de perfil en la app Android y optimizamos la velocidad de carga y estabilidad general para todos tus viajes.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.10.apk',
   publishedAt: '2026-12-23',
   highlights: [
     {
-      category: 'Navegación',
-      text: 'Recálculo automático calle a calle cuando caminas hacia el bus o desde tu bajada hasta el destino, actualizando el mapa y las indicaciones de voz.',
+      category: 'Perfiles',
+      text: 'Corregida la visualización de fotos de perfil en la app Android, con carga más rápida y confiable.',
     },
     {
       category: 'Rendimiento',
-      text: 'Carga inicial mucho más rápida y desplazamiento más fluido del mapa en celular web, Android y PC.',
-    },
-    {
-      category: 'Batería',
-      text: 'Menor consumo de batería y datos móviles al consultar el mapa en segundo plano.',
+      text: 'Menor consumo de datos y carga más ágil al navegar en redes móviles.',
     },
   ],
 };

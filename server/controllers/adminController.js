@@ -25,6 +25,7 @@ const { getTrafficData, getTelemetryRange, getLiveSnapshot } = require('../middl
 const { escapeRegex } = require('../middleware/security');
 const { getMapCacheStats, clearMapCaches } = require('./mapController');
 const { generateVerificationCode, sendVerificationEmail, verifySmtpStatus, isEmailConfigured } = require('../services/emailService');
+const { getR2Status } = require('../services/r2StorageService');
 const { checkDomainMx, analyzeUserAccount } = require('../services/emailSecurityService');
 
 /**
@@ -1159,14 +1160,16 @@ async function getSystemHealth(req, res) {
     }
 
     const mem = process.memoryUsage();
-    const [lockedAccounts, suspendedAccounts, totalAdmins] = await Promise.all([
+    const [lockedAccounts, suspendedAccounts, totalAdmins, emailStatus] = await Promise.all([
       User.countDocuments({ lockUntil: { $gt: new Date() } }),
       User.countDocuments({ isSuspended: true }),
       User.countDocuments({ role: 'admin' }),
+      verifySmtpStatus(),
     ]);
 
     const smtpConfigured = isEmailConfigured();
     const jwtStrongSecret = Boolean(process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 32);
+    const r2Status = getR2Status();
 
     res.json({
       success: true,
@@ -1177,6 +1180,11 @@ async function getSystemHealth(req, res) {
         database: {
           status: dbStatus,
           latencyMs: dbLatencyMs,
+        },
+        email: emailStatus,
+        storage: {
+          provider: 'cloudflare-r2',
+          ...r2Status,
         },
         memory: {
           rssMB: Math.round(mem.rss / 1048576),

@@ -402,19 +402,61 @@ export default function UsersTab({ refreshTick = 0 }) {
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            {smtp && (
-              <span
-                className="font-mono text-[10px] font-bold px-2 py-1 rounded-md inline-flex items-center gap-1"
-                style={{
-                  background: smtp.connected ? 'var(--mangle-soft)' : 'var(--carnaval-soft)',
-                  color: smtp.connected ? 'var(--mangle)' : 'var(--carnaval)',
-                }}
-                title={smtp.error || 'Zoho Mail conectado'}
-              >
-                <Mail size={11} />
-                {smtp.connected ? 'Zoho SMTP OK' : smtp.configured ? 'SMTP Error' : 'SMTP Off'}
-              </span>
-            )}
+            {smtp && (() => {
+              const providerOkLabel =
+                smtp.provider === 'resend'
+                  ? 'Resend OK'
+                  : smtp.provider === 'brevo'
+                    ? 'Brevo OK'
+                    : smtp.provider === 'zoho-smtp'
+                      ? 'Zoho SMTP OK'
+                      : 'Correo OK';
+              const hasWarning = Boolean(smtp.connected && smtp.warning);
+              const badgeBg = !smtp.connected
+                ? 'var(--carnaval-soft)'
+                : hasWarning
+                  ? 'var(--brand-soft)'
+                  : 'var(--mangle-soft)';
+              const badgeColor = !smtp.connected
+                ? 'var(--carnaval)'
+                : hasWarning
+                  ? 'var(--brand)'
+                  : 'var(--mangle)';
+              const label = smtp.connected
+                ? hasWarning
+                  ? `${providerOkLabel} · Aviso`
+                  : providerOkLabel
+                : smtp.configured
+                  ? 'Correo Error'
+                  : 'Correo Off';
+              const titleParts = [];
+              if (smtp.from) titleParts.push(`Remitente: ${smtp.from}`);
+              if (smtp.warning) titleParts.push(smtp.warning);
+              if (smtp.error) titleParts.push(smtp.error);
+              const title = titleParts.join(' · ') || `${providerOkLabel} conectado`;
+
+              return (
+                <div className="inline-flex items-center gap-1.5 flex-wrap">
+                  <span
+                    className="font-mono text-[10px] font-bold px-2 py-1 rounded-md inline-flex items-center gap-1"
+                    style={{ background: badgeBg, color: badgeColor }}
+                    title={title}
+                  >
+                    <Mail size={11} />
+                    {label}
+                  </span>
+                  {smtp.from && (
+                    <span
+                      className="font-mono text-[10px] truncate max-w-[180px]"
+                      style={{ color: hasWarning ? 'var(--brand)' : 'var(--text-muted)' }}
+                      title={smtp.warning || `Remitente: ${smtp.from}`}
+                    >
+                      {smtp.from}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
             <button
               type="button"
               onClick={() => setShowDomains((s) => !s)}

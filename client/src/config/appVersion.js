@@ -4,30 +4,26 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.9';
-export const LOCAL_ANDROID_VERSION_CODE = 36;
+export const LOCAL_APP_VERSION = '2.9.10';
+export const LOCAL_ANDROID_VERSION_CODE = 37;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
-export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.9.apk';
+export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.10.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.9 · Recálculo a pie inteligente y app más rápida',
-  summary: 'Si tomas otra calle caminando o te bajas en otro punto, ahora recalculamos tu ruta a pie giro a giro. Además optimizamos la app para cargar más rápido y gastar menos batería y datos.',
+  title: 'RutaQuilla 2.9.10 · Fotos de perfil más rápidas y mayor estabilidad',
+  summary: 'Corregimos la carga de fotos de perfil en la app Android y optimizamos la velocidad de carga y estabilidad general para todos tus viajes.',
   downloadUrl: DEFAULT_VERSIONED_APK_URL,
   publishedAt: '2026-12-23',
   highlights: [
     {
-      category: 'Navegación',
-      text: 'Recálculo automático calle a calle cuando caminas hacia el bus o desde tu bajada hasta el destino, actualizando el mapa y las indicaciones de voz.',
+      category: 'Perfiles',
+      text: 'Corregida la visualización de fotos de perfil en la app Android, con carga más rápida y confiable.',
     },
     {
       category: 'Rendimiento',
-      text: 'Carga inicial mucho más rápida y desplazamiento más fluido del mapa en celular web, Android y PC.',
-    },
-    {
-      category: 'Batería',
-      text: 'Menor consumo de batería y datos móviles al consultar el mapa en segundo plano.',
+      text: 'Menor consumo de datos y carga más ágil al navegar en redes móviles.',
     },
   ],
 };
