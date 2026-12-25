@@ -804,6 +804,15 @@ export default function Header({
                   </button>
                 )}
 
+                {!isNativeApp() && (
+                  <a
+                    href="/rutas/"
+                    style={menuRowStyle}
+                  >
+                    <Compass size={14} /> Directorio de rutas
+                  </a>
+                )}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -1403,6 +1412,15 @@ export default function Header({
                               IG · TT · FB
                             </span>
                           </button>
+                        )}
+
+                        {!isNativeApp() && (
+                          <a
+                            href="/rutas/"
+                            style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12 }}
+                          >
+                            <Compass size={13} /> Directorio de rutas
+                          </a>
                         )}
 
                         <button

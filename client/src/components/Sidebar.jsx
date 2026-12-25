@@ -1968,9 +1968,9 @@ export default function Sidebar({
           </div>
         )}
 
-        {(onOpenFaq || (donationEnabled && onOpenDonation)) && (
+        {(onOpenFaq || (donationEnabled && onOpenDonation) || !isNativeApp()) && (
           <div
-            className="px-3 flex items-center gap-2"
+            className="px-3 flex flex-col gap-1.5"
             style={{
               paddingTop: 8,
               paddingBottom: 'calc(10px + var(--safe-bottom))',
@@ -1978,34 +1978,49 @@ export default function Sidebar({
               background: 'var(--bg-surface)',
             }}
           >
-            {onOpenFaq && (
-              <button
-                type="button"
-                id="sidebar-faq-btn"
-                onClick={onOpenFaq}
-                className="rq-chip flex-1 justify-center"
-                style={{ padding: '6px 8px', fontSize: 11 }}
-              >
-                <HelpCircle size={12} color="var(--caribe)" />
-                <span>Ayuda / FAQ</span>
-              </button>
+            {(onOpenFaq || (donationEnabled && onOpenDonation)) && (
+              <div className="flex items-center gap-2">
+                {onOpenFaq && (
+                  <button
+                    type="button"
+                    id="sidebar-faq-btn"
+                    onClick={onOpenFaq}
+                    className="rq-chip flex-1 justify-center"
+                    style={{ padding: '6px 8px', fontSize: 11 }}
+                  >
+                    <HelpCircle size={12} color="var(--caribe)" />
+                    <span>Ayuda / FAQ</span>
+                  </button>
+                )}
+                {donationEnabled && onOpenDonation && (
+                  <button
+                    type="button"
+                    id="sidebar-donate-btn"
+                    onClick={onOpenDonation}
+                    className="rq-chip flex-1 justify-center"
+                    style={{
+                      padding: '6px 8px',
+                      fontSize: 11,
+                      color: 'var(--mangle)',
+                      borderColor: 'color-mix(in srgb, var(--mangle) 35%, var(--border-color))',
+                    }}
+                  >
+                    <Heart size={12} />
+                    <span>Apoyar proyecto</span>
+                  </button>
+                )}
+              </div>
             )}
-            {donationEnabled && onOpenDonation && (
-              <button
-                type="button"
-                id="sidebar-donate-btn"
-                onClick={onOpenDonation}
-                className="rq-chip flex-1 justify-center"
-                style={{
-                  padding: '6px 8px',
-                  fontSize: 11,
-                  color: 'var(--mangle)',
-                  borderColor: 'color-mix(in srgb, var(--mangle) 35%, var(--border-color))',
-                }}
-              >
-                <Heart size={12} />
-                <span>Apoyar proyecto</span>
-              </button>
+            {!isNativeApp() && (
+              <div className="flex items-center justify-center gap-2.5 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                <a href="/rutas/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Directorio de rutas</a>
+                <span aria-hidden="true">·</span>
+                <a href="/como-llegar/centro-barranquilla/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Centro</a>
+                <span aria-hidden="true">·</span>
+                <a href="/como-llegar/cc-viva/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>C.C. Viva</a>
+                <span aria-hidden="true">·</span>
+                <a href="/rutas/sobusa/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Sobusa</a>
+              </div>
             )}
           </div>
         )}

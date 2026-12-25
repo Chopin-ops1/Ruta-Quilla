@@ -6,10 +6,10 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
 
     <!-- SEO Primary Meta Tags -->
-    <title>RutaQuilla — Rutas de buses en Barranquilla</title>
-    <meta name="title" content="RutaQuilla — Rutas de buses en Barranquilla" />
-    <meta name="description" content="Consulta las rutas de buses y Transmetro en Barranquilla, calcula tu viaje paso a paso con GPS y revisa reportes ciudadanos. Sobusa, Coolitoral, Transmecar y más." />
-    <meta name="keywords" content="buses barranquilla, rutas transporte barranquilla, rutas buses barranquilla, sobusa, coolitoral, transmecar, transporte publico barranquilla, como llegar barranquilla bus" />
+    <title>RutaQuilla — Rutas de buses en Barranquilla y qué bus te sirve</title>
+    <meta name="title" content="RutaQuilla — Rutas de buses en Barranquilla y qué bus te sirve" />
+    <meta name="description" content="¿Qué bus te sirve en Barranquilla? Mapa interactivo gratis con 213 rutas urbanas, Transmetro, Sobusa, Coolitoral, Alianza Sodis y tarifa al día." />
+    <meta name="keywords" content="rutas de buses barranquilla, que bus me sirve barranquilla, buses barranquilla, transporte barranquilla, rutas transporte barranquilla, transmetro, sobusa, coolitoral, alianza sodis, transmecar, como llegar barranquilla bus" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="RutaQuilla" />
     <meta name="language" content="es" />
@@ -17,18 +17,22 @@
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://rutaquilla.me/" />
-    <meta property="og:title" content="RutaQuilla — Rutas de buses en Barranquilla" />
-    <meta property="og:description" content="Consulta las rutas de buses y Transmetro en Barranquilla, calcula tu viaje paso a paso con GPS y revisa reportes ciudadanos." />
-    <meta property="og:image" content="https://rutaquilla.me/logo.png" />
+    <meta property="og:title" content="RutaQuilla — ¿Qué bus te sirve en Barranquilla?" />
+    <meta property="og:description" content="Mapa interactivo gratis con 213 rutas de buses y Transmetro en Barranquilla. Busca tu dirección, revisa tarifa al día y reportes ciudadanos." />
+    <meta property="og:image" content="https://rutaquilla.me/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="RutaQuilla — Mapa interactivo de rutas de buses y Transmetro en Barranquilla" />
     <meta property="og:locale" content="es_CO" />
     <meta property="og:site_name" content="RutaQuilla" />
 
     <!-- Twitter / X -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://rutaquilla.me/" />
-    <meta property="twitter:title" content="RutaQuilla — Rutas de buses en Barranquilla" />
-    <meta property="twitter:description" content="Encuentra las rutas de buses de Barranquilla. Busca tu dirección y descubre qué bus te sirve." />
-    <meta property="twitter:image" content="https://rutaquilla.me/logo.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://rutaquilla.me/" />
+    <meta name="twitter:title" content="RutaQuilla — ¿Qué bus te sirve en Barranquilla?" />
+    <meta name="twitter:description" content="Mapa interactivo gratis con 213 rutas de buses y Transmetro en Barranquilla. Busca tu dirección y descubre qué bus te sirve." />
+    <meta name="twitter:image" content="https://rutaquilla.me/og-image.png" />
+    <meta name="twitter:image:alt" content="RutaQuilla — Mapa interactivo de rutas de buses y Transmetro en Barranquilla" />
 
     <!-- Theme & PWA -->
     <meta name="theme-color" content="#0D1014" />
@@ -55,29 +59,78 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "RutaQuilla",
-      "url": "https://rutaquilla.me",
-      "description": "Plataforma para encontrar rutas de buses del transporte público colectivo en Barranquilla, Colombia.",
-      "applicationCategory": "TransportApplication",
-      "operatingSystem": "Web",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "COP"
-      },
-      "areaServed": {
-        "@type": "City",
-        "name": "Barranquilla",
-        "containedInPlace": {
-          "@type": "Country",
-          "name": "Colombia"
+      "@graph": [
+        {
+          "@type": "WebApplication",
+          "name": "RutaQuilla",
+          "url": "https://rutaquilla.me/",
+          "description": "Plataforma gratuita para consultar rutas de buses urbanos, Transmetro e intermunicipales en Barranquilla y su área metropolitana.",
+          "applicationCategory": "TransportApplication",
+          "operatingSystem": "Web, Android",
+          "inLanguage": "es-CO",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "COP"
+          },
+          "areaServed": {
+            "@type": "City",
+            "name": "Barranquilla",
+            "containedInPlace": {
+              "@type": "Country",
+              "name": "Colombia"
+            }
+          },
+          "sameAs": [
+            "https://www.instagram.com/ruta.quilla/",
+            "https://www.tiktok.com/@rutaquilla",
+            "https://www.facebook.com/profile.php?id=61596726377711"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "name": "RutaQuilla",
+          "alternateName": "RutaQuilla Barranquilla",
+          "url": "https://rutaquilla.me/",
+          "inLanguage": "es-CO"
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "¿Cómo busco qué bus me sirve en Barranquilla?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Abre el panel lateral en la pestaña Navegar, elige tu punto de partida (dirección, Mi Ubicación o un punto en el mapa) y tu destino. RutaQuilla calcula opciones directas y con transbordo, indicando cuánto caminar, dónde abordar y el tiempo estimado."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Cuánto cuesta el pasaje de bus en Barranquilla?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "En Barranquilla y su área metropolitana la tarifa urbana estándar es de $3.700 COP de lunes a sábado y de $3.800 COP los domingos y días festivos oficiales de Colombia. Algunas rutas intermunicipales manejan tarifas diferenciales."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Los buses de Barranquilla tienen paraderos fijos?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "En Transmetro el abordaje y descenso es únicamente en estaciones y paraderos oficiales. En los buses urbanos tradicionales se aborda y desciende en puntos habilitados a lo largo del corredor vial."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Si hago transbordo pago uno o dos pasajes?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Los buses colectivos tradicionales de distintas empresas no cuentan con integración tarifaria entre sí, por lo que cada bus se paga por separado. En Transmetro los transbordos internos dentro del sistema cubren el mismo pasaje."
+              }
+            }
+          ]
         }
-      },
-      "sameAs": [
-        "https://www.instagram.com/ruta.quilla/",
-        "https://www.tiktok.com/@rutaquilla",
-        "https://www.facebook.com/profile.php?id=61596726377711"
       ]
     }
     </script>
@@ -85,9 +138,20 @@
   <body>
     <div id="root"></div>
     <noscript>
-      <main style="max-width:720px;margin:40px auto;padding:20px;font-family:sans-serif;color:#f2efe8;background:#14171c;border-radius:12px;">
-        <h1>RutaQuilla — Rutas de buses en Barranquilla</h1>
-        <p>Consulta recorridos de transporte público colectivo en Barranquilla, planea tus viajes y participa en la comunidad ciudadana.</p>
+      <main style="max-width:780px;margin:40px auto;padding:24px;font-family:system-ui,sans-serif;color:#f2efe8;background:#14171c;border-radius:14px;line-height:1.6;">
+        <h1 style="color:#ffc21a;margin-top:0;">RutaQuilla — Rutas de buses en Barranquilla</h1>
+        <p>Consulta qué bus te sirve en Barranquilla y su área metropolitana. Explora las 213 rutas activas de buses urbanos, Transmetro y rutas intermunicipales con tarifa al día ($3.700 lunes a sábado, $3.800 domingos y festivos).</p>
+        <h2>Guías y directorio de rutas</h2>
+        <ul>
+          <li><a href="https://rutaquilla.me/rutas/" style="color:#ffc21a;">Directorio completo de empresas y rutas en Barranquilla</a></li>
+          <li><a href="https://rutaquilla.me/rutas/transmetro/" style="color:#ffc21a;">Rutas de Transmetro</a> · <a href="https://rutaquilla.me/rutas/sobusa/" style="color:#ffc21a;">Rutas de Sobusa</a> · <a href="https://rutaquilla.me/rutas/coolitoral/" style="color:#ffc21a;">Rutas de Coolitoral</a> · <a href="https://rutaquilla.me/rutas/alianza-sodis/" style="color:#ffc21a;">Alianza Sodis</a> · <a href="https://rutaquilla.me/rutas/coochofal/" style="color:#ffc21a;">Coochofal</a> · <a href="https://rutaquilla.me/rutas/transmecar/" style="color:#ffc21a;">Transmecar</a></li>
+          <li><a href="https://rutaquilla.me/como-llegar/centro-barranquilla/" style="color:#ffc21a;">Cómo llegar al Centro de Barranquilla en bus</a></li>
+          <li><a href="https://rutaquilla.me/como-llegar/cc-viva/" style="color:#ffc21a;">Qué bus me sirve para ir al C.C. Viva Barranquilla</a></li>
+          <li><a href="https://rutaquilla.me/como-llegar/cc-buenavista/" style="color:#ffc21a;">Cómo llegar al C.C. Buenavista en bus</a></li>
+          <li><a href="https://rutaquilla.me/como-llegar/corredor-universitario/" style="color:#ffc21a;">Rutas al Corredor Universitario y Uninorte</a></li>
+          <li><a href="https://rutaquilla.me/como-llegar/boston/" style="color:#ffc21a;">Rutas de buses que pasan por Boston</a></li>
+          <li><a href="https://rutaquilla.me/como-llegar/aeropuerto-cortissoz/" style="color:#ffc21a;">Cómo llegar al Aeropuerto Ernesto Cortissoz</a></li>
+        </ul>
         <p>
           <a href="https://rutaquilla.me/privacidad.html" style="color:#ffc21a;">Política de Privacidad</a> ·
           <a href="https://rutaquilla.me/terminos.html" style="color:#ffc21a;">Términos y Reembolsos</a> ·
