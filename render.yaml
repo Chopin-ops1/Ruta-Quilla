@@ -50,6 +50,12 @@ services:
         sync: false
       - key: R2_PUBLIC_URL
         sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: MONITOR_SECRET
+        sync: false
 
   # ---- Frontend: Static Site (rutaquilla.me) ----
   - type: web
@@ -75,6 +81,9 @@ services:
       - path: /index.html
         name: Cache-Control
         value: no-cache
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
       - path: /*
         name: X-Frame-Options
         value: DENY

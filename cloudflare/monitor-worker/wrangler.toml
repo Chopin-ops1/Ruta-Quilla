@@ -1,0 +1,13 @@
+name = "rutaquilla-monitor"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[triggers]
+# */10 * * * *  -> Chequeo cada 10 minutos (solo alerta si hay fallos)
+# 0 13 * * *    -> Resumen diario 8:00 AM hora Colombia (UTC-5)
+crons = ["*/10 * * * *", "0 13 * * *"]
+
+[vars]
+FRONTEND_URL = "https://rutaquilla.me"
+BACKEND_URL = "https://ruta-quilla2.onrender.com"
+APK_GATEWAY_URL = "https://app.rutaquilla.me/healthz"

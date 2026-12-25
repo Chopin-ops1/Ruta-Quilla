@@ -10,6 +10,7 @@
  */
 
 const { logAdminAction } = require('../models/AdminLogModel');
+const { recordSecurityEvent } = require('../services/telegramAlertService');
 
 const ALLOWED_CLIENT_PLATFORMS = new Set(['web_desktop', 'web_mobile', 'android']);
 
@@ -94,6 +95,7 @@ function antiScrapingGuard(req, res, next) {
   if (
     urlPath === '/api/ping' ||
     urlPath === '/api/health' ||
+    urlPath === '/api/health/monitor-summary' ||
     urlPath === '/api/donations/kofi-webhook' ||
     urlPath.startsWith('/api/marketing/media/') ||
     urlPath.startsWith('/api/marketing/kofi-release/') ||
@@ -106,6 +108,7 @@ function antiScrapingGuard(req, res, next) {
   const ua = String(req.headers['user-agent'] || '').trim();
 
   if (SCRAPER_UA_RE.test(ua)) {
+    recordSecurityEvent('scraper_block', { ip: req.ip, path: urlPath });
     return res.status(403).json({
       success: false,
       code: 'ACCESS_DENIED',
@@ -114,6 +117,7 @@ function antiScrapingGuard(req, res, next) {
   }
 
   if (isProduction && ua.length < 8) {
+    recordSecurityEvent('scraper_block', { ip: req.ip, path: urlPath });
     return res.status(403).json({
       success: false,
       code: 'ACCESS_DENIED',
@@ -126,6 +130,7 @@ function antiScrapingGuard(req, res, next) {
     const rawOrigin = req.headers.origin;
 
     if (rawOrigin !== undefined && !allowedOrigins.has(normalizeOrigin(rawOrigin))) {
+      recordSecurityEvent('scraper_block', { ip: req.ip, path: urlPath });
       return res.status(403).json({
         success: false,
         code: 'ACCESS_DENIED',
@@ -140,6 +145,7 @@ function antiScrapingGuard(req, res, next) {
     const isSameOriginFetch = String(req.headers['sec-fetch-site'] || '').toLowerCase() === 'same-origin';
 
     if (!hasValidClientHeader || (!hasValidOrigin && !hasValidReferer && !isSameOriginFetch)) {
+      recordSecurityEvent('scraper_block', { ip: req.ip, path: urlPath });
       return res.status(403).json({
         success: false,
         code: 'ACCESS_DENIED',
@@ -221,6 +227,7 @@ function routeHarvestingGuard(req, res, next) {
 
     if (!entry.lastLoggedAt || now - entry.lastLoggedAt > HARVEST_BLOCK_MS) {
       entry.lastLoggedAt = now;
+      recordSecurityEvent('route_harvest', { ip, path: req.originalUrl });
       void logAdminAction({
         req,
         action: 'SCRAPER_BLOCKED',

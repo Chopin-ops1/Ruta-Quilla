@@ -28,6 +28,8 @@ const rateLimit = require('express-rate-limit');
 const mongoSanitize = require('express-mongo-sanitize');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
 
 const { connectDatabase, disconnectDatabase } = require('./config/database');
 
@@ -42,8 +44,16 @@ const marketingRoutes = require('./routes/marketingRoutes');
 const donationRoutes = require('./routes/donationRoutes');
 
 // Traffic tracker middleware
-const { trafficTracker, flushTelemetry } = require('./middleware/trafficTracker');
+const { trafficTracker, flushTelemetry, getLiveSnapshot, getTelemetryRange } = require('./middleware/trafficTracker');
 const { startSocialScheduler } = require('./services/socialScheduler');
+const {
+  recordSecurityEvent,
+  sendTelegramAlert,
+  startResourceMonitor,
+  stopResourceMonitor,
+  getSystemMetricsSnapshot,
+  getSecurityMetricsSnapshot,
+} = require('./services/telegramAlertService');
 const { stripDangerousKeys, preventParamPollution, noStoreHeaders } = require('./middleware/security');
 const { apiRobotsHeader, antiScrapingGuard } = require('./middleware/antiScraping');
 
@@ -51,6 +61,27 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000;
+
+// Monitor de respuestas 429 (rate limit) y 5xx para alertas en Telegram
+app.use((req, res, next) => {
+  res.on('finish', () => {
+    const urlPath = (req.originalUrl || req.path || '').split('?')[0];
+    if (res.statusCode === 429) {
+      const isAuth = urlPath.startsWith('/api/users/');
+      recordSecurityEvent(isAuth ? 'auth_rate_limit' : 'rate_limit', {
+        ip: req.ip,
+        path: urlPath,
+      });
+    } else if (res.statusCode >= 500) {
+      recordSecurityEvent('server_error_5xx', {
+        ip: req.ip,
+        path: urlPath,
+        status: res.statusCode,
+      });
+    }
+  });
+  next();
+});
 
 // ============================================
 // Middlewares Globales
@@ -191,6 +222,7 @@ const limiter = rateLimit({
     const urlPath = (req.originalUrl || req.path || '').split('?')[0];
     return (
       urlPath === '/api/health' ||
+      urlPath === '/api/health/monitor-summary' ||
       urlPath === '/api/ping' ||
       urlPath === '/api/donations/kofi-webhook' ||
       urlPath === '/api/maps/public-config' ||
@@ -345,6 +377,53 @@ app.get('/api/health', (req, res) => {
     success: true,
     message: 'RutaQuilla API funcionando correctamente 🚌',
     timestamp: new Date().toISOString(),
+  });
+});
+
+// Resumen interno protegido para monitoreo externo (Cloudflare Worker / cron)
+app.get('/api/health/monitor-summary', async (req, res) => {
+  const configuredSecret = String(process.env.MONITOR_SECRET || '').trim();
+  if (!configuredSecret) {
+    return res.status(503).json({
+      success: false,
+      message: 'Monitor no configurado',
+    });
+  }
+
+  const providedSecret = String(req.headers['x-monitor-secret'] || '');
+  const expectedBuf = Buffer.from(configuredSecret, 'utf8');
+  const providedBuf = Buffer.from(providedSecret, 'utf8');
+  if (
+    expectedBuf.length !== providedBuf.length ||
+    !crypto.timingSafeEqual(expectedBuf, providedBuf)
+  ) {
+    return res.status(401).json({
+      success: false,
+      message: 'No autorizado',
+    });
+  }
+
+  res.setHeader('Cache-Control', 'no-store');
+
+  let traffic24h = { totalRequests: null, totalErrors: null, avgLatencyMs: null };
+  try {
+    const telemetry = await getTelemetryRange('24h');
+    traffic24h = {
+      totalRequests: telemetry?.totals?.requests ?? telemetry?.summary?.totalRequests ?? null,
+      totalErrors: telemetry?.totals?.errors ?? telemetry?.summary?.totalErrors ?? null,
+      avgLatencyMs: telemetry?.totals?.avgLatencyMs ?? telemetry?.summary?.avgLatencyMs ?? null,
+    };
+  } catch {
+    // Si MongoDB está lento, devolvemos métricas en memoria sin fallar
+  }
+
+  return res.json({
+    success: true,
+    timestamp: new Date().toISOString(),
+    system: getSystemMetricsSnapshot(),
+    security: getSecurityMetricsSnapshot(),
+    live: getLiveSnapshot(),
+    traffic24h,
   });
 });
 
@@ -521,6 +600,16 @@ async function startServer() {
     // Paso 2: Poblar datos de demostración
     await seedDatabase();
     startSocialScheduler();
+    startResourceMonitor();
+
+    if (isProduction) {
+      mongoose.connection.on('disconnected', () => {
+        void sendTelegramAlert('mongo_disconnected', '🗄️ MongoDB desconectado', [
+          'El backend en Render perdió la conexión con MongoDB.',
+          'Verifica Atlas y los logs del servicio rutaquilla-api.',
+        ]).catch(() => {});
+      });
+    }
 
     // Paso 3: Iniciar servidor HTTP vinculando explícitamente a 0.0.0.0 para plataformas Cloud
     const server = app.listen(PORT, '0.0.0.0', () => {
@@ -534,11 +623,24 @@ async function startServer() {
       console.log(`  💊 Health:     http://localhost:${PORT}/api/health`);
       console.log('============================================');
       console.log('');
+
+      if (isProduction && process.env.TELEGRAM_NOTIFY_BOOT !== 'false') {
+        void sendTelegramAlert(
+          'server_boot',
+          '🟢 RutaQuilla API iniciado / reiniciado',
+          [
+            `Entorno: ${process.env.NODE_ENV || 'production'}`,
+            `Puerto: ${PORT}`,
+          ],
+          { bypassCooldown: true }
+        ).catch(() => {});
+      }
     });
 
     // Manejo de señales de cierre graceful
     const gracefulShutdown = async (signal) => {
       console.log(`\n${signal} recibido. Cerrando servidor...`);
+      stopResourceMonitor();
       server.close(async () => {
         await flushTelemetry();
         await disconnectDatabase();
@@ -553,10 +655,19 @@ async function startServer() {
     // Prevent server crashes from killing the process
     // An uncaught exception in a route handler would normally crash Node.js,
     // causing a full restart → memory DB wipe → all sessions invalidated.
-    process.on('uncaughtException', (err) => {
+    process.on('uncaughtException', async (err) => {
       console.error('🔴 Uncaught Exception:', err.message);
       console.error(err.stack);
       if (isProduction) {
+        await Promise.race([
+          sendTelegramAlert(
+            'uncaught_exception',
+            '💥 Uncaught Exception en RutaQuilla API',
+            [err?.message || 'Error desconocido'],
+            { bypassCooldown: true }
+          ).catch(() => {}),
+          new Promise((resolve) => setTimeout(resolve, 2000)),
+        ]);
         process.exit(1);
       }
     });
