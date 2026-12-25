@@ -87,20 +87,20 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.12', trim: true },
-      androidVersionCode: { type: Number, default: 39 },
-      title: { type: String, default: 'RutaQuilla 2.9.12 · Redes en la barra superior y mayor control de privacidad', trim: true },
+      versionName: { type: String, default: '2.9.13', trim: true },
+      androidVersionCode: { type: Number, default: 40 },
+      title: { type: String, default: 'RutaQuilla 2.9.13 · ¡Feliz Navidad, Barranquilla!', trim: true },
       summary: {
         type: String,
-        default: 'Accede a nuestras redes sociales directamente desde el nuevo botón animado junto al apartado de apoyo en la barra superior, y disfruta de mayor claridad y control sobre tus preferencias de privacidad.',
+        default: 'Celebramos la Navidad con toda Barranquilla con una postal animada especial de la Ventana al Mundo, el Gran Malecón y la brisa decembrina disponible del 25 al 27 de diciembre.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.12.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.13.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-24', trim: true },
+      publishedAt: { type: String, default: '2026-12-25', trim: true },
       highlights: {
         type: [
           {
@@ -193,20 +193,20 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.12',
-  androidVersionCode: 39,
-  title: 'RutaQuilla 2.9.12 · Redes en la barra superior y mayor control de privacidad',
-  summary: 'Accede a nuestras redes sociales directamente desde el nuevo botón animado junto al apartado de apoyo en la barra superior, y disfruta de mayor claridad y control sobre tus preferencias de privacidad.',
-  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.12.apk',
-  publishedAt: '2026-12-24',
+  versionName: '2.9.13',
+  androidVersionCode: 40,
+  title: 'RutaQuilla 2.9.13 · ¡Feliz Navidad, Barranquilla!',
+  summary: 'Celebramos la Navidad con toda Barranquilla con una postal animada especial de la Ventana al Mundo, el Gran Malecón y la brisa decembrina disponible del 25 al 27 de diciembre.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.13.apk',
+  publishedAt: '2026-12-25',
   highlights: [
     {
-      category: 'Comunidad',
-      text: 'Nuevo botón animado de redes sociales (Instagram, TikTok y Facebook) junto al botón de apoyo en la barra superior para web, móvil y Android, con panel interactivo y copia rápida de usuario.',
+      category: 'Navidad',
+      text: 'Saludo navideño interactivo y animado de Barranquilla (Ventana al Mundo, árbol gigante iluminado, Gran Malecón y bus festivo de RutaQuilla) visible una sola vez del 25 al 27 de diciembre en web, móvil y Android.',
     },
     {
-      category: 'Privacidad',
-      text: 'Ahora eliges de forma independiente la aceptación de Términos y Política de Privacidad al crear tu cuenta o reportar un aporte, y las métricas anónimas permanecen desactivadas hasta que las autorices.',
+      category: 'Comunidad',
+      text: 'Gracias por moverte con RutaQuilla durante todo el año: seguimos mejorando tus rutas para que llegues siempre seguro a celebrar con los tuyos.',
     },
   ],
 };

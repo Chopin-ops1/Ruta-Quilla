@@ -167,3 +167,11 @@ export function fxArrived() {
   playSoftNote({ freq: 783.99, delay: 0.18, duration: 0.28, volume: 0.08, type: 'triangle', cutoff: 2800 });
   triggerNotification(NotificationType.Success, [160, 80, 200]);
 }
+
+export function fxChristmasChime() {
+  playSoftNote({ freq: 523.25, delay: 0.0, duration: 0.22, volume: 0.048, type: 'sine', cutoff: 2600 });
+  playSoftNote({ freq: 659.25, delay: 0.09, duration: 0.24, volume: 0.046, type: 'sine', cutoff: 2800 });
+  playSoftNote({ freq: 783.99, delay: 0.18, duration: 0.26, volume: 0.05, type: 'triangle', cutoff: 3000 });
+  playSoftNote({ freq: 1046.5, delay: 0.28, duration: 0.42, volume: 0.052, type: 'sine', cutoff: 3200 });
+  triggerNotification(NotificationType.Success, [16, 35, 20]);
+}

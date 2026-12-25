@@ -4,26 +4,26 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.12';
-export const LOCAL_ANDROID_VERSION_CODE = 39;
+export const LOCAL_APP_VERSION = '2.9.13';
+export const LOCAL_ANDROID_VERSION_CODE = 40;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
-export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.12.apk';
+export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.13.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.12 · Redes en la barra superior y mayor control de privacidad',
-  summary: 'Accede a nuestras redes sociales directamente desde el nuevo botón animado junto al apartado de apoyo en la barra superior, y disfruta de mayor claridad y control sobre tus preferencias de privacidad.',
+  title: 'RutaQuilla 2.9.13 · ¡Feliz Navidad, Barranquilla!',
+  summary: 'Celebramos la Navidad con toda Barranquilla con una postal animada especial de la Ventana al Mundo, el Gran Malecón y la brisa decembrina disponible del 25 al 27 de diciembre.',
   downloadUrl: DEFAULT_VERSIONED_APK_URL,
-  publishedAt: '2026-12-24',
+  publishedAt: '2026-12-25',
   highlights: [
     {
-      category: 'Comunidad',
-      text: 'Nuevo botón animado de redes sociales (Instagram, TikTok y Facebook) junto al botón de apoyo en la barra superior para web, móvil y Android, con panel interactivo y copia rápida de usuario.',
+      category: 'Navidad',
+      text: 'Saludo navideño interactivo y animado de Barranquilla (Ventana al Mundo, árbol gigante iluminado, Gran Malecón y bus festivo de RutaQuilla) visible una sola vez del 25 al 27 de diciembre en web, móvil y Android.',
     },
     {
-      category: 'Privacidad',
-      text: 'Ahora eliges de forma independiente la aceptación de Términos y Política de Privacidad al crear tu cuenta o reportar un aporte, y las métricas anónimas permanecen desactivadas hasta que las autorices.',
+      category: 'Comunidad',
+      text: 'Gracias por moverte con RutaQuilla durante todo el año: seguimos mejorando tus rutas para que llegues siempre seguro a celebrar con los tuyos.',
     },
   ],
 };
