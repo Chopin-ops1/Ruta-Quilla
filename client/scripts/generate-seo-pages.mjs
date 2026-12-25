@@ -466,6 +466,329 @@ const DESTINATION_GUIDES = [
       },
     ],
   },
+  // ---- Municipios del Atlántico ----
+  {
+    group: 'municipios',
+    slug: 'malambo',
+    shortName: 'Malambo',
+    title: 'Rutas de buses de Barranquilla a Malambo | RutaQuilla',
+    h1: 'Rutas de buses entre Barranquilla y Malambo',
+    description:
+      'Consulta qué buses conectan Barranquilla y Soledad con Malambo. Rutas metropolitanas e intermunicipales registradas en RutaQuilla.',
+    intro:
+      'Malambo se conecta con Barranquilla y Soledad principalmente a través del corredor de la Calle 30 / Vía Oriental y rutas intermunicipales y metropolitanas.',
+    tip:
+      'Revisa el tipo de servicio (urbano vs. intermunicipal) porque algunas rutas hacia Malambo pueden aplicar tarifas diferenciales según la distancia.',
+    match: (r) => /malambo/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué rutas de bus van de Barranquilla a Malambo?',
+        a: 'En RutaQuilla encontrarás las rutas registradas hacia Malambo junto con sus barrios de paso y empresa operadora. Para tu punto exacto de salida, usa el planificador del mapa.',
+      },
+    ],
+  },
+  {
+    group: 'municipios',
+    slug: 'galapa',
+    shortName: 'Galapa',
+    title: 'Rutas de buses de Barranquilla a Galapa | RutaQuilla',
+    h1: 'Rutas de buses entre Barranquilla y Galapa',
+    description:
+      'Consulta qué rutas de buses conectan Barranquilla con Galapa por la Cordialidad y vías metropolitanas.',
+    intro:
+      'Galapa está comunicado con Barranquilla a través del eje de la Avenida Cordialidad y rutas de empresas metropolitanas e intermunicipales.',
+    tip:
+      'Usa el mapa interactivo de RutaQuilla para confirmar qué ruta te queda más cerca de tu barrio en Barranquilla o Soledad.',
+    match: (r) => /galapa/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué bus me lleva de Barranquilla a Galapa?',
+        a: 'Varias rutas metropolitanas e intermunicipales circulan entre Barranquilla y Galapa por la Cordialidad. Revisa la lista completa abajo.',
+      },
+    ],
+  },
+  {
+    group: 'municipios',
+    slug: 'baranoa',
+    shortName: 'Baranoa',
+    title: 'Rutas de buses de Barranquilla a Baranoa | RutaQuilla',
+    h1: 'Rutas de buses entre Barranquilla y Baranoa',
+    description:
+      'Consulta las rutas intermunicipales y empresas de buses que viajan de Barranquilla a Baranoa, Atlántico.',
+    intro:
+      'Baranoa es uno de los municipios más transitados del centro del Atlántico y cuenta con rutas intermunicipales desde Barranquilla.',
+    tip:
+      'Las rutas intermunicipales manejan tarifas según el destino. Verifica el operador y su recorrido en el mapa de RutaQuilla antes de salir.',
+    match: (r) => /baranoa/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué empresas de buses cubren Barranquilla – Baranoa?',
+        a: 'Aquí se listan todas las rutas intermunicipales registradas en RutaQuilla que pasan o llegan a Baranoa.',
+      },
+    ],
+  },
+  {
+    group: 'municipios',
+    slug: 'sabanalarga',
+    shortName: 'Sabanalarga',
+    title: 'Rutas de buses de Barranquilla a Sabanalarga | RutaQuilla',
+    h1: 'Rutas de buses entre Barranquilla y Sabanalarga',
+    description:
+      'Consulta las rutas intermunicipales que conectan Barranquilla con Sabanalarga, Atlántico. Empresas y recorridos.',
+    intro:
+      'Para viajar entre Barranquilla y Sabanalarga existen rutas intermunicipales que circulan por la Cordialidad y corredores del departamento del Atlántico.',
+    tip:
+      'Confirma el punto de abordaje y si la ruta realiza paradas intermedias (Galapa, Baranoa) en el mapa interactivo de RutaQuilla.',
+    match: (r) => /sabanalarga/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué buses van de Barranquilla a Sabanalarga?',
+        a: 'Consulta el listado actualizado abajo con las empresas intermunicipales registradas en RutaQuilla hacia Sabanalarga.',
+      },
+    ],
+  },
+  {
+    group: 'municipios',
+    slug: 'tubara',
+    shortName: 'Tubará',
+    title: 'Rutas de buses de Barranquilla a Tubará | RutaQuilla',
+    h1: 'Rutas de buses entre Barranquilla y Tubará',
+    description:
+      'Rutas intermunicipales y operadores que conectan Barranquilla con Tubará en el departamento del Atlántico.',
+    intro:
+      'Tubará cuenta con rutas intermunicipales que conectan el municipio con Barranquilla y la zona costera del Atlántico.',
+    tip:
+      'Las rutas intermunicipales pueden tener tarifas y frecuencias distintas a las rutas urbanas de Barranquilla.',
+    match: (r) => /tubara/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué buses cubren la ruta Barranquilla – Tubará?',
+        a: 'Revisa las rutas intermunicipales registradas en RutaQuilla para viajar hacia Tubará.',
+      },
+    ],
+  },
+  {
+    group: 'municipios',
+    slug: 'juan-de-acosta',
+    shortName: 'Juan de Acosta',
+    title: 'Rutas de buses de Barranquilla a Juan de Acosta',
+    h1: 'Rutas de buses entre Barranquilla y Juan de Acosta',
+    description:
+      'Consulta las empresas y rutas intermunicipales que conectan Barranquilla con Juan de Acosta, Atlántico.',
+    intro:
+      'Las rutas intermunicipales entre Barranquilla y Juan de Acosta atienden el corredor occidental del Atlántico hacia las playas y corregimientos cercanos.',
+    tip:
+      'Abre el mapa interactivo de RutaQuilla para ubicar el recorrido completo desde tu sector en Barranquilla.',
+    match: (r) => /juan de acosta/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué bus sale de Barranquilla hacia Juan de Acosta?',
+        a: 'En esta guía encuentras las rutas intermunicipales activas en RutaQuilla que incluyen Juan de Acosta en su recorrido.',
+      },
+    ],
+  },
+  // ---- Corredores viales ----
+  {
+    group: 'corredores',
+    slug: 'circunvalar',
+    shortName: 'Avenida Circunvalar',
+    title: 'Rutas de buses por la Avenida Circunvalar | RutaQuilla',
+    h1: 'Rutas de buses que pasan por la Avenida Circunvalar',
+    description:
+      'Consulta qué buses urbanos y rutas pasan por la Avenida Circunvalar en Barranquilla y Soledad. Barrios y operadores.',
+    intro:
+      'La Avenida Circunvalar es uno de los ejes viales más largos del área metropolitana de Barranquilla y conecta barrios del sur, occidente y norte como Ciudadela, Alameda del Río, Makro y Buenavista.',
+    tip:
+      'Para saber en qué tramo exacto de la Circunvalar pasa cada bus, consulta el trazado interactivo en RutaQuilla.',
+    match: (r) => /circunvalar/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué rutas de bus pasan por la Circunvalar en Barranquilla?',
+        a: 'Decenas de rutas de operadores como Coolitoral, Alianza Sodis, Sobusa, Coochofal y Transmetro recorren tramos de la Avenida Circunvalar.',
+      },
+    ],
+  },
+  {
+    group: 'corredores',
+    slug: 'murillo',
+    shortName: 'Avenida Murillo (Calle 45)',
+    title: 'Rutas de buses y Transmetro por la Avenida Murillo',
+    h1: 'Rutas de buses y Transmetro en la Avenida Murillo (Calle 45)',
+    description:
+      'Descubre qué rutas urbanas y troncales de Transmetro recorren la Avenida Murillo (Calle 45) en Barranquilla y Soledad.',
+    intro:
+      'La Avenida Murillo (Calle 45) alberga la principal troncal de Transmetro entre el Portal de Soledad y el Centro, además de decenas de rutas urbanas de Barranquilla.',
+    tip:
+      'En Transmetro recuerda abordar solo en estaciones y paraderos oficiales; los transbordos internos cubren el mismo pasaje.',
+    match: (r) => /murillo/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué buses pasan por Murillo en Barranquilla?',
+        a: 'Además de las rutas troncales de Transmetro (S1, S2, S10, S20, S40, B1, B2), numerosas rutas urbanas circulan por tramos de la Avenida Murillo.',
+      },
+    ],
+  },
+  {
+    group: 'corredores',
+    slug: 'calle-84',
+    shortName: 'Calle 84',
+    title: 'Rutas de buses por la Calle 84 en Barranquilla | RutaQuilla',
+    h1: 'Rutas de buses que pasan por la Calle 84',
+    description:
+      'Consulta qué buses urbanos y rutas llegan o cruzan la Calle 84 en el norte de Barranquilla. Operadores y barrios.',
+    intro:
+      'La Calle 84 es un corredor comercial y residencial clave del norte de Barranquilla, conectado con Soledad, el centro y el suroccidente mediante varias empresas urbanas.',
+    tip:
+      'Usa el planificador de RutaQuilla para encontrar la combinación más rápida según tu dirección exacta sobre la Calle 84.',
+    match: (r) => /calle 84|c-84/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué buses pasan por la Calle 84 en Barranquilla?',
+        a: 'Alianza Sodis, Coochofal, Coolitoral y otros operadores urbanos atienden distintos tramos de la Calle 84. Consulta el listado completo abajo.',
+      },
+    ],
+  },
+  {
+    group: 'corredores',
+    slug: 'calle-72',
+    shortName: 'Calle 72',
+    title: 'Rutas de buses por la Calle 72 en Barranquilla | RutaQuilla',
+    h1: 'Rutas de buses que pasan por la Calle 72',
+    description:
+      'Consulta qué rutas de buses urbanos y Transmetro pasan por la Calle 72 (Av. Kennedy), Estadio Romelio Martínez y Zoológico.',
+    intro:
+      'La Calle 72 atraviesa puntos clave de Barranquilla como el Estadio Romelio Martínez, la estación Joe Arroyo de Transmetro (Calle 74 / Cra 46) y zonas comerciales hacia el norte y suroccidente.',
+    tip:
+      'Desde la estación Joe Arroyo puedes combinar Transmetro con rutas alimentadoras y buses urbanos del eje de la Calle 72.',
+    match: (r) => /calle 72|c-72/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué buses pasan por la Calle 72 en Barranquilla?',
+        a: 'Sobusa, Transportes Lolaya, Coolitoral y otras rutas urbanas recorren distintos tramos de la Calle 72.',
+      },
+    ],
+  },
+  {
+    group: 'corredores',
+    slug: 'via-40',
+    shortName: 'Vía 40',
+    title: 'Rutas de buses por la Vía 40 en Barranquilla | RutaQuilla',
+    h1: 'Rutas de buses que pasan por la Vía 40',
+    description:
+      'Consulta qué buses urbanos llegan a la Vía 40, Puerta de Oro, Las Flores y zonas industriales de Barranquilla.',
+    intro:
+      'La Vía 40 conecta el centro con la zona industrial, Puerta de Oro, el Gran Malecón y el barrio Las Flores. Varias rutas urbanas e intermunicipales cubren este corredor.',
+    tip:
+      'Si vas a un evento en Puerta de Oro o al Gran Malecón, revisa en RutaQuilla los reportes ciudadanos por posibles desvíos.',
+    match: (r) => /via 40/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué rutas de bus pasan por la Vía 40 en Barranquilla?',
+        a: 'Aquí encuentras las rutas activas registradas en RutaQuilla con paso por la Vía 40 y sectores aledaños.',
+      },
+    ],
+  },
+  // ---- Barrios ----
+  {
+    group: 'barrios',
+    slug: 'ciudadela-20-de-julio',
+    shortName: 'Ciudadela 20 de Julio',
+    title: 'Rutas de buses en Ciudadela 20 de Julio | RutaQuilla',
+    h1: 'Rutas de buses y Transmetro en Ciudadela 20 de Julio',
+    description:
+      'Consulta qué buses y rutas alimentadoras de Transmetro salen y pasan por Ciudadela 20 de Julio en Barranquilla.',
+    intro:
+      'Ciudadela 20 de Julio cuenta con amplia conectividad hacia el centro, norte, Calle 72, Calle 84 y Soledad mediante rutas urbanas y alimentadores de Transmetro.',
+    tip:
+      'Usa el mapa interactivo de RutaQuilla para ver el punto de abordaje más cercano dentro de Ciudadela.',
+    match: (r) => /ciudadela/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué ruta de Transmetro atiende Ciudadela 20 de Julio?',
+        a: 'Transmetro dispone de rutas alimentadoras como A6-6 Ciudadela y A3-5 Ciudadela Metropolitana que conectan con la troncal.',
+      },
+    ],
+  },
+  {
+    group: 'barrios',
+    slug: 'soledad-2000',
+    shortName: 'Soledad 2000',
+    title: 'Rutas de buses en Soledad 2000 hacia Barranquilla',
+    h1: 'Rutas de buses y Transmetro en Soledad 2000',
+    description:
+      'Consulta qué buses urbanos y rutas de Transmetro (A3-2) salen de Soledad 2000 hacia Barranquilla.',
+    intro:
+      'Soledad 2000 es uno de los sectores residenciales más grandes del área metropolitana y dispone de múltiples rutas hacia el centro, norte y Calle 84 de Barranquilla.',
+    tip:
+      'Puedes revisar el trazado exacto de ida y regreso en el mapa interactivo de RutaQuilla.',
+    match: (r) => /soledad 2000/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué ruta de Transmetro pasa por Soledad 2000?',
+        a: 'La ruta alimentadora A3-2 Soledad 2000 conecta el sector con la troncal de Transmetro en Soledad.',
+      },
+    ],
+  },
+  {
+    group: 'barrios',
+    slug: 'las-flores',
+    shortName: 'Barrio Las Flores',
+    title: 'Rutas de buses en el barrio Las Flores | RutaQuilla',
+    h1: 'Rutas de buses en el barrio Las Flores, Barranquilla',
+    description:
+      'Consulta qué rutas de buses llegan al barrio Las Flores, Ventana al Mundo y vía al Ecoparque Mallorquín en Barranquilla.',
+    intro:
+      'El barrio Las Flores se encuentra en el extremo norte de la Vía 40, cerca de la Ventana al Mundo y el acceso al Ecoparque Ciénaga de Mallorquín.',
+    tip:
+      'Revisa en RutaQuilla las opciones directas y con transbordo desde tu ubicación hasta Las Flores.',
+    match: (r) => /las flores/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué bus me sirve para ir a Las Flores en Barranquilla?',
+        a: 'En el listado de abajo encuentras las rutas urbanas registradas en RutaQuilla con cobertura en Las Flores.',
+      },
+    ],
+  },
+  {
+    group: 'barrios',
+    slug: 'caribe-verde',
+    shortName: 'Caribe Verde',
+    title: 'Rutas de buses en Caribe Verde | RutaQuilla',
+    h1: 'Rutas de buses que pasan por Caribe Verde, Barranquilla',
+    description:
+      'Consulta qué buses urbanos conectan Caribe Verde y Villas de San Pablo con el centro, norte y suroccidente de Barranquilla.',
+    intro:
+      'Caribe Verde (Localidad Suroccidente) dispone de rutas urbanas que enlazan el sector con la Avenida Circunvalar, la Cordialidad y distintos puntos de la ciudad.',
+    tip:
+      'Si tu destino está lejos, el planificador de RutaQuilla calcula opciones con transbordo en un solo paso.',
+    match: (r) => /caribe verde/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué buses salen de Caribe Verde en Barranquilla?',
+        a: 'Revisa las rutas activas de empresas urbanas registradas en RutaQuilla que atienden el sector de Caribe Verde.',
+      },
+    ],
+  },
+  {
+    group: 'barrios',
+    slug: 'villa-carolina',
+    shortName: 'Villa Carolina',
+    title: 'Rutas de buses en Villa Carolina | RutaQuilla',
+    h1: 'Rutas de buses que pasan por Villa Carolina, Barranquilla',
+    description:
+      'Consulta qué buses urbanos conectan Villa Carolina con el centro, Calle 30, Calle 17 y el Corredor Universitario.',
+    intro:
+      'Villa Carolina (Localidad Riomar) cuenta con rutas urbanas hacia el centro, el sur y el norte de Barranquilla, incluyendo recorridos de operadores como La Carolina y otros.',
+    tip:
+      'Abre el mapa de RutaQuilla para verificar en qué calle exacta pasa cada bus cerca de tu casa.',
+    match: (r) => /villa carolina/.test(routeHaystack(r)),
+    faqs: [
+      {
+        q: '¿Qué buses pasan por Villa Carolina en Barranquilla?',
+        a: 'Aquí encuentras todas las rutas registradas en RutaQuilla con cobertura en Villa Carolina.',
+      },
+    ],
+  },
 ];
 
 // Estilos compartidos (mismo design system editorial oscuro de privacidad.html)
@@ -855,9 +1178,10 @@ const sitemapUrls = [
     )
     .join('\n');
 
-  const destCardsHtml = DESTINATION_GUIDES.map(
-    (d) => `<a class="link-pill" href="/como-llegar/${escapeHtml(d.slug)}/">${escapeHtml(d.shortName)}</a>`
-  ).join('\n');
+  const renderGroupLinks = (groupName) =>
+    DESTINATION_GUIDES.filter((d) => (d.group || 'lugares') === groupName)
+      .map((d) => `<a class="link-pill" href="/como-llegar/${escapeHtml(d.slug)}/">${escapeHtml(d.shortName)}</a>`)
+      .join('\n');
 
   const html = renderLayout({
     title: 'Rutas de buses en Barranquilla — 33 empresas | RutaQuilla',
@@ -898,8 +1222,17 @@ const sitemapUrls = [
       <div class="grid">${opCardsHtml}</div>
 
       <h2 id="destinos">¿Cómo llegar en bus a lugares clave?</h2>
-      <p class="muted" style="margin-bottom:12px;">Elige un destino frecuente en Barranquilla para ver qué rutas pasan cerca:</p>
-      <div class="link-list">${destCardsHtml}</div>
+      <p class="muted" style="margin-bottom:10px;">Centros comerciales, universidades, sitios turísticos y puntos de llegada:</p>
+      <div class="link-list">${renderGroupLinks('lugares')}</div>
+
+      <h2>Corredores viales principales</h2>
+      <div class="link-list">${renderGroupLinks('corredores')}</div>
+
+      <h2>Barrios de Barranquilla y Soledad</h2>
+      <div class="link-list">${renderGroupLinks('barrios')}</div>
+
+      <h2>Municipios del Atlántico</h2>
+      <div class="link-list">${renderGroupLinks('municipios')}</div>
 
       <h2>Otras empresas y rutas especiales</h2>
       <div class="grid">${minorHtml}</div>
