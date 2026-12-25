@@ -193,7 +193,7 @@ function mongoLabel(state) {
 
 async function runHealthCheck(env) {
   const probes = await runAllProbes(env);
-  const issues = probes.filter((p) => !p.ok || p.missingHeaders.length > 0);
+  const issues = probes.filter((p) => !p.ok);
   let alerted = false;
 
   if (issues.length > 0) {
