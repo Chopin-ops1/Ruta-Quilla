@@ -806,6 +806,17 @@ export default function Sidebar({
   useEffect(() => {
     if (requestedTab?.tab) {
       setActiveTab(requestedTab.tab);
+      if (requestedTab.tab === 'routes') {
+        if (typeof requestedTab.company === 'string') {
+          setRouteListMode('catalog');
+          setFilterType('all');
+          setFilterCompany(requestedTab.company);
+          setExpandedCompany(requestedTab.company !== 'all' ? requestedTab.company : null);
+        }
+        if (typeof requestedTab.query === 'string') {
+          setSearchText(requestedTab.query);
+        }
+      }
     }
   }, [requestedTab]);
 
@@ -2012,14 +2023,16 @@ export default function Sidebar({
               </div>
             )}
             {!isNativeApp() && (
-              <div className="flex items-center justify-center gap-2.5 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+              <div className="flex items-center justify-center flex-wrap gap-x-2 gap-y-1 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
                 <a href="/rutas/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Directorio de rutas</a>
                 <span aria-hidden="true">·</span>
-                <a href="/como-llegar/centro-barranquilla/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Centro</a>
+                <a href="/rutas/sobusa/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Sobusa</a>
+                <span aria-hidden="true">·</span>
+                <a href="/rutas/alianza-sodis/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Alianza Sodis</a>
+                <span aria-hidden="true">·</span>
+                <a href="/rutas/la-carolina/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>La Carolina</a>
                 <span aria-hidden="true">·</span>
                 <a href="/como-llegar/cc-viva/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>C.C. Viva</a>
-                <span aria-hidden="true">·</span>
-                <a href="/rutas/sobusa/" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Sobusa</a>
               </div>
             )}
           </div>

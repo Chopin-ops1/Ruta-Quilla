@@ -460,12 +460,25 @@ export default function RouteNavigator({
   useEffect(() => {
     if (!onSetDestinationFromMap?.lat) return;
     let cancelled = false;
+    let focusTimer = null;
     setDestination({ lat: onSetDestinationFromMap.lat, lng: onSetDestinationFromMap.lng });
     const presetName = onSetDestinationFromMap.displayName || onSetDestinationFromMap.name;
     if (presetName && !isCoordinateString(presetName)) {
       setDestText(presetName);
       onPreviewDestinationChange?.({ lat: onSetDestinationFromMap.lat, lng: onSetDestinationFromMap.lng, displayName: presetName });
-      return;
+      if (onSetDestinationFromMap.focusOrigin) {
+        focusTimer = setTimeout(() => {
+          const el = document.getElementById('origin-input');
+          if (el) {
+            el.focus();
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 260);
+      }
+      return () => {
+        cancelled = true;
+        if (focusTimer) clearTimeout(focusTimer);
+      };
     }
     setDestText('Ubicando dirección...');
     reverseGeocode(onSetDestinationFromMap.lat, onSetDestinationFromMap.lng).then((n) => {
@@ -474,7 +487,10 @@ export default function RouteNavigator({
       setDestText(resolved);
       onPreviewDestinationChange?.({ lat: onSetDestinationFromMap.lat, lng: onSetDestinationFromMap.lng, displayName: resolved });
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (focusTimer) clearTimeout(focusTimer);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onSetDestinationFromMap]);
 

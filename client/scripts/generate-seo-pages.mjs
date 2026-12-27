@@ -1,17 +1,20 @@
 /**
  * ============================================
- * RutaQuilla - Generador de Páginas SEO Estáticas
+ * RutaQuilla - Generador de Páginas SEO Estáticas v2
  * ============================================
  *
- * Genera páginas HTML estáticas, rápidas y 100% compatibles con la CSP
- * directamente en client/dist/ al compilar la versión web:
- * - /rutas/ (directorio completo de 213 rutas y 33 operadores)
- * - /rutas/<operador>/ (20 operadores principales con >= 3 rutas)
- * - /como-llegar/<destino>/ (13 guías de destinos clave en Barranquilla)
- * - /sitemap.xml (índice completo de URLs canónicas)
+ * Genera páginas HTML estáticas con el sistema de diseño real de RutaQuilla
+ * ("Señalética de tránsito caribeña" — tema Noche de malecón):
+ * - /rutas/ (directorio priorizando buses urbanos más usados en Barranquilla)
+ * - /rutas/<operador>/ (20 empresas principales con >= 3 rutas)
+ * - /como-llegar/<destino>/ (29 guías con mini-planificador deep-link al mapa)
+ * - /sitemap.xml (54 URLs canónicas)
  *
- * Se omite automáticamente en builds de Android (VITE_BUILD_TARGET=android)
- * para no incrustar archivos HTML extra dentro del APK.
+ * Se ejecuta en `npm run build` (solo web). Se omite automáticamente cuando
+ * VITE_BUILD_TARGET=android para no incrustar HTML extra dentro del APK.
+ *
+ * 100% compatible con la CSP estricta: cero scripts inline ejecutables;
+ * solo CSS puro (animaciones @keyframes + transiciones) y JSON-LD.
  */
 
 import fs from 'node:fs';
@@ -80,6 +83,22 @@ function slugify(str) {
     .replace(/^-+|-+$/g, '');
 }
 
+const URBAN_PRIORITY = [
+  'Sobusa',
+  'Alianza Sodis',
+  'Coolitoral',
+  'La Carolina',
+  'Cootrasol',
+  'Coochofal',
+  'Cootrantico',
+  'Transmecar',
+  'Transportes Lolaya',
+  'Trasalianco',
+  'Transportes Monterrey',
+  'Cooasoatlan',
+  'Transurbar',
+];
+
 const OPERATOR_DISPLAY = {
   'Expreso Colombia ( Excolcar )': { label: 'Expreso Colombia (Excolcar)', slug: 'excolcar' },
   'Expreso del Atlantico': { label: 'Expreso del Atlántico', slug: 'expreso-del-atlantico' },
@@ -87,84 +106,71 @@ const OPERATOR_DISPLAY = {
   Cooasoatlan: { label: 'Cooasoatlán', slug: 'cooasoatlan' },
 };
 
-const OPERATOR_COLORS = {
-  Transmetro: '#0072CE',
-  Coolitoral: '#15803D',
-  Sobusa: '#169C4B',
-  'Alianza Sodis': '#1D8CF8',
-  Coochofal: '#DC2626',
-  Cootrantico: '#EA4C1D',
-  'Expreso Colombia ( Excolcar )': '#EAB308',
-  Cootragal: '#15803D',
-  Cootransoriente: '#EA580C',
-  'Expreso del Atlantico': '#1E40AF',
-  Cootransa: '#16A34A',
-  Cootransguajaro: '#0D9488',
-  'La Carolina': '#B89352',
-  'Transportes Lolaya': '#0F7652',
-  Cootrasol: '#EA580C',
-  Transmecar: '#F5B700',
-  'Transportes Monterrey': '#164E63',
-  Trasalianco: '#2563EB',
-  Cooasoatlan: '#0284C7',
-  Transurbar: '#3B82F6',
+// Colores y libreas reales de carrocería (tomados de client/src/utils/operatorBrand.js)
+const OPERATOR_BRANDS = {
+  Sobusa: { primary: '#169C4B', stripes: ['#169C4B', '#DC2626', '#F8FAFC'], textDark: '#4ADE80' },
+  'Alianza Sodis': { primary: '#1D8CF8', stripes: ['#1D8CF8', '#E53E3E', '#F8FAFC'], textDark: '#60A5FA' },
+  Coolitoral: { primary: '#15803D', stripes: ['#15803D', '#FFFFFF', '#DC2626'], textDark: '#4ADE80' },
+  'La Carolina': { primary: '#B89352', stripes: ['#C8A564', '#9A773A', '#DC2626'], textDark: '#E5C78B' },
+  Cootrasol: { primary: '#EA580C', stripes: ['#F8FAFC', '#EA580C', '#16A34A'], textDark: '#FB923C' },
+  Coochofal: { primary: '#DC2626', stripes: ['#F8FAFC', '#DC2626', '#F97316'], textDark: '#F87171' },
+  Cootrantico: { primary: '#EA4C1D', stripes: ['#EA4C1D', '#F8FAFC'], textDark: '#FB923C' },
+  Transmecar: { primary: '#F5B700', stripes: ['#F5B700', '#18181B'], textDark: '#FACC15' },
+  'Transportes Lolaya': { primary: '#0F7652', stripes: ['#0F7652', '#F59E0B', '#F8FAFC'], textDark: '#34D399' },
+  Trasalianco: { primary: '#2563EB', stripes: ['#F8FAFC', '#2563EB', '#DC2626'], textDark: '#60A5FA' },
+  'Transportes Monterrey': { primary: '#164E63', stripes: ['#164E63', '#0E7490', '#F8FAFC'], textDark: '#67E8F9' },
+  Cooasoatlan: { primary: '#0284C7', stripes: ['#0284C7', '#F8FAFC', '#EAB308'], textDark: '#38BDF8' },
+  Transurbar: { primary: '#3B82F6', stripes: ['#3B82F6', '#E8C97A'], textDark: '#93C5FD' },
+  Transmetro: { primary: '#0072CE', stripes: ['#0072CE', '#00994C', '#FFC21A'], textDark: '#38BDF8' },
+  'Expreso Colombia ( Excolcar )': { primary: '#EAB308', stripes: ['#FACC15', '#DC2626', '#16A34A'], textDark: '#FDE047' },
+  Cootragal: { primary: '#15803D', stripes: ['#15803D', '#EAB308', '#F8FAFC'], textDark: '#4ADE80' },
+  Cootransoriente: { primary: '#EA580C', stripes: ['#EA580C', '#1D4ED8', '#F8FAFC'], textDark: '#FB923C' },
+  'Expreso del Atlantico': { primary: '#1E40AF', stripes: ['#1E40AF', '#EAB308', '#DC2626'], textDark: '#93C5FD' },
+  Cootransa: { primary: '#16A34A', stripes: ['#16A34A', '#DC2626', '#F8FAFC'], textDark: '#4ADE80' },
+  Cootransguajaro: { primary: '#0D9488', stripes: ['#0D9488', '#EAB308'], textDark: '#2DD4BF' },
 };
 
 const OPERATOR_NOTES = {
-  Transmetro:
-    'Sistema de transporte masivo de Barranquilla y Soledad. Cuenta con rutas troncales (como S1, R1, B1) y alimentadoras (A, U30). El abordaje se realiza exclusivamente en estaciones y paraderos oficiales, y los transbordos internos dentro del sistema cubren el mismo pasaje.',
-  Sobusa:
-    'Uno de los operadores de buses urbanos más tradicionales de Barranquilla y Soledad, con recorridos clave hacia el Centro, Calle 72, Recreo, Buenavista y el Corredor Universitario (Uninorte).',
-  Coolitoral:
-    'Empresa de transporte público colectivo con amplia cobertura urbana y metropolitana entre Soledad, el suroccidente, norte de Barranquilla, Buenavista y el Corredor Universitario.',
-  'Alianza Sodis':
-    'Operador urbano clave en Barranquilla y Soledad con recorridos por la Cordialidad, Calle 50, Calle 53, Calle 84, Boston y el Corredor Universitario.',
-  Coochofal:
-    'Cubre barrios del suroriente, Soledad 2000, Granabastos, La Central y rutas circulares hacia el norte, Boston y la Calle 84.',
-  Cootrantico:
-    'Conecta sectores como Lucero, Manga, Los Olivos y Caribe Verde con puntos centrales y comerciales de Barranquilla.',
-  Transmecar:
-    'Operador metropolitano con recorridos que conectan Soledad y el sur con corredores principales de Barranquilla.',
-  'Transportes Lolaya':
-    'Rutas urbanas que conectan la Cordialidad y el suroccidente con corredores del norte como la Calle 72, el Zoológico y el sector de Viva Barranquilla.',
-  'La Carolina':
-    'Rutas urbanas con fuerte presencia en Villa Carolina, Alameda del Río, Calle 17, Calle 30 y corredores universitarios.',
-  'Expreso Colombia ( Excolcar )':
-    'Operador con amplia cobertura intermunicipal entre Barranquilla, Puerto Colombia y municipios del Atlántico.',
-  Cootragal:
-    'Empresa de transporte intermunicipal que conecta a Barranquilla con municipios del departamento del Atlántico.',
-  Cootransoriente:
-    'Operador intermunicipal con recorridos hacia el oriente del Atlántico (Sabanagrande, Santo Tomás, Palmar de Varela y municipios cercanos).',
-  'Expreso del Atlantico':
-    'Rutas intermunicipales que conectan Barranquilla con diferentes municipios del Atlántico.',
-  Cootransa:
-    'Servicio de transporte intermunicipal en el departamento del Atlántico.',
-  Cootransguajaro:
-    'Rutas intermunicipales entre Barranquilla y municipios del sur y centro del Atlántico.',
+  Sobusa: 'Recorridos clave entre Soledad, Centro, Calle 72, Recreo, Buenavista y Uninorte.',
+  'Alianza Sodis': 'Conecta Soledad y Barranquilla por Cordialidad, Calle 50, Calle 53, Calle 84 y Corredor Universitario.',
+  Coolitoral: 'Cobertura entre Soledad, suroccidente, norte, Buenavista y Corredor Universitario.',
+  'La Carolina': 'Rutas urbanas por Villa Carolina, Alameda del Río, Calle 17, Calle 30 y Corredor Universitario.',
+  Cootrasol: 'Rutas metropolitanas y urbanas que conectan el área metropolitana de Barranquilla.',
+  Coochofal: 'Cubre Soledad 2000, Granabastos, La Central, Boston, Calle 84 y norte de Barranquilla.',
+  Cootrantico: 'Conecta Lucero, Manga, Los Olivos y Caribe Verde con el centro y norte.',
+  Transmecar: 'Rutas metropolitanas entre Soledad, el sur y corredores principales de Barranquilla.',
+  'Transportes Lolaya': 'Conecta la Cordialidad y suroccidente con Calle 72, Zoológico y Viva Barranquilla.',
+  Transmetro: 'Sistema masivo con troncales (S1, R1, B1) y alimentadoras (U30, A9-3, A8-3, A7-3). Abordaje solo en estaciones y paraderos oficiales.',
+  'Expreso Colombia ( Excolcar )': 'Rutas intermunicipales entre Barranquilla, Puerto Colombia y municipios del Atlántico.',
+  Cootragal: 'Transporte intermunicipal entre Barranquilla y municipios del Atlántico.',
+  Cootransoriente: 'Rutas hacia el oriente del Atlántico (Sabanagrande, Santo Tomás, Palmar de Varela y más).',
+  'Expreso del Atlantico': 'Conexiones intermunicipales entre Barranquilla y el Atlántico.',
+  Cootransa: 'Rutas intermunicipales en el departamento del Atlántico.',
+  Cootransguajaro: 'Rutas intermunicipales hacia el sur y centro del Atlántico.',
 };
 
 function getOperatorMeta(opName) {
   const custom = OPERATOR_DISPLAY[opName];
+  const brand = OPERATOR_BRANDS[opName] || { primary: '#FFC21A', stripes: ['#FFC21A', '#1F9D6B', '#3B8BF0'], textDark: '#FFC21A' };
   return {
     name: opName,
     label: custom?.label || opName,
     slug: custom?.slug || slugify(opName),
-    color: OPERATOR_COLORS[opName] || '#FFC21A',
+    color: brand.primary,
+    stripes: brand.stripes,
+    textDark: brand.textDark,
     note: OPERATOR_NOTES[opName] || '',
   };
 }
 
-function cleanBarrio(raw) {
-  return String(raw || '').replace(/\.+$/, '').trim();
+function renderStripeBar(stripes, height = 4) {
+  const list = Array.isArray(stripes) && stripes.length ? stripes : ['#FFC21A', '#1F9D6B', '#3B8BF0'];
+  const segs = list.map((c) => `<span style="background:${escapeHtml(c)};"></span>`).join('');
+  return `<div class="livery-bar" style="height:${height}px;">${segs}</div>`;
 }
 
-function cleanSnippet(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  if (s.length < 210) return s;
-  const cut = s.lastIndexOf(' - ');
-  if (cut > 80) return `${s.slice(0, cut).trim()}…`;
-  return `${s.slice(0, 195).trim()}…`;
+function cleanBarrio(raw) {
+  return String(raw || '').replace(/\.+$/, '').replace(/^Barranquilla:\s*/i, '').replace(/^Soledad:\s*/i, '').trim();
 }
 
 function formatCop(amount) {
@@ -182,6 +188,37 @@ function routeHaystack(r) {
   return normalizeText([r.n, r.c, r.o, r.ori, r.des, r.t, ...(r.b || [])].filter(Boolean).join(' '));
 }
 
+function buildOperatorMetaDescription(g) {
+  if (g.name === 'Transmetro') {
+    return 'Consulta las 40 rutas de Transmetro en Barranquilla y Soledad: troncales S1, R1, B1, alimentadoras U30, A9-3, A8-3, A7-3 y paraderos oficiales.';
+  }
+  const examples = [];
+  let len = 0;
+  for (const r of g.routes) {
+    const label = r.c ? `${r.n} (${r.c})` : r.n;
+    if (examples.length >= 3 || len + label.length > 78) break;
+    examples.push(label);
+    len += label.length + 2;
+  }
+  const listText = examples.length ? `: ${examples.join(', ')} y más.` : '.';
+  return `Rutas de ${g.label} en Barranquilla (${g.count})${listText} Mapa gratis y tarifa al día.`.slice(0, 160);
+}
+
+function buildOperatorDeepLink(opName, routeName = '') {
+  const params = new URLSearchParams();
+  params.set('operador', opName);
+  if (routeName) params.set('q', routeName);
+  return `/?${params.toString()}`;
+}
+
+function buildDestinationDeepLink(d) {
+  const params = new URLSearchParams();
+  params.set('destino', d.destLabel || d.shortName);
+  params.set('dlat', String(d.lat));
+  params.set('dlng', String(d.lng));
+  return `/?${params.toString()}`;
+}
+
 // Agrupar por operador
 const byOperator = new Map();
 for (const r of routes) {
@@ -196,815 +233,944 @@ const operatorGroups = Array.from(byOperator.entries())
     count: list.length,
     intermunicipalCount: list.filter((x) => x.i).length,
     isMasivo: list.some((x) => x.s === 'masivo'),
-  }))
+  }));
+
+const featuredOperatorPages = operatorGroups.filter((g) => g.count >= 3);
+const minorOperators = operatorGroups
+  .filter((g) => g.count < 3)
+  .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'es'));
+
+// Ordenar empresas urbanas famosas primero
+const urbanOperators = featuredOperatorPages
+  .filter((g) => !g.isMasivo && g.intermunicipalCount < g.count)
   .sort((a, b) => {
-    // Priorizar Transmetro, Sobusa, Coolitoral, Alianza Sodis al inicio de vistas destacadas
+    const ia = URBAN_PRIORITY.indexOf(a.name);
+    const ib = URBAN_PRIORITY.indexOf(b.name);
+    const ra = ia === -1 ? 999 : ia;
+    const rb = ib === -1 ? 999 : ib;
+    if (ra !== rb) return ra - rb;
     return b.count - a.count || a.label.localeCompare(b.label, 'es');
   });
 
-const featuredOperatorPages = operatorGroups.filter((g) => g.count >= 3);
-const minorOperators = operatorGroups.filter((g) => g.count < 3);
+const intermunicipalOperators = featuredOperatorPages
+  .filter((g) => !g.isMasivo && g.intermunicipalCount === g.count)
+  .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'es'));
 
-// Guías "Cómo llegar" / "¿Qué bus me sirve?" orientadas a búsquedas reales
+const transmetroGroup = featuredOperatorPages.find((g) => g.isMasivo) || null;
+
+// Guías "Cómo llegar" / "¿Qué bus me sirve?" con coordenadas reales para deep-link al mapa
 const DESTINATION_GUIDES = [
   {
+    group: 'lugares',
     slug: 'centro-barranquilla',
     shortName: 'Centro de Barranquilla',
+    destLabel: 'Centro de Barranquilla',
+    lat: 10.97964,
+    lng: -74.77872,
     title: 'Cómo llegar al Centro de Barranquilla en bus',
-    h1: 'Cómo llegar al Centro de Barranquilla en bus',
-    description:
-      'Descubre qué bus te sirve para llegar al Centro de Barranquilla y Paseo Bolívar. Lista actualizada de rutas urbanas, Transmetro, tarifas y recomendaciones.',
-    intro:
-      'El Centro Histórico de Barranquilla y el corredor de Paseo Bolívar concentran la mayor oferta de transporte público de la ciudad. Tanto rutas urbanas tradicionales como troncales de Transmetro llegan cerca de la Calle 30, Carrera 43, Carrera 46 y Calle 34.',
-    tip:
-      'Para encontrar la parada exacta más cercana a tu ubicación actual, abre el mapa interactivo de RutaQuilla, escribe "Centro de Barranquilla" o "Paseo Bolívar" como destino y compara opciones directas y con transbordo.',
+    h1: 'Cómo llegar al Centro de Barranquilla',
+    description: 'Qué bus te sirve para ir al Centro de Barranquilla y Paseo Bolívar. Rutas urbanas, Transmetro y mapa gratis.',
+    intro: 'Rutas urbanas y buses hacia el Centro Histórico, Paseo Bolívar, Calle 30 y Carrera 43.',
     match: (r) => /\bcentro\b|paseo bolivar|barranquillita|chiquinquira/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué bus me sirve para ir al Centro de Barranquilla?',
-        a: 'Existen decenas de rutas urbanas y troncales de Transmetro que atraviesan el Centro, la Carrera 43, la Carrera 46 y la Calle 30. En esta guía listamos todas las rutas registradas con paso por el sector; para tu dirección exacta usa el planificador GPS de RutaQuilla.',
-      },
-      {
-        q: '¿Cuánto cuesta el pasaje hacia el Centro de Barranquilla?',
-        a: 'La tarifa urbana estándar es de $3.700 COP de lunes a sábado y $3.800 COP domingos y festivos oficiales de Colombia.',
-      },
+      { q: '¿Qué bus me sirve para ir al Centro de Barranquilla?', a: 'Decenas de rutas urbanas y troncales de Transmetro llegan al Centro, Calle 30 y Paseo Bolívar. Toca el botón de arriba para calcular desde tu ubicación.' },
+      { q: '¿Cuánto cuesta el pasaje?', a: 'La tarifa urbana estándar es $3.700 COP de lunes a sábado y $3.800 COP domingos y festivos oficiales.' },
     ],
   },
   {
+    group: 'lugares',
     slug: 'cc-viva',
     shortName: 'C.C. Viva Barranquilla',
+    destLabel: 'C.C. Viva Barranquilla',
+    lat: 11.00915,
+    lng: -74.82082,
     title: 'Qué bus me sirve para ir al C.C. Viva Barranquilla',
-    h1: '¿Qué bus me sirve para ir al C.C. Viva Barranquilla?',
-    description:
-      'Consulta qué rutas de bus y Transmetro te llevan cerca del Centro Comercial Viva Barranquilla (Cra 51B #87-50, Alto Prado). Mapa interactivo gratis y tarifa al día.',
-    intro:
-      'El Centro Comercial Viva Barranquilla está ubicado en la Carrera 51B #87-50, sector de Alto Prado / Buenavista. Varias rutas directas llegan al sector y otras pasan por corredores cercanos como la Carrera 51B, Calle 84, Calle 87 y el eje Buenavista.',
-    tip:
-      'Si tu barrio no tiene ruta directa hasta la puerta de Viva, el planificador de RutaQuilla calcula automáticamente la mejor combinación con un solo transbordo (por ejemplo usando Transmetro o rutas del eje Calle 72 / Carrera 51B / Circunvalar).',
+    h1: '¿Qué bus me sirve para ir a Viva Barranquilla?',
+    description: 'Rutas de buses urbanos y Transmetro cerca del C.C. Viva Barranquilla (Cra 51B #87-50). Calcula tu viaje con destino fijado.',
+    intro: 'Cra 51B #87-50, Alto Prado. Toca abajo para poner solo tu salida y ver tu mejor bus.',
     match: (r) => /\bviva\b|buenavista|cra 51b|carrera 51b|alto prado/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué rutas de bus pasan cerca del C.C. Viva Barranquilla?',
-        a: 'Entre las rutas con referencia directa al sector están Transportes Lolaya B10-2 (Cordialidad - Calle 72 - Zoológico - Viva Éxito), Transmetro A9-3 (Buenavista) y Coolitoral B17 (Makro Circunvalar Buenavista), además de rutas del corredor Alto Prado / Buenavista.',
-      },
-      {
-        q: '¿Qué estación de Transmetro me queda cerca de Viva?',
-        a: 'La ruta alimentadora A9-3 Buenavista conecta la troncal de Transmetro con la zona norte (Buenavista y Alto Prado). Consulta el mapa de RutaQuilla para ver los paraderos exactos y la caminata final.',
-      },
+      { q: '¿Qué buses pasan cerca del C.C. Viva Barranquilla?', a: 'Transportes Lolaya (Cordialidad - Calle 72 - Zoológico - Viva Éxito), Coolitoral (Makro Circunvalar Buenavista) y Transmetro A9-3 Buenavista.' },
+      { q: '¿Cómo llego si no hay ruta directa desde mi barrio?', a: 'Abre el planificador con C.C. Viva ya fijado como destino y RutaQuilla te muestra la opción con 1 transbordo.' },
     ],
   },
   {
+    group: 'barrios',
     slug: 'boston',
     shortName: 'Barrio Boston',
+    destLabel: 'Barrio Boston',
+    lat: 10.98967,
+    lng: -74.7955,
     title: 'Rutas de buses que pasan por Boston en Barranquilla',
-    h1: 'Rutas de buses y Transmetro en el barrio Boston',
-    description:
-      'Consulta las rutas de buses urbanos y Transmetro que pasan por el barrio Boston en Barranquilla. Alianza Sodis, Coochofal, Cootrantico, La Carolina y más.',
-    intro:
-      'El barrio Boston (Localidad Norte - Centro Histórico) cuenta con conectividad hacia el sur, Soledad, la Calle 84, la Carrera 38 y el norte de Barranquilla gracias a múltiples rutas urbanas y rutas alimentadoras de Transmetro.',
-    tip:
-      'Usa el mapa interactivo de RutaQuilla para trazar tu viaje desde o hacia Boston y ver en tiempo real si hay desvíos o tráfico pesado reportados por la comunidad.',
+    h1: 'Rutas de buses en el barrio Boston',
+    description: 'Rutas urbanas de Alianza Sodis, Coochofal, Cootrantico, La Carolina y Transmetro en el barrio Boston.',
+    intro: 'Buses hacia y desde Boston con paso hacia el Centro, Calle 84, Carrera 38 y Soledad.',
     match: (r) => /\bboston\b/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué rutas pasan por el barrio Boston en Barranquilla?',
-        a: 'En RutaQuilla están registradas rutas de Alianza Sodis, Coochofal, Cootrantico, La Carolina, Transoledad y alimentadores de Transmetro como A7-3 (Carrera 38) y A8-3 (Prado) que atienden el entorno de Boston.',
-      },
+      { q: '¿Qué buses pasan por Boston?', a: 'Rutas de Alianza Sodis, Coochofal, Cootrantico, La Carolina, Transoledad y alimentadoras A7-3 y A8-3 de Transmetro.' },
     ],
   },
   {
+    group: 'lugares',
     slug: 'cc-buenavista',
     shortName: 'C.C. Buenavista',
-    title: 'Cómo llegar al C.C. Buenavista en bus — Rutas y Transmetro',
-    h1: 'Cómo llegar al C.C. Buenavista en bus',
-    description:
-      'Rutas de buses urbanos y Transmetro (A9-3) para llegar al Centro Comercial Buenavista y Mallplaza Buenavista en el norte de Barranquilla.',
-    intro:
-      'El sector de Buenavista (Calle 98 #52-115 y Mallplaza en Cra 55 #99-51) es uno de los polos comerciales más visitados del norte de Barranquilla. Aquí reunimos las rutas con cobertura registrada hacia Buenavista.',
-    tip:
-      'Escribe "C.C. Buenavista" o "Mallplaza Buenavista" en el planificador de RutaQuilla para ver el punto exacto de bajada y cuánto caminar.',
+    destLabel: 'C.C. Buenavista',
+    lat: 11.01315,
+    lng: -74.82767,
+    title: 'Cómo llegar al C.C. Buenavista en bus — Rutas',
+    h1: 'Cómo llegar al C.C. Buenavista',
+    description: 'Rutas de Sobusa, Coolitoral y Transmetro para llegar a C.C. Buenavista y Mallplaza en el norte de Barranquilla.',
+    intro: 'Calle 98 #52-115 y Mallplaza Buenavista. Fija tu salida y encuentra el bus más rápido.',
     match: (r) => /buenavista|mallplaza/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué bus de Transmetro llega a Buenavista?',
-        a: 'La ruta alimentadora A9-3 Buenavista de Transmetro conecta con la troncal y atiende el sector de Buenavista.',
-      },
+      { q: '¿Qué buses van a Buenavista?', a: 'Sobusa (Caldas Recreo Buenavista), Coolitoral (Makro Circunvalar Buenavista) y Transmetro A9-3 Buenavista.' },
     ],
   },
   {
+    group: 'lugares',
     slug: 'corredor-universitario',
     shortName: 'Corredor Universitario y Uninorte',
+    destLabel: 'Universidad del Norte',
+    lat: 11.01995,
+    lng: -74.8508,
     title: 'Rutas al Corredor Universitario y Uninorte',
-    h1: 'Qué bus te sirve para ir al Corredor Universitario y Uninorte',
-    description:
-      'Consulta las rutas de buses y Transmetro U30 hacia Universidad del Norte (Uninorte), Uniatlántico, Unilibre y Universidad Sergio Arboleda.',
-    intro:
-      'El Corredor Universitario (Vía Puerto Colombia) reúne a la Universidad del Norte, Universidad del Atlántico, Universidad Libre y Universidad Sergio Arboleda. Aquí tienes las rutas urbanas, metropolitanas y de Transmetro que atienden el sector.',
-    tip:
-      'Activa la capa de paraderos de Transmetro en RutaQuilla si viajas con la ruta U30 para conocer las paradas oficiales a lo largo del Corredor Universitario.',
+    h1: 'Rutas al Corredor Universitario y Uninorte',
+    description: 'Buses urbanos de Sobusa, Coolitoral, Alianza Sodis, La Carolina y Transmetro U30 hacia Uninorte y Uniatlántico.',
+    intro: 'Uninorte, Uniatlántico, Unilibre y Sergio Arboleda sobre la Vía a Puerto Colombia.',
     match: (r) => /corredor universitario|uninorte|universidad del norte|uniatlantico|\bu30\b|universidades/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué ruta de Transmetro va a Uninorte y Uniatlántico?',
-        a: 'La ruta U30 Corredor Universitario de Transmetro recorre la zona de universidades sobre la Vía a Puerto Colombia.',
-      },
-      {
-        q: '¿Qué buses urbanos llegan a la Universidad del Norte?',
-        a: 'Operadores como Sobusa (C14, C16, B18, B18B), Coolitoral (A1, A2), Alianza Sodis (C21B), Cootransnorte (A5) y La Carolina tienen rutas hacia el Corredor Universitario.',
-      },
+      { q: '¿Qué buses urbanos llegan a Uninorte?', a: 'Sobusa (K-54 Uninorte, Granabastos C-72), Coolitoral, Alianza Sodis (Cordialidad - Corredor Universitario), Cootransnorte, La Carolina y Transmetro U30.' },
     ],
   },
   {
+    group: 'lugares',
     slug: 'aeropuerto-cortissoz',
     shortName: 'Aeropuerto Ernesto Cortissoz',
-    title: 'Cómo llegar al Aeropuerto Ernesto Cortissoz en bus — Rutas',
-    h1: 'Cómo llegar al Aeropuerto Ernesto Cortissoz en bus',
-    description:
-      'Rutas de buses urbanos e intermunicipales que pasan cerca o por la vía del Aeropuerto Internacional Ernesto Cortissoz en Soledad / Barranquilla.',
-    intro:
-      'El Aeropuerto Internacional Ernesto Cortissoz se ubica en la autopista al aeropuerto (Soledad). Varias rutas que salen hacia Soledad y municipios del sur y oriente pasan por este corredor vial.',
-    tip:
-      'Algunas rutas marcadas como intermunicipales pueden manejar tarifas diferenciales respecto al pasaje urbano estándar ($3.700 / $3.800 COP). Confirma la ruta en el mapa de RutaQuilla antes de salir.',
+    destLabel: 'Aeropuerto Ernesto Cortissoz',
+    lat: 10.88798,
+    lng: -74.78178,
+    title: 'Cómo llegar al Aeropuerto Ernesto Cortissoz en bus',
+    h1: 'Cómo llegar al Aeropuerto Cortissoz',
+    description: 'Rutas urbanas e intermunicipales por la vía al Aeropuerto Internacional Ernesto Cortissoz en Soledad.',
+    intro: 'Autopista al aeropuerto, Soledad. Revisa rutas con paso directo por este corredor.',
     match: (r) => /aeropuerto|cortissoz/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Hay buses públicos que pasen por el aeropuerto de Barranquilla?',
-        a: 'Sí, existen rutas urbanas e intermunicipales que circulan por la vía al aeropuerto (Calle 30 / Autopista al Aeropuerto). Consulta el listado en esta página y calcula tu trayecto desde tu dirección en RutaQuilla.',
-      },
+      { q: '¿Hay buses públicos hacia el aeropuerto?', a: 'Sí, rutas urbanas e intermunicipales circulan por la Calle 30 / Autopista al Aeropuerto. Verifica si aplica tarifa intermunicipal.' },
     ],
   },
   {
+    group: 'lugares',
     slug: 'terminal-de-transportes',
     shortName: 'Terminal de Transportes',
-    title: 'Cómo llegar a la Terminal de Transportes de Barranquilla en bus',
-    h1: 'Cómo llegar a la Terminal de Transportes de Barranquilla',
-    description:
-      'Consulta qué rutas de buses y Transmetro te llevan a la Terminal de Transportes de Barranquilla (Prolongación Murillo, Soledad).',
-    intro:
-      'La Terminal de Transportes de Barranquilla está ubicada en la Prolongación de la Avenida Murillo, en Soledad. Varias rutas urbanas y del sistema Transmetro conectan la ciudad con este sector.',
-    tip:
-      'Si llevas equipaje, verifica en RutaQuilla las opciones directas con menor caminata desde tu punto de partida hasta la entrada principal.',
+    destLabel: 'Terminal de Transportes',
+    lat: 10.90946,
+    lng: -74.79426,
+    title: 'Cómo llegar a la Terminal de Transportes en bus',
+    h1: 'Cómo llegar a la Terminal de Transportes',
+    description: 'Rutas de buses urbanos y Transmetro hacia la Terminal de Transportes de Barranquilla (Prolongación Murillo).',
+    intro: 'Prolongación Murillo, Soledad. Encuentra la opción con menor caminata.',
     match: (r) => /\bterminal\b/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué bus me lleva a la Terminal de Transportes de Barranquilla?',
-        a: 'Diferentes rutas urbanas de Soledad y Barranquilla, así como rutas de Transmetro por la troncal Murillo, operan en el entorno de la Terminal. Revisa las rutas listadas abajo y calcula tu viaje paso a paso.',
-      },
+      { q: '¿Qué bus llega a la Terminal?', a: 'Rutas urbanas de Soledad y Barranquilla y rutas por la troncal Murillo pasan cerca de la Terminal.' },
     ],
   },
   {
+    group: 'lugares',
     slug: 'estadio-metropolitano',
     shortName: 'Estadio Metropolitano',
-    title: 'Cómo llegar al Estadio Metropolitano en bus y Transmetro',
-    h1: 'Cómo llegar al Estadio Metropolitano Roberto Meléndez en bus',
-    description:
-      'Rutas de buses urbanos y estaciones de Transmetro para llegar al Estadio Metropolitano en la Avenida Murillo con Circunvalar, Barranquilla.',
-    intro:
-      'El Estadio Metropolitano Roberto Meléndez está situado en la intersección de la Avenida Murillo (Calle 45) con la Avenida Circunvalar. En días de partido o eventos masivos, conviene revisar también los reportes ciudadanos en RutaQuilla por posibles desvíos.',
-    tip:
-      'La estación Joaquín Barrios Polo / Estadio Metropolitano de Transmetro se encuentra sobre la troncal Murillo, muy cerca del estadio.',
+    destLabel: 'Estadio Metropolitano',
+    lat: 10.92695,
+    lng: -74.80051,
+    title: 'Cómo llegar al Estadio Metropolitano en bus',
+    h1: 'Cómo llegar al Estadio Metropolitano',
+    description: 'Rutas de buses urbanos y estación Joaquín Barrios Polo de Transmetro hacia el Estadio Metropolitano.',
+    intro: 'Av. Murillo con Circunvalar. Calcula tu viaje y evita desvíos en días de partido.',
     match: (r) => /metropolitano|estadio/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué estación de Transmetro queda cerca del Estadio Metropolitano?',
-        a: 'La estación Joaquín Barrios Polo / Estadio Metropolitano está ubicada sobre la Troncal Murillo con Carrera 1H.',
-      },
+      { q: '¿Qué estación de Transmetro queda cerca?', a: 'Joaquín Barrios Polo / Estadio Metropolitano sobre la troncal Murillo.' },
     ],
   },
   {
+    group: 'lugares',
     slug: 'gran-malecon',
     shortName: 'Gran Malecón del Río',
-    title: 'Cómo llegar al Gran Malecón del Río en bus — Rutas y Transmetro',
-    h1: 'Cómo llegar al Gran Malecón del Río en bus',
-    description:
-      'Consulta qué bus o ruta de Transmetro te sirve para ir al Gran Malecón del Río y Caimán del Río en Barranquilla.',
-    intro:
-      'El Gran Malecón del Río (Avenida del Río, junto al río Magdalena) es uno de los principales espacios turísticos y gastronómicos de Barranquilla, con acceso desde la Vía 40 y la ruta de Transmetro Gran Malecón.',
-    tip:
-      'Busca "Gran Malecón del Río" o "Caimán del Río" en el planificador de RutaQuilla para revisar la caminata desde la parada más cercana.',
+    destLabel: 'Gran Malecón del Río',
+    lat: 11.02155,
+    lng: -74.79442,
+    title: 'Cómo llegar al Gran Malecón del Río en bus',
+    h1: 'Cómo llegar al Gran Malecón del Río',
+    description: 'Rutas de buses y Transmetro hacia el Gran Malecón del Río, Caimán del Río y Puerta de Oro.',
+    intro: 'Avenida del Río y Vía 40. Revisa las rutas con acceso más cercano.',
     match: (r) => /malec[oó]?n|caiman del rio|puerta de oro/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Existe una ruta de Transmetro al Gran Malecón del Río?',
-        a: 'Sí, Transmetro cuenta con servicio hacia el Gran Malecón del Río con paradas señalizadas. Revisa los detalles en el mapa interactivo de RutaQuilla.',
-      },
+      { q: '¿Qué bus va al Gran Malecón?', a: 'Rutas del eje Vía 40 y la ruta de Transmetro Gran Malecón.' },
     ],
   },
   {
+    group: 'barrios',
     slug: 'el-prado',
     shortName: 'El Prado y Alto Prado',
-    title: 'Rutas de buses en El Prado y Alto Prado — Barranquilla',
-    h1: 'Rutas de buses y Transmetro en El Prado y Alto Prado',
-    description:
-      'Lista de rutas de buses urbanos y Transmetro con paso por El Prado, Alto Prado, Calle 53, Calle 72 y Carrera 54 en Barranquilla.',
-    intro:
-      'El Prado y Alto Prado son ejes históricos y empresariales de Barranquilla con una alta concentración de rutas urbanas y rutas alimentadoras de Transmetro hacia todos los puntos del área metropolitana.',
-    tip:
-      'Filtra por tu operador favorito o busca tu dirección exacta dentro del mapa interactivo de RutaQuilla.',
+    destLabel: 'Barrio El Prado',
+    lat: 10.9978,
+    lng: -74.79687,
+    title: 'Rutas de buses en El Prado y Alto Prado',
+    h1: 'Rutas de buses en El Prado y Alto Prado',
+    description: 'Más de 40 rutas urbanas y alimentadoras con paso por El Prado, Alto Prado, Calle 53 y Calle 72.',
+    intro: 'Ejes empresariales y residenciales con amplia conexión hacia toda la ciudad.',
     match: (r) => /\bprado\b/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué rutas de bus pasan por El Prado en Barranquilla?',
-        a: 'Más de 40 rutas urbanas y alimentadoras de Transmetro (como A8-3 Prado) cubren sectores de El Prado y Alto Prado.',
-      },
+      { q: '¿Qué buses pasan por El Prado?', a: 'Sobusa, Alianza Sodis, Coolitoral, Coochofal y Transmetro A8-3 Prado cubren el sector.' },
     ],
   },
   {
+    group: 'lugares',
     slug: 'barranquillita',
     shortName: 'Barranquillita',
-    title: 'Rutas de buses y Transmetro hacia Barranquillita',
-    h1: 'Cómo llegar a Barranquillita en bus y Transmetro',
-    description:
-      'Consulta las rutas troncales de Transmetro (B1, B2, B10) y buses urbanos que llegan al sector comercial de Barranquillita en Barranquilla.',
-    intro:
-      'Barranquillita es un importante sector comercial en el centro de Barranquilla y sirve además como punto terminal de varias rutas troncales de Transmetro (B1, B2 y B10).',
-    tip:
-      'Activa la capa "Paraderos TM" en RutaQuilla para consultar la ubicación exacta de cada paradero en Barranquillita.',
+    destLabel: 'Barranquillita',
+    lat: 10.98139,
+    lng: -74.77262,
+    title: 'Rutas de buses hacia Barranquillita',
+    h1: 'Cómo llegar a Barranquillita',
+    description: 'Rutas de buses urbanos y troncales B1, B2 y B10 hacia el sector comercial de Barranquillita.',
+    intro: 'Zona comercial del centro y punto terminal de troncales B1, B2 y B10.',
     match: (r) => /barranquillita/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué rutas de Transmetro llegan a Barranquillita?',
-        a: 'Las troncales B1, B2 y B10 tienen destino y origen en el sector de Barranquillita.',
-      },
+      { q: '¿Qué rutas llegan a Barranquillita?', a: 'Buses urbanos del centro y las troncales B1, B2 y B10 de Transmetro.' },
     ],
   },
   {
+    group: 'municipios',
     slug: 'soledad',
     shortName: 'Soledad',
-    title: 'Rutas de buses de Soledad a Barranquilla — Horarios y Transmetro',
-    h1: 'Rutas de buses entre Soledad y Barranquilla',
-    description:
-      'Consulta las rutas de buses urbanos, Transmetro (Portal de Soledad) y operadores que conectan Soledad 2000, Hipódromo, La Central y Los Robles con Barranquilla.',
-    intro:
-      'Soledad y Barranquilla conforman un área metropolitana altamente conectada por decenas de rutas de buses colectivos y por la troncal Murillo de Transmetro con origen en el Portal de Soledad.',
-    tip:
-      'Indica tu barrio de salida (Soledad 2000, Los Robles, Hipódromo, Villa Katanga, La Central) en el planificador de RutaQuilla para ver rutas directas o con transbordo en Transmetro.',
+    destLabel: 'Soledad, Atlántico',
+    lat: 10.91328,
+    lng: -74.77901,
+    title: 'Rutas de buses de Soledad a Barranquilla',
+    h1: 'Rutas entre Soledad y Barranquilla',
+    description: 'Buses urbanos de Sobusa, Sodis, Coolitoral, Coochofal, Transmecar y Transmetro entre Soledad y Barranquilla.',
+    intro: 'Soledad 2000, Hipódromo, La Central, Los Robles y Portal de Soledad.',
     match: (r) => /soledad|granabastos|hipodromo|manuela beltran|villa katanga|villa sol|los robles/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Cuánto cuesta el pasaje de bus entre Soledad y Barranquilla?',
-        a: 'Las rutas urbanas metropolitanas estándar manejan la tarifa de $3.700 COP de lunes a sábado y $3.800 COP domingos y festivos oficiales de Colombia.',
-      },
+      { q: '¿Cuánto cuesta el pasaje Soledad – Barranquilla?', a: '$3.700 COP lunes a sábado y $3.800 COP domingos y festivos en rutas urbanas estándar.' },
     ],
   },
   {
+    group: 'municipios',
     slug: 'puerto-colombia',
     shortName: 'Puerto Colombia',
+    destLabel: 'Puerto Colombia',
+    lat: 10.98913,
+    lng: -74.95541,
     title: 'Rutas de buses de Barranquilla a Puerto Colombia',
-    h1: 'Cómo llegar a Puerto Colombia desde Barranquilla en bus',
-    description:
-      'Consulta las rutas de buses y operadores (como Excolcar y rutas del Corredor Universitario) que conectan Barranquilla con Puerto Colombia.',
-    intro:
-      'Para viajar entre Barranquilla y Puerto Colombia existen rutas intermunicipales y metropolitanas que transitan por el Corredor Universitario y la vía costera hacia el casco urbano y el muelle.',
-    tip:
-      'Las rutas intermunicipales pueden aplicar tarifas diferenciales según la distancia recorrida. Revisa los detalles en el mapa interactivo de RutaQuilla.',
+    h1: 'Cómo llegar a Puerto Colombia en bus',
+    description: 'Rutas de Excolcar y buses metropolitanos desde Barranquilla hasta Puerto Colombia y el muelle.',
+    intro: 'Corredor Universitario y vía costera hacia el casco urbano y muelle.',
     match: (r) => /puerto colombia|muelle/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué buses salen de Barranquilla hacia Puerto Colombia?',
-        a: 'Operadores intermunicipales como Expreso Colombia (Excolcar) y otras rutas registradas en RutaQuilla conectan Barranquilla con Puerto Colombia.',
-      },
+      { q: '¿Qué buses van a Puerto Colombia?', a: 'Principalmente rutas intermunicipales de Expreso Colombia (Excolcar) y rutas del corredor costero.' },
     ],
   },
-  // ---- Municipios del Atlántico ----
   {
     group: 'municipios',
     slug: 'malambo',
     shortName: 'Malambo',
+    destLabel: 'Malambo, Atlántico',
+    lat: 10.8595,
+    lng: -74.7739,
     title: 'Rutas de buses de Barranquilla a Malambo | RutaQuilla',
-    h1: 'Rutas de buses entre Barranquilla y Malambo',
-    description:
-      'Consulta qué buses conectan Barranquilla y Soledad con Malambo. Rutas metropolitanas e intermunicipales registradas en RutaQuilla.',
-    intro:
-      'Malambo se conecta con Barranquilla y Soledad principalmente a través del corredor de la Calle 30 / Vía Oriental y rutas intermunicipales y metropolitanas.',
-    tip:
-      'Revisa el tipo de servicio (urbano vs. intermunicipal) porque algunas rutas hacia Malambo pueden aplicar tarifas diferenciales según la distancia.',
+    h1: 'Rutas entre Barranquilla y Malambo',
+    description: 'Qué buses conectan Barranquilla y Soledad con Malambo por la Calle 30 y Vía Oriental.',
+    intro: 'Rutas metropolitanas e intermunicipales por la Calle 30 / Vía Oriental.',
     match: (r) => /malambo/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué rutas de bus van de Barranquilla a Malambo?',
-        a: 'En RutaQuilla encontrarás las rutas registradas hacia Malambo junto con sus barrios de paso y empresa operadora. Para tu punto exacto de salida, usa el planificador del mapa.',
-      },
+      { q: '¿Qué rutas van a Malambo?', a: 'Consulta abajo las empresas registradas y calcula desde tu barrio en el mapa.' },
     ],
   },
   {
     group: 'municipios',
     slug: 'galapa',
     shortName: 'Galapa',
+    destLabel: 'Galapa, Atlántico',
+    lat: 10.89718,
+    lng: -74.88659,
     title: 'Rutas de buses de Barranquilla a Galapa | RutaQuilla',
-    h1: 'Rutas de buses entre Barranquilla y Galapa',
-    description:
-      'Consulta qué rutas de buses conectan Barranquilla con Galapa por la Cordialidad y vías metropolitanas.',
-    intro:
-      'Galapa está comunicado con Barranquilla a través del eje de la Avenida Cordialidad y rutas de empresas metropolitanas e intermunicipales.',
-    tip:
-      'Usa el mapa interactivo de RutaQuilla para confirmar qué ruta te queda más cerca de tu barrio en Barranquilla o Soledad.',
+    h1: 'Rutas entre Barranquilla y Galapa',
+    description: 'Rutas de buses que conectan Barranquilla con Galapa por la Avenida Cordialidad.',
+    intro: 'Eje Cordialidad entre Barranquilla, Soledad y Galapa.',
     match: (r) => /galapa/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué bus me lleva de Barranquilla a Galapa?',
-        a: 'Varias rutas metropolitanas e intermunicipales circulan entre Barranquilla y Galapa por la Cordialidad. Revisa la lista completa abajo.',
-      },
+      { q: '¿Qué bus va a Galapa?', a: 'Rutas metropolitanas e intermunicipales por la Cordialidad.' },
     ],
   },
   {
     group: 'municipios',
     slug: 'baranoa',
     shortName: 'Baranoa',
+    destLabel: 'Baranoa, Atlántico',
+    lat: 10.7941,
+    lng: -74.9164,
     title: 'Rutas de buses de Barranquilla a Baranoa | RutaQuilla',
-    h1: 'Rutas de buses entre Barranquilla y Baranoa',
-    description:
-      'Consulta las rutas intermunicipales y empresas de buses que viajan de Barranquilla a Baranoa, Atlántico.',
-    intro:
-      'Baranoa es uno de los municipios más transitados del centro del Atlántico y cuenta con rutas intermunicipales desde Barranquilla.',
-    tip:
-      'Las rutas intermunicipales manejan tarifas según el destino. Verifica el operador y su recorrido en el mapa de RutaQuilla antes de salir.',
+    h1: 'Rutas entre Barranquilla y Baranoa',
+    description: 'Empresas y rutas intermunicipales entre Barranquilla y Baranoa, Atlántico.',
+    intro: 'Conexiones intermunicipales hacia el centro del departamento del Atlántico.',
     match: (r) => /baranoa/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué empresas de buses cubren Barranquilla – Baranoa?',
-        a: 'Aquí se listan todas las rutas intermunicipales registradas en RutaQuilla que pasan o llegan a Baranoa.',
-      },
+      { q: '¿Qué empresas cubren Barranquilla – Baranoa?', a: 'Revisa el listado actualizado abajo con operadores intermunicipales.' },
     ],
   },
   {
     group: 'municipios',
     slug: 'sabanalarga',
     shortName: 'Sabanalarga',
+    destLabel: 'Sabanalarga, Atlántico',
+    lat: 10.6296,
+    lng: -74.9206,
     title: 'Rutas de buses de Barranquilla a Sabanalarga | RutaQuilla',
-    h1: 'Rutas de buses entre Barranquilla y Sabanalarga',
-    description:
-      'Consulta las rutas intermunicipales que conectan Barranquilla con Sabanalarga, Atlántico. Empresas y recorridos.',
-    intro:
-      'Para viajar entre Barranquilla y Sabanalarga existen rutas intermunicipales que circulan por la Cordialidad y corredores del departamento del Atlántico.',
-    tip:
-      'Confirma el punto de abordaje y si la ruta realiza paradas intermedias (Galapa, Baranoa) en el mapa interactivo de RutaQuilla.',
+    h1: 'Rutas entre Barranquilla y Sabanalarga',
+    description: 'Rutas intermunicipales entre Barranquilla y Sabanalarga por la Cordialidad.',
+    intro: 'Buses intermunicipales con paradas en Galapa y Baranoa.',
     match: (r) => /sabanalarga/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué buses van de Barranquilla a Sabanalarga?',
-        a: 'Consulta el listado actualizado abajo con las empresas intermunicipales registradas en RutaQuilla hacia Sabanalarga.',
-      },
+      { q: '¿Qué buses van a Sabanalarga?', a: 'Operadores intermunicipales del Atlántico listados abajo.' },
     ],
   },
   {
     group: 'municipios',
     slug: 'tubara',
     shortName: 'Tubará',
+    destLabel: 'Tubará, Atlántico',
+    lat: 10.87512,
+    lng: -74.97637,
     title: 'Rutas de buses de Barranquilla a Tubará | RutaQuilla',
-    h1: 'Rutas de buses entre Barranquilla y Tubará',
-    description:
-      'Rutas intermunicipales y operadores que conectan Barranquilla con Tubará en el departamento del Atlántico.',
-    intro:
-      'Tubará cuenta con rutas intermunicipales que conectan el municipio con Barranquilla y la zona costera del Atlántico.',
-    tip:
-      'Las rutas intermunicipales pueden tener tarifas y frecuencias distintas a las rutas urbanas de Barranquilla.',
+    h1: 'Rutas entre Barranquilla y Tubará',
+    description: 'Rutas intermunicipales y empresas que conectan Barranquilla con Tubará.',
+    intro: 'Corredor costero del Atlántico hacia Tubará y sus corregimientos.',
     match: (r) => /tubara/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué buses cubren la ruta Barranquilla – Tubará?',
-        a: 'Revisa las rutas intermunicipales registradas en RutaQuilla para viajar hacia Tubará.',
-      },
+      { q: '¿Qué buses cubren Tubará?', a: 'Rutas intermunicipales registradas abajo.' },
     ],
   },
   {
     group: 'municipios',
     slug: 'juan-de-acosta',
     shortName: 'Juan de Acosta',
+    destLabel: 'Juan de Acosta, Atlántico',
+    lat: 10.8295,
+    lng: -75.0354,
     title: 'Rutas de buses de Barranquilla a Juan de Acosta',
-    h1: 'Rutas de buses entre Barranquilla y Juan de Acosta',
-    description:
-      'Consulta las empresas y rutas intermunicipales que conectan Barranquilla con Juan de Acosta, Atlántico.',
-    intro:
-      'Las rutas intermunicipales entre Barranquilla y Juan de Acosta atienden el corredor occidental del Atlántico hacia las playas y corregimientos cercanos.',
-    tip:
-      'Abre el mapa interactivo de RutaQuilla para ubicar el recorrido completo desde tu sector en Barranquilla.',
+    h1: 'Rutas entre Barranquilla y Juan de Acosta',
+    description: 'Empresas y rutas intermunicipales entre Barranquilla y Juan de Acosta.',
+    intro: 'Corredor occidental hacia las playas y corregimientos cercanos.',
     match: (r) => /juan de acosta/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué bus sale de Barranquilla hacia Juan de Acosta?',
-        a: 'En esta guía encuentras las rutas intermunicipales activas en RutaQuilla que incluyen Juan de Acosta en su recorrido.',
-      },
+      { q: '¿Qué bus sale hacia Juan de Acosta?', a: 'Consulta abajo las rutas intermunicipales activas.' },
     ],
   },
-  // ---- Corredores viales ----
   {
     group: 'corredores',
     slug: 'circunvalar',
     shortName: 'Avenida Circunvalar',
+    destLabel: 'Avenida Circunvalar',
+    lat: 10.9949,
+    lng: -74.84394,
     title: 'Rutas de buses por la Avenida Circunvalar | RutaQuilla',
-    h1: 'Rutas de buses que pasan por la Avenida Circunvalar',
-    description:
-      'Consulta qué buses urbanos y rutas pasan por la Avenida Circunvalar en Barranquilla y Soledad. Barrios y operadores.',
-    intro:
-      'La Avenida Circunvalar es uno de los ejes viales más largos del área metropolitana de Barranquilla y conecta barrios del sur, occidente y norte como Ciudadela, Alameda del Río, Makro y Buenavista.',
-    tip:
-      'Para saber en qué tramo exacto de la Circunvalar pasa cada bus, consulta el trazado interactivo en RutaQuilla.',
+    h1: 'Rutas por la Avenida Circunvalar',
+    description: 'Qué buses urbanos pasan por la Avenida Circunvalar en Barranquilla y Soledad.',
+    intro: 'Conecta Ciudadela, Alameda del Río, Makro y Buenavista de sur a norte.',
     match: (r) => /circunvalar/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué rutas de bus pasan por la Circunvalar en Barranquilla?',
-        a: 'Decenas de rutas de operadores como Coolitoral, Alianza Sodis, Sobusa, Coochofal y Transmetro recorren tramos de la Avenida Circunvalar.',
-      },
+      { q: '¿Qué buses pasan por la Circunvalar?', a: 'Coolitoral, Alianza Sodis, Sobusa, Coochofal y otros operadores cubren distintos tramos.' },
     ],
   },
   {
     group: 'corredores',
     slug: 'murillo',
     shortName: 'Avenida Murillo (Calle 45)',
-    title: 'Rutas de buses y Transmetro por la Avenida Murillo',
-    h1: 'Rutas de buses y Transmetro en la Avenida Murillo (Calle 45)',
-    description:
-      'Descubre qué rutas urbanas y troncales de Transmetro recorren la Avenida Murillo (Calle 45) en Barranquilla y Soledad.',
-    intro:
-      'La Avenida Murillo (Calle 45) alberga la principal troncal de Transmetro entre el Portal de Soledad y el Centro, además de decenas de rutas urbanas de Barranquilla.',
-    tip:
-      'En Transmetro recuerda abordar solo en estaciones y paraderos oficiales; los transbordos internos cubren el mismo pasaje.',
+    destLabel: 'Avenida Murillo (Calle 45)',
+    lat: 10.96043,
+    lng: -74.79356,
+    title: 'Rutas de buses por la Avenida Murillo',
+    h1: 'Rutas por la Avenida Murillo (Calle 45)',
+    description: 'Buses urbanos y troncales de Transmetro que recorren la Avenida Murillo en Barranquilla y Soledad.',
+    intro: 'Principal eje oriente-occidente entre Portal de Soledad y el Centro.',
     match: (r) => /murillo/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué buses pasan por Murillo en Barranquilla?',
-        a: 'Además de las rutas troncales de Transmetro (S1, S2, S10, S20, S40, B1, B2), numerosas rutas urbanas circulan por tramos de la Avenida Murillo.',
-      },
+      { q: '¿Qué buses pasan por Murillo?', a: 'Múltiples rutas urbanas y las troncales de Transmetro sobre la Calle 45.' },
     ],
   },
   {
     group: 'corredores',
     slug: 'calle-84',
     shortName: 'Calle 84',
-    title: 'Rutas de buses por la Calle 84 en Barranquilla | RutaQuilla',
-    h1: 'Rutas de buses que pasan por la Calle 84',
-    description:
-      'Consulta qué buses urbanos y rutas llegan o cruzan la Calle 84 en el norte de Barranquilla. Operadores y barrios.',
-    intro:
-      'La Calle 84 es un corredor comercial y residencial clave del norte de Barranquilla, conectado con Soledad, el centro y el suroccidente mediante varias empresas urbanas.',
-    tip:
-      'Usa el planificador de RutaQuilla para encontrar la combinación más rápida según tu dirección exacta sobre la Calle 84.',
+    destLabel: 'Calle 84, Barranquilla',
+    lat: 11.00472,
+    lng: -74.80744,
+    title: 'Rutas de buses por la Calle 84 en Barranquilla',
+    h1: 'Rutas por la Calle 84',
+    description: 'Qué buses urbanos de Alianza Sodis, Coochofal y Coolitoral pasan por la Calle 84.',
+    intro: 'Corredor comercial clave del norte conectado con Soledad y el centro.',
     match: (r) => /calle 84|c-84/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué buses pasan por la Calle 84 en Barranquilla?',
-        a: 'Alianza Sodis, Coochofal, Coolitoral y otros operadores urbanos atienden distintos tramos de la Calle 84. Consulta el listado completo abajo.',
-      },
+      { q: '¿Qué buses pasan por la Calle 84?', a: 'Alianza Sodis, Coochofal, Coolitoral y otras empresas urbanas.' },
     ],
   },
   {
     group: 'corredores',
     slug: 'calle-72',
     shortName: 'Calle 72',
-    title: 'Rutas de buses por la Calle 72 en Barranquilla | RutaQuilla',
-    h1: 'Rutas de buses que pasan por la Calle 72',
-    description:
-      'Consulta qué rutas de buses urbanos y Transmetro pasan por la Calle 72 (Av. Kennedy), Estadio Romelio Martínez y Zoológico.',
-    intro:
-      'La Calle 72 atraviesa puntos clave de Barranquilla como el Estadio Romelio Martínez, la estación Joe Arroyo de Transmetro (Calle 74 / Cra 46) y zonas comerciales hacia el norte y suroccidente.',
-    tip:
-      'Desde la estación Joe Arroyo puedes combinar Transmetro con rutas alimentadoras y buses urbanos del eje de la Calle 72.',
+    destLabel: 'Calle 72, Barranquilla',
+    lat: 10.99382,
+    lng: -74.80706,
+    title: 'Rutas de buses por la Calle 72 en Barranquilla',
+    h1: 'Rutas por la Calle 72',
+    description: 'Rutas urbanas de Sobusa, Lolaya y Coolitoral por la Calle 72, Romelio Martínez y Zoológico.',
+    intro: 'Eje comercial hacia el estadio Romelio Martínez, Zoológico y estación Joe Arroyo.',
     match: (r) => /calle 72|c-72/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué buses pasan por la Calle 72 en Barranquilla?',
-        a: 'Sobusa, Transportes Lolaya, Coolitoral y otras rutas urbanas recorren distintos tramos de la Calle 72.',
-      },
+      { q: '¿Qué buses pasan por la Calle 72?', a: 'Sobusa, Transportes Lolaya, Coolitoral y otras rutas urbanas.' },
     ],
   },
   {
     group: 'corredores',
     slug: 'via-40',
     shortName: 'Vía 40',
-    title: 'Rutas de buses por la Vía 40 en Barranquilla | RutaQuilla',
-    h1: 'Rutas de buses que pasan por la Vía 40',
-    description:
-      'Consulta qué buses urbanos llegan a la Vía 40, Puerta de Oro, Las Flores y zonas industriales de Barranquilla.',
-    intro:
-      'La Vía 40 conecta el centro con la zona industrial, Puerta de Oro, el Gran Malecón y el barrio Las Flores. Varias rutas urbanas e intermunicipales cubren este corredor.',
-    tip:
-      'Si vas a un evento en Puerta de Oro o al Gran Malecón, revisa en RutaQuilla los reportes ciudadanos por posibles desvíos.',
+    destLabel: 'Vía 40, Barranquilla',
+    lat: 11.02372,
+    lng: -74.79984,
+    title: 'Rutas de buses por la Vía 40 en Barranquilla',
+    h1: 'Rutas por la Vía 40',
+    description: 'Buses urbanos hacia la Vía 40, Puerta de Oro, Las Flores y zonas industriales.',
+    intro: 'Conecta el centro con la zona industrial, Puerta de Oro y Las Flores.',
     match: (r) => /via 40/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué rutas de bus pasan por la Vía 40 en Barranquilla?',
-        a: 'Aquí encuentras las rutas activas registradas en RutaQuilla con paso por la Vía 40 y sectores aledaños.',
-      },
+      { q: '¿Qué buses pasan por la Vía 40?', a: 'Consulta abajo las rutas urbanas e intermunicipales registradas.' },
     ],
   },
-  // ---- Barrios ----
   {
     group: 'barrios',
     slug: 'ciudadela-20-de-julio',
     shortName: 'Ciudadela 20 de Julio',
-    title: 'Rutas de buses en Ciudadela 20 de Julio | RutaQuilla',
-    h1: 'Rutas de buses y Transmetro en Ciudadela 20 de Julio',
-    description:
-      'Consulta qué buses y rutas alimentadoras de Transmetro salen y pasan por Ciudadela 20 de Julio en Barranquilla.',
-    intro:
-      'Ciudadela 20 de Julio cuenta con amplia conectividad hacia el centro, norte, Calle 72, Calle 84 y Soledad mediante rutas urbanas y alimentadores de Transmetro.',
-    tip:
-      'Usa el mapa interactivo de RutaQuilla para ver el punto de abordaje más cercano dentro de Ciudadela.',
+    destLabel: 'Ciudadela 20 de Julio',
+    lat: 10.92845,
+    lng: -74.80582,
+    title: 'Rutas de buses en Ciudadela 20 de Julio',
+    h1: 'Rutas en Ciudadela 20 de Julio',
+    description: 'Buses urbanos y alimentadores de Transmetro desde Ciudadela 20 de Julio.',
+    intro: 'Conexión hacia el centro, Calle 72, Calle 84, norte y Soledad.',
     match: (r) => /ciudadela/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué ruta de Transmetro atiende Ciudadela 20 de Julio?',
-        a: 'Transmetro dispone de rutas alimentadoras como A6-6 Ciudadela y A3-5 Ciudadela Metropolitana que conectan con la troncal.',
-      },
+      { q: '¿Qué buses salen de Ciudadela 20 de Julio?', a: 'Rutas urbanas de varias empresas y alimentadores A6-6 y A3-5 de Transmetro.' },
     ],
   },
   {
     group: 'barrios',
     slug: 'soledad-2000',
     shortName: 'Soledad 2000',
+    destLabel: 'Soledad 2000',
+    lat: 10.90668,
+    lng: -74.78552,
     title: 'Rutas de buses en Soledad 2000 hacia Barranquilla',
-    h1: 'Rutas de buses y Transmetro en Soledad 2000',
-    description:
-      'Consulta qué buses urbanos y rutas de Transmetro (A3-2) salen de Soledad 2000 hacia Barranquilla.',
-    intro:
-      'Soledad 2000 es uno de los sectores residenciales más grandes del área metropolitana y dispone de múltiples rutas hacia el centro, norte y Calle 84 de Barranquilla.',
-    tip:
-      'Puedes revisar el trazado exacto de ida y regreso en el mapa interactivo de RutaQuilla.',
+    h1: 'Rutas en Soledad 2000',
+    description: 'Buses urbanos de Coochofal, Sobusa y otras empresas desde Soledad 2000 a Barranquilla.',
+    intro: 'Rutas directas hacia el centro, norte y Calle 84.',
     match: (r) => /soledad 2000/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué ruta de Transmetro pasa por Soledad 2000?',
-        a: 'La ruta alimentadora A3-2 Soledad 2000 conecta el sector con la troncal de Transmetro en Soledad.',
-      },
+      { q: '¿Qué buses pasan por Soledad 2000?', a: 'Rutas urbanas de Coochofal, Sobusa y otros operadores, más alimentador A3-2.' },
     ],
   },
   {
     group: 'barrios',
     slug: 'las-flores',
     shortName: 'Barrio Las Flores',
-    title: 'Rutas de buses en el barrio Las Flores | RutaQuilla',
-    h1: 'Rutas de buses en el barrio Las Flores, Barranquilla',
-    description:
-      'Consulta qué rutas de buses llegan al barrio Las Flores, Ventana al Mundo y vía al Ecoparque Mallorquín en Barranquilla.',
-    intro:
-      'El barrio Las Flores se encuentra en el extremo norte de la Vía 40, cerca de la Ventana al Mundo y el acceso al Ecoparque Ciénaga de Mallorquín.',
-    tip:
-      'Revisa en RutaQuilla las opciones directas y con transbordo desde tu ubicación hasta Las Flores.',
+    destLabel: 'Barrio Las Flores',
+    lat: 11.04154,
+    lng: -74.82663,
+    title: 'Rutas de buses en el barrio Las Flores',
+    h1: 'Rutas en el barrio Las Flores',
+    description: 'Buses urbanos hacia Las Flores, Ventana al Mundo y vía al Ecoparque Mallorquín.',
+    intro: 'Extremo norte de la Vía 40, junto a Ventana al Mundo.',
     match: (r) => /las flores/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué bus me sirve para ir a Las Flores en Barranquilla?',
-        a: 'En el listado de abajo encuentras las rutas urbanas registradas en RutaQuilla con cobertura en Las Flores.',
-      },
+      { q: '¿Qué bus llega a Las Flores?', a: 'Consulta abajo las rutas urbanas registradas con cobertura en Las Flores.' },
     ],
   },
   {
     group: 'barrios',
     slug: 'caribe-verde',
     shortName: 'Caribe Verde',
+    destLabel: 'Caribe Verde',
+    lat: 10.95841,
+    lng: -74.85128,
     title: 'Rutas de buses en Caribe Verde | RutaQuilla',
-    h1: 'Rutas de buses que pasan por Caribe Verde, Barranquilla',
-    description:
-      'Consulta qué buses urbanos conectan Caribe Verde y Villas de San Pablo con el centro, norte y suroccidente de Barranquilla.',
-    intro:
-      'Caribe Verde (Localidad Suroccidente) dispone de rutas urbanas que enlazan el sector con la Avenida Circunvalar, la Cordialidad y distintos puntos de la ciudad.',
-    tip:
-      'Si tu destino está lejos, el planificador de RutaQuilla calcula opciones con transbordo en un solo paso.',
+    h1: 'Rutas en Caribe Verde',
+    description: 'Buses urbanos que conectan Caribe Verde y Villas de San Pablo con el centro y norte.',
+    intro: 'Enlace con la Circunvalar, la Cordialidad y distintos sectores de Barranquilla.',
     match: (r) => /caribe verde/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué buses salen de Caribe Verde en Barranquilla?',
-        a: 'Revisa las rutas activas de empresas urbanas registradas en RutaQuilla que atienden el sector de Caribe Verde.',
-      },
+      { q: '¿Qué buses salen de Caribe Verde?', a: 'Rutas urbanas registradas abajo; usa el planificador para opciones con transbordo.' },
     ],
   },
   {
     group: 'barrios',
     slug: 'villa-carolina',
     shortName: 'Villa Carolina',
+    destLabel: 'Barrio Villa Carolina',
+    lat: 11.0226,
+    lng: -74.81592,
     title: 'Rutas de buses en Villa Carolina | RutaQuilla',
-    h1: 'Rutas de buses que pasan por Villa Carolina, Barranquilla',
-    description:
-      'Consulta qué buses urbanos conectan Villa Carolina con el centro, Calle 30, Calle 17 y el Corredor Universitario.',
-    intro:
-      'Villa Carolina (Localidad Riomar) cuenta con rutas urbanas hacia el centro, el sur y el norte de Barranquilla, incluyendo recorridos de operadores como La Carolina y otros.',
-    tip:
-      'Abre el mapa de RutaQuilla para verificar en qué calle exacta pasa cada bus cerca de tu casa.',
+    h1: 'Rutas en Villa Carolina',
+    description: 'Buses de La Carolina y otros operadores desde Villa Carolina al centro y Corredor Universitario.',
+    intro: 'Conexión por Calle 30, Calle 17 y corredores del norte.',
     match: (r) => /villa carolina/.test(routeHaystack(r)),
     faqs: [
-      {
-        q: '¿Qué buses pasan por Villa Carolina en Barranquilla?',
-        a: 'Aquí encuentras todas las rutas registradas en RutaQuilla con cobertura en Villa Carolina.',
-      },
+      { q: '¿Qué buses pasan por Villa Carolina?', a: 'Rutas de La Carolina y otros operadores urbanos listados abajo.' },
     ],
   },
 ];
 
-// Estilos compartidos (mismo design system editorial oscuro de privacidad.html)
+// Sistema de diseño oficial RutaQuilla v4 ("Noche de malecón") + animaciones CSS puras
 const SHARED_CSS = `
 :root {
-  --bg: #0d1014;
-  --surface: #14171c;
-  --surface-2: #1a1f27;
-  --border: rgba(242, 239, 232, 0.12);
-  --text: #f2efe8;
-  --muted: #a6a39d;
-  --brand: #ffc21a;
-  --mangle: #169c4b;
-  --caribe: #3b8bf0;
+  --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+  --font-ui: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --bg: #0D1014;
+  --surface: #14181E;
+  --card: #1A1F27;
+  --card-hover: #212733;
+  --border: #262C36;
+  --text: #F2EFE8;
+  --text-2: #A3A9B4;
+  --muted: #6E7581;
+  --brand: #FFC21A;
+  --brand-ink: #14171C;
+  --brand-soft: rgba(255, 194, 26, 0.14);
+  --mangle: #1F9D6B;
+  --mangle-soft: rgba(31, 157, 107, 0.16);
+  --carnaval: #E5484D;
+  --carnaval-soft: rgba(229, 72, 77, 0.16);
+  --caribe: #3B8BF0;
+  --caribe-soft: rgba(59, 139, 240, 0.14);
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-ui);
   background: var(--bg);
   color: var(--text);
-  line-height: 1.6;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 a { color: var(--brand); text-decoration: none; }
-a:hover { text-decoration: underline; }
-.signal-bar { display: flex; height: 4px; width: 100%; }
+a:hover { text-decoration: none; }
+
+@keyframes rq-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes rq-pulse-ring {
+  0% { transform: scale(0.95); opacity: 0.75; }
+  70% { transform: scale(1.9); opacity: 0; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.anim-in {
+  animation: rq-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.delay-1 { animation-delay: 0.05s; }
+.delay-2 { animation-delay: 0.10s; }
+.delay-3 { animation-delay: 0.15s; }
+
+.signal-bar { display: flex; height: 3px; width: 100%; }
 .signal-bar span:nth-child(1) { width: 46%; background: var(--brand); }
 .signal-bar span:nth-child(2) { width: 28%; background: var(--mangle); }
 .signal-bar span:nth-child(3) { width: 26%; background: var(--caribe); }
+
 header {
-  background: var(--surface);
+  background: rgba(13, 16, 20, 0.96);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
-  padding: 14px 18px;
+  padding: 12px 18px;
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 30;
 }
-.wrap { max-width: 980px; margin: 0 auto; }
-.header-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-weight: 800; font-size: 18px; text-decoration: none; }
-.brand:hover { text-decoration: none; }
-.brand img { width: 32px; height: 32px; border-radius: 9px; }
-nav { display: flex; gap: 14px; font-size: 13.5px; flex-wrap: wrap; align-items: center; }
-nav a { color: var(--muted); font-weight: 500; }
-nav a:hover { color: var(--text); text-decoration: none; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+.header-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+}
+.brand img { width: 30px; height: 30px; border-radius: 8px; }
+.brand-plate {
+  background: var(--brand);
+  color: var(--brand-ink);
+  padding: 1px 6px;
+  border-radius: 5px;
+  margin-left: 2px;
+}
+nav { display: flex; gap: 14px; font-size: 13px; align-items: center; overflow-x: auto; }
+nav a { color: var(--text-2); font-weight: 500; white-space: nowrap; transition: color 0.15s; }
+nav a:hover { color: var(--text); }
 .nav-cta {
   background: var(--brand);
-  color: #0d1014 !important;
+  color: var(--brand-ink) !important;
   font-weight: 700 !important;
-  padding: 6px 12px;
+  padding: 7px 13px;
   border-radius: 9px;
+  transition: transform 0.15s ease, filter 0.15s ease;
 }
-main { padding: 26px 18px 64px; }
-.breadcrumb { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
-.breadcrumb a { color: var(--muted); }
+.nav-cta:hover { filter: brightness(1.06); transform: translateY(-1px); }
+
+main { padding: 24px 18px 64px; }
+.breadcrumb {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.breadcrumb a { color: var(--text-2); }
 .breadcrumb a:hover { color: var(--brand); }
+
+/* Hero editorial */
 .hero {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 24px 22px;
-  margin-bottom: 22px;
+  overflow: hidden;
+  margin-bottom: 24px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
 }
-.badge {
+.livery-bar { display: flex; width: 100%; }
+.livery-bar span { flex: 1; }
+.hero-body { padding: 24px 24px 22px; }
+.hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(290px, 0.95fr);
+  gap: 24px;
+  align-items: center;
+}
+.eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 11.5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 194, 26, 0.14);
+  letter-spacing: 0.06em;
   color: var(--brand);
-  border: 1px solid rgba(255, 194, 26, 0.35);
-  margin-bottom: 10px;
+  background: var(--brand-soft);
+  border: 1px solid rgba(255, 194, 26, 0.3);
+  border-radius: 999px;
+  padding: 4px 10px;
+  margin-bottom: 12px;
 }
-.badge-dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
-h1 { margin: 0 0 10px; font-size: clamp(24px, 4vw, 34px); line-height: 1.18; letter-spacing: -0.02em; color: var(--text); }
-h2 { margin: 26px 0 12px; font-size: 20px; letter-spacing: -0.015em; color: var(--text); }
-h3 { margin: 0 0 6px; font-size: 16px; color: var(--text); }
-.lead { margin: 0 0 16px; color: var(--muted); font-size: 15.5px; max-width: 72ch; }
-.stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 18px; }
-.stat {
-  background: var(--surface-2);
+.dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+h1 {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 4.2vw, 38px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+  margin: 0 0 10px;
+  color: var(--text);
+}
+.lead {
+  margin: 0 0 16px;
+  color: var(--text-2);
+  font-size: 15px;
+  max-width: 58ch;
+}
+.meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.meta-pill {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-2);
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 8px 12px;
-  font-size: 13px;
-  color: var(--muted);
+  border-radius: 8px;
+  padding: 5px 10px;
 }
-.stat strong { color: var(--text); }
+.meta-pill strong { color: var(--text); }
+.meta-pill.fare strong { color: var(--brand); }
+
+.cta-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .btn-primary {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   background: var(--brand);
-  color: #0d1014;
-  font-weight: 800;
-  font-size: 14.5px;
+  color: var(--brand-ink);
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: 14px;
   padding: 11px 18px;
-  border-radius: 11px;
-  text-decoration: none;
+  border-radius: 10px;
+  transition: transform 0.16s ease, filter 0.16s ease;
 }
-.btn-primary:hover { text-decoration: none; filter: brightness(1.06); }
-.btn-secondary {
+.btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.btn-primary .arrow, .card-go .arrow { display: inline-block; transition: transform 0.18s ease; }
+.btn-primary:hover .arrow, a.card:hover .card-go .arrow, .trip-widget:hover .arrow { transform: translateX(3px); }
+.btn-ghost {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  background: var(--surface-2);
+  gap: 7px;
+  background: var(--card);
   color: var(--text);
   border: 1px solid var(--border);
   font-weight: 600;
-  font-size: 14px;
-  padding: 10px 16px;
-  border-radius: 11px;
-  text-decoration: none;
+  font-size: 13.5px;
+  padding: 10px 15px;
+  border-radius: 10px;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
-.btn-secondary:hover { text-decoration: none; border-color: rgba(255, 194, 26, 0.5); }
-.cta-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.btn-ghost:hover { border-color: rgba(255, 194, 26, 0.55); background: var(--card-hover); }
+
+/* Mini-planificador deep-link (mismo riel vertical de RouteNavigator.jsx) */
+.trip-widget {
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  color: var(--text);
+  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+.trip-widget:hover {
+  border-color: rgba(255, 194, 26, 0.65);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+}
+.trip-widget-title {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+.trip-rail { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: stretch; margin-bottom: 14px; }
+.rail-col { display: flex; flex-direction: column; align-items: center; padding: 11px 0; }
+.pin-origin { position: relative; width: 11px; height: 11px; border-radius: 999px; background: var(--mangle); }
+.pin-origin::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 2px solid var(--mangle);
+  animation: rq-pulse-ring 2.1s ease-out infinite;
+}
+.rail-line { flex: 1; width: 0; border-left: 2px dashed #343C4A; margin: 5px 0; min-height: 18px; }
+.pin-dest { width: 11px; height: 11px; border-radius: 3px; background: var(--carnaval); }
+.trip-fields { display: flex; flex-direction: column; gap: 8px; }
+.trip-field {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.trip-field.origin { border-color: rgba(31, 157, 107, 0.48); }
+.trip-field.dest { border-color: rgba(229, 72, 77, 0.42); }
+.trip-label { font-size: 13px; color: var(--text-2); }
+.trip-label strong { color: var(--text); font-weight: 600; }
+.trip-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.trip-tag.gps { background: var(--mangle-soft); color: #4ADE80; }
+.trip-tag.fixed { background: var(--carnaval-soft); color: #FB7185; }
+.trip-submit {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 10px 14px;
+  border-radius: 9px;
+}
+
+/* Secciones y encabezados */
+.sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 28px 0 12px;
+}
+h2 {
+  font-family: var(--font-display);
+  font-size: clamp(19px, 2.6vw, 23px);
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  margin: 0;
+  color: var(--text);
+}
+.sec-count { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+
+/* Grids y tarjetas */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 12px; }
+.grid-ops { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
 .card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, background 0.18s ease;
+}
+a.card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 194, 26, 0.55);
+  background: var(--card-hover);
+}
+.card-body { padding: 14px 15px 15px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plaqueta {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  margin: 0;
+  color: var(--text);
+}
+.op-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.code-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+.fare-tag { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--brand); white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.chip {
+  font-size: 11px;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.chip.plaqueta-chip { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+.card-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.card-go { color: var(--brand); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+
+/* Banner compacto para Transmetro en /rutas/ (equilibrado, sin protagonismo excesivo) */
+.tm-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 13px;
-  padding: 15px 16px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+.tm-strip-body {
+  padding: 15px 18px;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  width: 100%;
 }
-a.card:hover { border-color: rgba(255, 194, 26, 0.55); text-decoration: none; background: var(--surface-2); }
-.route-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.code-pill {
-  display: inline-block;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 7px;
-  background: rgba(255, 194, 26, 0.14);
-  color: var(--brand);
-  border: 1px solid rgba(255, 194, 26, 0.35);
-}
-.type-pill {
-  display: inline-block;
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(59, 139, 240, 0.12);
-  color: #8cc2ff;
-  border: 1px solid rgba(59, 139, 240, 0.28);
-}
-.type-pill.inter {
-  background: rgba(22, 156, 75, 0.12);
-  color: #6ee7b7;
-  border-color: rgba(22, 156, 75, 0.32);
-}
-.op-label { font-size: 12.5px; color: var(--brand); font-weight: 600; }
-.muted { color: var(--muted); font-size: 13.5px; margin: 0; }
-.small { color: var(--muted); font-size: 12.5px; margin: 0; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.chip {
-  font-size: 11.5px;
-  color: #d6d3cc;
-  background: var(--surface-2);
+.tm-strip h3 { font-family: var(--font-display); margin: 0 0 2px; font-size: 17px; color: var(--text); }
+.tm-strip p { margin: 0; font-size: 13px; color: var(--text-2); }
+
+/* Píldoras de enlaces cruzados y destinos */
+.link-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.link-pill {
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
-.note-box {
-  background: var(--surface);
-  border-left: 3px solid var(--brand);
-  border-top: 1px solid var(--border);
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px 16px;
-  margin: 18px 0;
-  color: var(--muted);
-  font-size: 14px;
-}
+.link-pill:hover { border-color: rgba(255, 194, 26, 0.55); color: var(--brand); background: var(--card); }
+.link-pill.mono { font-family: var(--font-mono); color: var(--text); }
+
+/* FAQ compacto */
+.faq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 .faq-item {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px 16px;
-  margin-bottom: 10px;
 }
-.faq-item h3 { color: var(--text); font-size: 15px; margin-bottom: 4px; }
-.faq-item p { margin: 0; color: var(--muted); font-size: 14px; }
-.link-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.link-pill {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 7px 12px;
-  font-size: 13px;
-  color: var(--text);
-  text-decoration: none;
-}
-.link-pill:hover { border-color: rgba(255, 194, 26, 0.55); color: var(--brand); text-decoration: none; }
+.faq-item h3 { font-family: var(--font-ui); font-size: 14px; font-weight: 700; margin: 0 0 4px; color: var(--text); }
+.faq-item p { margin: 0; font-size: 13px; color: var(--text-2); }
+
 footer {
   border-top: 1px solid var(--border);
   padding: 24px 18px;
   text-align: center;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--muted);
   background: var(--surface);
 }
 footer p { margin: 6px 0; }
+footer a { color: var(--text-2); }
+footer a:hover { color: var(--brand); }
+
+@media (max-width: 780px) {
+  .hero-split { grid-template-columns: 1fr; }
+  .hero-body { padding: 18px 16px; }
+}
 @media (max-width: 560px) {
-  .hero { padding: 18px 16px; }
-  .grid { grid-template-columns: 1fr; }
+  nav .hide-sm { display: none; }
+  .grid, .grid-ops, .faq-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 `;
 
@@ -1027,7 +1193,7 @@ function renderLayout({ title, description, canonicalPath, breadcrumbs, bodyHtml
         ? `<span>${escapeHtml(b.label)}</span>`
         : `<a href="${escapeHtml(b.href)}">${escapeHtml(b.label)}</a>`
     )
-    .join(' › ');
+    .join('<span aria-hidden="true">›</span>');
 
   return `<!doctype html>
 <html lang="es">
@@ -1052,9 +1218,13 @@ function renderLayout({ title, description, canonicalPath, breadcrumbs, bodyHtml
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
     <meta name="twitter:image" content="${SITE_URL}/og-image.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="apple-touch-icon" href="/logo.png" />
     <meta name="theme-color" content="#0D1014" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
     <style>${SHARED_CSS}</style>
     <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
   </head>
@@ -1064,14 +1234,15 @@ function renderLayout({ title, description, canonicalPath, breadcrumbs, bodyHtml
       <div class="wrap header-inner">
         <a class="brand" href="/">
           <img src="/logo.png" alt="RutaQuilla" />
-          <span>RutaQuilla</span>
+          <span>Ruta<span class="brand-plate">Quilla</span></span>
         </a>
         <nav>
-          <a href="/rutas/">Empresas y rutas</a>
-          <a href="/como-llegar/centro-barranquilla/">Centro</a>
-          <a href="/como-llegar/cc-viva/">C.C. Viva</a>
-          <a href="/como-llegar/corredor-universitario/">Uninorte</a>
-          <a class="nav-cta" href="/">Abrir mapa gratis</a>
+          <a href="/rutas/">Empresas</a>
+          <a class="hide-sm" href="/rutas/sobusa/">Sobusa</a>
+          <a class="hide-sm" href="/rutas/alianza-sodis/">Sodis</a>
+          <a class="hide-sm" href="/rutas/la-carolina/">La Carolina</a>
+          <a class="hide-sm" href="/como-llegar/cc-viva/">C.C. Viva</a>
+          <a class="nav-cta" href="/">Abrir mapa</a>
         </nav>
       </div>
     </header>
@@ -1081,10 +1252,10 @@ function renderLayout({ title, description, canonicalPath, breadcrumbs, bodyHtml
     </main>
     <footer>
       <div class="wrap">
-        <p><strong>RutaQuilla</strong> — Rutas de buses y Transmetro en Barranquilla y su área metropolitana.</p>
+        <p><strong style="color:#F2EFE8;">RutaQuilla</strong> · Buses urbanos y Transmetro en Barranquilla</p>
         <p>
           <a href="/">Mapa interactivo</a> ·
-          <a href="/rutas/">Directorio de rutas</a> ·
+          <a href="/rutas/">Empresas y rutas</a> ·
           <a href="/privacidad.html">Privacidad</a> ·
           <a href="/terminos.html">Términos</a> ·
           <a href="/cookies.html">Cookies</a>
@@ -1096,40 +1267,62 @@ function renderLayout({ title, description, canonicalPath, breadcrumbs, bodyHtml
 `;
 }
 
-function renderRouteCard(r, { showOperator = true } = {}) {
+function renderRouteCard(r, { showOperator = true, delayIdx = 0 } = {}) {
   const opMeta = getOperatorMeta(r.o);
-  const typeText = routeTypeLabel(r);
-  const showOriDes = r.ori && r.des && r.ori !== 'Inicio' && r.des !== 'Destino' && r.ori !== r.des;
-  const barrios = (r.b || []).map(cleanBarrio).filter(Boolean).slice(0, 8);
-  const snippet = cleanSnippet(r.t);
+  const barrios = (r.b || []).map(cleanBarrio).filter(Boolean).slice(0, 5);
 
-  // Paradas reales de Transmetro si existen
   let stopsHint = [];
-  if (r.s === 'masivo' && r.c) {
+  if (!barrios.length && r.s === 'masivo' && r.c) {
     for (const [k, list] of transmetroStopsByRoute.entries()) {
       if (normalizeText(k).startsWith(normalizeText(r.c))) {
-        stopsHint = list.slice(0, 6);
+        stopsHint = list.slice(0, 4);
         break;
       }
     }
   }
 
-  return `<article class="card">
-    <div class="route-head">
-      <div>
-        ${r.c ? `<span class="code-pill">${escapeHtml(r.c)}</span> ` : ''}
-        <span class="type-pill${r.i ? ' inter' : ''}">${escapeHtml(typeText)}</span>
+  const deepLink = buildOperatorDeepLink(r.o, r.c || r.n);
+  const delayStyle = delayIdx > 0 && delayIdx <= 8 ? ` style="animation-delay:${Math.min(delayIdx * 0.03, 0.24)}s;"` : '';
+  const chips = barrios.length ? barrios : stopsHint;
+
+  return `<a class="card anim-in" href="${escapeHtml(deepLink)}"${delayStyle}>
+    ${renderStripeBar(opMeta.stripes, 4)}
+    <div class="card-body">
+      <div class="card-top">
+        <span class="op-row">${showOperator ? `<span class="dot" style="background:${escapeHtml(opMeta.color)};"></span>${escapeHtml(opMeta.label)}` : escapeHtml(routeTypeLabel(r))}</span>
+        <span class="fare-tag">${escapeHtml(formatCop(r.f))}</span>
       </div>
-      <span class="small">Desde ${escapeHtml(formatCop(r.f))}</span>
+      <h3 class="plaqueta">${escapeHtml(r.n)}</h3>
+      ${chips.length ? `<div class="chips">${chips.map((c) => `<span class="chip">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
+      <div class="card-foot">
+        <span>${r.c ? `<span class="code-tag">${escapeHtml(r.c)}</span>` : `${r.r ? 'Ida y regreso' : 'Lineal'}`}</span>
+        <span class="card-go">Ver en mapa <span class="arrow">→</span></span>
+      </div>
     </div>
-    <h3>${escapeHtml(r.n)}</h3>
-    ${showOperator ? `<div class="op-label" style="color:${escapeHtml(opMeta.color === '#164E63' ? '#67e8f9' : opMeta.color === '#1E40AF' ? '#93c5fd' : opMeta.color === '#15803D' ? '#4ade80' : opMeta.color === '#169C4B' ? '#4ade80' : opMeta.color === '#B91C1C' ? '#fca5a5' : opMeta.color === '#DC2626' ? '#f87171' : '#ffc21a')};">${escapeHtml(opMeta.label)}</div>` : ''}
-    ${showOriDes ? `<p class="muted"><strong>Trayecto:</strong> ${escapeHtml(r.ori)} → ${escapeHtml(r.des)}</p>` : ''}
-    ${snippet ? `<p class="small"><strong>Corredor:</strong> ${escapeHtml(snippet)}</p>` : ''}
-    ${barrios.length ? `<div class="chips">${barrios.map((b) => `<span class="chip">${escapeHtml(b)}</span>`).join('')}</div>` : ''}
-    ${!barrios.length && stopsHint.length ? `<div class="chips">${stopsHint.map((s) => `<span class="chip">${escapeHtml(s)}</span>`).join('')}</div>` : ''}
-    <p class="small" style="margin-top:auto;padding-top:4px;">${r.r ? 'Ida y regreso' : 'Recorrido lineal'} · Pago: ${escapeHtml((r.p || ['Efectivo']).join(', '))}</p>
-  </article>`;
+  </a>`;
+}
+
+function renderOperatorCard(g, delayIdx = 0) {
+  const plaquetas = g.routes
+    .map((r) => r.n)
+    .filter(Boolean)
+    .slice(0, 3);
+  const delayStyle = delayIdx > 0 && delayIdx <= 8 ? ` style="animation-delay:${Math.min(delayIdx * 0.03, 0.24)}s;"` : '';
+  return `<a class="card anim-in" href="/rutas/${escapeHtml(g.slug)}/"${delayStyle}>
+    ${renderStripeBar(g.stripes, 5)}
+    <div class="card-body">
+      <div class="card-top">
+        <span class="op-row"><span class="dot" style="background:${escapeHtml(g.color)};"></span>${g.intermunicipalCount === g.count ? 'Intermunicipal' : 'Bus urbano'}</span>
+        <span class="code-tag">${g.count} ${g.count === 1 ? 'ruta' : 'rutas'}</span>
+      </div>
+      <h3 class="plaqueta">${escapeHtml(g.label)}</h3>
+      ${plaquetas.length ? `<div class="chips">${plaquetas.map((p) => `<span class="chip plaqueta-chip">${escapeHtml(p)}</span>`).join('')}</div>` : ''}
+      <div class="card-foot">
+        <span>${g.intermunicipalCount === g.count ? 'Tarifa según destino' : 'Desde $3.700'}</span>
+        <span class="card-go">Ver plaquetas <span class="arrow">→</span></span>
+      </div>
+    </div>
+  </a>`;
 }
 
 function writePage(relUrlPath, html) {
@@ -1144,39 +1337,10 @@ const sitemapUrls = [
   { loc: `${SITE_URL}/rutas/`, priority: '0.95', changefreq: 'weekly' },
 ];
 
-// ---- 1. HUB: /rutas/ ----
+// ---- 1. HUB: /rutas/ (Buses urbanos primero, Transmetro equilibrado) ----
 {
-  const urbanCount = routes.filter((r) => r.s !== 'masivo' && !r.i).length;
-  const masivoCount = routes.filter((r) => r.s === 'masivo').length;
-  const interCount = routes.filter((r) => r.i).length;
-
-  const opCardsHtml = featuredOperatorPages
-    .map(
-      (g) => `<a class="card" href="/rutas/${escapeHtml(g.slug)}/">
-        <div class="route-head">
-          <span class="badge" style="margin:0;background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.16);color:#f2efe8;">
-            <span class="badge-dot" style="background:${escapeHtml(g.color)};"></span>
-            ${g.isMasivo ? 'Sistema masivo' : g.intermunicipalCount === g.count ? 'Intermunicipal' : 'Transporte colectivo'}
-          </span>
-          <span class="small"><strong>${g.count}</strong> rutas</span>
-        </div>
-        <h3>${escapeHtml(g.label)}</h3>
-        <p class="small">Ver listado de rutas, barrios cubiertos y detalles de pago de ${escapeHtml(g.label)} →</p>
-      </a>`
-    )
-    .join('\n');
-
-  const minorHtml = minorOperators
-    .map(
-      (g) => `<article class="card">
-        <div class="route-head">
-          <h3>${escapeHtml(g.label)}</h3>
-          <span class="small">${g.count} ${g.count === 1 ? 'ruta' : 'rutas'}</span>
-        </div>
-        <p class="small">${g.routes.map((r) => `${r.c ? `[${escapeHtml(r.c)}] ` : ''}${escapeHtml(r.n)}`).join(' · ')}</p>
-      </article>`
-    )
-    .join('\n');
+  const urbanTotal = routes.filter((r) => r.s !== 'masivo' && !r.i).length;
+  const interTotal = routes.filter((r) => r.i).length;
 
   const renderGroupLinks = (groupName) =>
     DESTINATION_GUIDES.filter((d) => (d.group || 'lugares') === groupName)
@@ -1184,9 +1348,9 @@ const sitemapUrls = [
       .join('\n');
 
   const html = renderLayout({
-    title: 'Rutas de buses en Barranquilla — 33 empresas | RutaQuilla',
+    title: 'Rutas de buses en Barranquilla — Sobusa, Sodis, La Carolina | RutaQuilla',
     description:
-      'Explora las 213 rutas activas y 33 empresas de buses urbanos, Transmetro e intermunicipales en Barranquilla: Sobusa, Coolitoral, Alianza Sodis, Coochofal y más.',
+      'Explora las 213 rutas de buses urbanos en Barranquilla: Sobusa, Alianza Sodis, Coolitoral, La Carolina, Cootrasol, Coochofal, Transmetro e intermunicipales.',
     canonicalPath: '/rutas/',
     breadcrumbs: [
       { label: 'Inicio', href: '/' },
@@ -1202,40 +1366,82 @@ const sitemapUrls = [
       },
     ],
     bodyHtml: `
-      <section class="hero">
-        <span class="badge">Directorio oficial · Barranquilla y AMB</span>
-        <h1>Rutas de buses y Transmetro en Barranquilla</h1>
-        <p class="lead">Consulta todas las empresas y recorridos del transporte público de Barranquilla, Soledad y municipios cercanos. Busca tu ruta exacta o revisa el mapa interactivo con GPS gratis.</p>
-        <div class="stats">
-          <div class="stat"><strong>${routes.length}</strong> rutas activas</div>
-          <div class="stat"><strong>${operatorGroups.length}</strong> empresas</div>
-          <div class="stat"><strong>${urbanCount}</strong> urbanas · <strong>${masivoCount}</strong> Transmetro · <strong>${interCount}</strong> intermunicipales</div>
-          <div class="stat">Tarifa urbana: <strong>$3.700</strong> lun–sáb · <strong>$3.800</strong> dom/fest</div>
-        </div>
-        <div class="cta-row">
-          <a class="btn-primary" href="/">Calcular qué bus me sirve en el mapa →</a>
-          <a class="btn-secondary" href="#destinos">Ver guías por destino</a>
+      <section class="hero anim-in">
+        ${renderStripeBar(['#FFC21A', '#1F9D6B', '#3B8BF0'], 4)}
+        <div class="hero-body">
+          <span class="eyebrow">Directorio · Barranquilla y AMB</span>
+          <h1>Buses y rutas en Barranquilla</h1>
+          <p class="lead">Encuentra las plaquetas de las empresas que sí usas todos los días y ábrelas directo en el mapa.</p>
+          <div class="meta-row">
+            <div class="meta-pill"><strong>${urbanTotal}</strong> urbanas</div>
+            <div class="meta-pill"><strong>${interTotal}</strong> intermunicipales</div>
+            <div class="meta-pill"><strong>${operatorGroups.length}</strong> empresas</div>
+            <div class="meta-pill fare">Hoy urbana: <strong>$3.700</strong> · dom/fest <strong>$3.800</strong></div>
+          </div>
+          <div class="cta-row">
+            <a class="btn-primary" href="/">Calcular qué bus me sirve <span class="arrow">→</span></a>
+            <a class="btn-ghost" href="#destinos">Ir a un destino</a>
+          </div>
         </div>
       </section>
 
-      <h2>Empresas principales de transporte en Barranquilla</h2>
-      <div class="grid">${opCardsHtml}</div>
+      <div class="sec-head">
+        <h2>Buses urbanos más usados en Barranquilla</h2>
+        <span class="sec-count">${urbanOperators.length} empresas</span>
+      </div>
+      <div class="grid-ops">${urbanOperators.map((g, i) => renderOperatorCard(g, i)).join('\n')}</div>
 
-      <h2 id="destinos">¿Cómo llegar en bus a lugares clave?</h2>
-      <p class="muted" style="margin-bottom:10px;">Centros comerciales, universidades, sitios turísticos y puntos de llegada:</p>
-      <div class="link-list">${renderGroupLinks('lugares')}</div>
-
-      <h2>Corredores viales principales</h2>
-      <div class="link-list">${renderGroupLinks('corredores')}</div>
-
-      <h2>Barrios de Barranquilla y Soledad</h2>
-      <div class="link-list">${renderGroupLinks('barrios')}</div>
-
-      <h2>Municipios del Atlántico</h2>
+      <div class="sec-head" id="destinos">
+        <h2>¿A dónde vas? Elige tu destino</h2>
+        <span class="sec-count">Destino fijado en 1 clic</span>
+      </div>
+      <div class="link-list" style="margin-bottom:14px;">${renderGroupLinks('lugares')}</div>
+      <div class="sec-head" style="margin-top:18px;"><h2>Corredores viales</h2></div>
+      <div class="link-list" style="margin-bottom:14px;">${renderGroupLinks('corredores')}</div>
+      <div class="sec-head" style="margin-top:18px;"><h2>Barrios</h2></div>
+      <div class="link-list" style="margin-bottom:14px;">${renderGroupLinks('barrios')}</div>
+      <div class="sec-head" style="margin-top:18px;"><h2>Municipios del Atlántico</h2></div>
       <div class="link-list">${renderGroupLinks('municipios')}</div>
 
-      <h2>Otras empresas y rutas especiales</h2>
-      <div class="grid">${minorHtml}</div>
+      ${transmetroGroup ? `
+      <div class="sec-head">
+        <h2>Sistema masivo</h2>
+        <span class="sec-count">${transmetroGroup.count} rutas</span>
+      </div>
+      <div class="tm-strip anim-in">
+        ${renderStripeBar(transmetroGroup.stripes, 4)}
+        <div class="tm-strip-body">
+          <div>
+            <h3>Transmetro</h3>
+            <p>Troncales S1, R1, B1 y alimentadoras (U30, A9-3, A8-3, A7-3) con paraderos oficiales.</p>
+          </div>
+          <a class="btn-ghost" href="/rutas/transmetro/">Ver rutas de Transmetro →</a>
+        </div>
+      </div>` : ''}
+
+      <div class="sec-head">
+        <h2>Rutas intermunicipales</h2>
+        <span class="sec-count">${intermunicipalOperators.length} empresas</span>
+      </div>
+      <div class="grid-ops">${intermunicipalOperators.map((g, i) => renderOperatorCard(g, i)).join('\n')}</div>
+
+      <div class="sec-head">
+        <h2>Otras empresas</h2>
+        <span class="sec-count">${minorOperators.length} operadores</span>
+      </div>
+      <div class="grid">${minorOperators
+        .map(
+          (g) => `<a class="card" href="${escapeHtml(buildOperatorDeepLink(g.name))}">
+            <div class="card-body">
+              <div class="card-top">
+                <h3 class="plaqueta" style="font-size:15px;">${escapeHtml(g.label)}</h3>
+                <span class="code-tag">${g.count} ${g.count === 1 ? 'ruta' : 'rutas'}</span>
+              </div>
+              <p style="margin:0;font-size:12.5px;color:var(--text-2);">${g.routes.map((r) => escapeHtml(r.n)).join(' · ')}</p>
+            </div>
+          </a>`
+        )
+        .join('\n')}</div>
     `,
   });
 
@@ -1247,22 +1453,29 @@ for (const g of featuredOperatorPages) {
   const pathUrl = `/rutas/${g.slug}/`;
   sitemapUrls.push({ loc: `${SITE_URL}${pathUrl}`, priority: '0.85', changefreq: 'weekly' });
 
-  const otherOps = featuredOperatorPages
+  const orderedPeers = [...urbanOperators, ...intermunicipalOperators, ...(transmetroGroup ? [transmetroGroup] : [])]
     .filter((o) => o.slug !== g.slug)
-    .slice(0, 10)
-    .map((o) => `<a class="link-pill" href="/rutas/${escapeHtml(o.slug)}/">${escapeHtml(o.label)} (${o.count})</a>`)
-    .join('\n');
+    .slice(0, 10);
 
-  const desc = `Consulta las ${g.count} rutas activas de ${g.label} en Barranquilla y su área metropolitana: códigos, barrios cubiertos, tipo de servicio y tarifa al día.`;
-  const cardsHtml = g.routes.map((r) => renderRouteCard(r, { showOperator: false })).join('\n');
+  const desc = buildOperatorMetaDescription(g);
+  const title = g.name === 'Transmetro'
+    ? 'Rutas de Transmetro Barranquilla: troncales, alimentadoras y paraderos'
+    : `Rutas de ${g.label} en Barranquilla (${g.count}) — RutaQuilla`;
+
+  const tmQuickLinks = g.name === 'Transmetro'
+    ? `<div class="sec-head"><h2>Accesos rápidos más buscados</h2></div>
+       <div class="link-list">${['S1', 'R1', 'B1', 'U30', 'A9-3', 'A8-3', 'A7-3']
+         .map((code) => `<a class="link-pill mono" href="${escapeHtml(buildOperatorDeepLink('Transmetro', code))}">${escapeHtml(code)} →</a>`)
+         .join('\n')}</div>`
+    : '';
 
   const html = renderLayout({
-    title: `Rutas de ${g.label} en Barranquilla (${g.count} rutas) — RutaQuilla`,
+    title,
     description: desc,
     canonicalPath: pathUrl,
     breadcrumbs: [
       { label: 'Inicio', href: '/' },
-      { label: 'Empresas y rutas', href: '/rutas/' },
+      { label: 'Empresas', href: '/rutas/' },
       { label: g.label, href: pathUrl },
     ],
     jsonLd: [
@@ -1278,11 +1491,8 @@ for (const g of featuredOperatorPages) {
         mainEntity: [
           {
             '@type': 'Question',
-            name: `¿Cuántas rutas de ${g.label} están disponibles en RutaQuilla?`,
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: `Actualmente RutaQuilla registra ${g.count} rutas activas de ${g.label} en Barranquilla y su área metropolitana.`,
-            },
+            name: `¿Cuántas rutas de ${g.label} están en RutaQuilla?`,
+            acceptedAnswer: { '@type': 'Answer', text: `Actualmente RutaQuilla registra ${g.count} rutas activas de ${g.label} en Barranquilla y su área metropolitana.` },
           },
           {
             '@type': 'Question',
@@ -1291,53 +1501,70 @@ for (const g of featuredOperatorPages) {
               '@type': 'Answer',
               text: g.intermunicipalCount === g.count
                 ? `Las rutas intermunicipales de ${g.label} manejan tarifas desde ${formatCop(Math.min(...g.routes.map((r) => r.f || 3700)))} COP según el destino.`
-                : 'La tarifa urbana estándar en Barranquilla es de $3.700 COP de lunes a sábado y $3.800 COP los domingos y festivos oficiales de Colombia.',
+                : 'La tarifa urbana estándar es $3.700 COP de lunes a sábado y $3.800 COP domingos y festivos oficiales de Colombia.',
             },
           },
         ],
       },
     ],
     bodyHtml: `
-      <section class="hero">
-        <span class="badge"><span class="badge-dot" style="background:${escapeHtml(g.color)};"></span>${g.isMasivo ? 'Sistema masivo' : g.intermunicipalCount === g.count ? 'Operador intermunicipal' : 'Empresa de buses'}</span>
-        <h1>Rutas de ${escapeHtml(g.label)} en Barranquilla</h1>
-        <p class="lead">${escapeHtml(g.note || `Revisa el listado completo de las ${g.count} rutas activas de ${g.label} registradas en RutaQuilla, con códigos, trayectos y barrios cubiertos.`)}</p>
-        <div class="stats">
-          <div class="stat"><strong>${g.count}</strong> rutas activas</div>
-          <div class="stat">${g.intermunicipalCount === g.count ? 'Servicio intermunicipal' : 'Tarifa urbana: <strong>$3.700</strong> lun–sáb · <strong>$3.800</strong> dom/fest'}</div>
-        </div>
-        <div class="cta-row">
-          <a class="btn-primary" href="/">Ver recorridos en el mapa interactivo →</a>
-          <a class="btn-secondary" href="/rutas/">Todas las empresas</a>
+      <section class="hero anim-in">
+        ${renderStripeBar(g.stripes, 5)}
+        <div class="hero-body">
+          <span class="eyebrow"><span class="dot" style="background:${escapeHtml(g.color)};"></span>${g.isMasivo ? 'Sistema masivo' : g.intermunicipalCount === g.count ? 'Operador intermunicipal' : 'Empresa de buses'}</span>
+          <h1>Rutas de ${escapeHtml(g.label)}</h1>
+          <p class="lead">${escapeHtml(g.note || `Toca cualquier plaqueta para abrir su recorrido en el mapa interactivo.`)}</p>
+          <div class="meta-row">
+            <div class="meta-pill"><strong>${g.count}</strong> rutas activas</div>
+            <div class="meta-pill fare">${g.intermunicipalCount === g.count ? 'Tarifa según destino' : '<strong>$3.700</strong> lun–sáb · <strong>$3.800</strong> dom/fest'}</div>
+          </div>
+          <div class="cta-row">
+            <a class="btn-primary" href="${escapeHtml(buildOperatorDeepLink(g.name))}">Abrir ${escapeHtml(g.label)} en el mapa <span class="arrow">→</span></a>
+            <a class="btn-ghost" href="/rutas/">Ver otras empresas</a>
+          </div>
         </div>
       </section>
 
-      <h2>Listado de rutas de ${escapeHtml(g.label)}</h2>
-      <div class="grid">${cardsHtml}</div>
+      ${tmQuickLinks}
 
-      <div class="note-box">
-        <strong>¿No sabes cuál de estas rutas te queda más cerca?</strong> Abre el mapa interactivo de <a href="/">RutaQuilla</a>, ingresa tu punto de salida y tu destino, y el sistema te indica automáticamente qué bus abordar, cuánto caminar y el costo total del viaje.
+      <div class="sec-head">
+        <h2>Plaquetas y recorridos</h2>
+        <span class="sec-count">Toca una ruta para verla trazada</span>
       </div>
+      <div class="grid">${g.routes.map((r, i) => renderRouteCard(r, { showOperator: false, delayIdx: i })).join('\n')}</div>
 
-      <h2>Otras empresas de buses en Barranquilla</h2>
-      <div class="link-list">${otherOps}</div>
+      <div class="sec-head"><h2>Otras empresas en Barranquilla</h2></div>
+      <div class="link-list">${orderedPeers
+        .map((o) => `<a class="link-pill" href="/rutas/${escapeHtml(o.slug)}/">${escapeHtml(o.label)}</a>`)
+        .join('\n')}</div>
     `,
   });
 
   writePage(`/rutas/${g.slug}`, html);
 }
 
-// ---- 3. GUÍAS "CÓMO LLEGAR" (13) ----
+// ---- 3. GUÍAS "CÓMO LLEGAR" (29) CON MINI-PLANIFICADOR DEEP-LINK ----
 for (const d of DESTINATION_GUIDES) {
   const matched = routes.filter(d.match);
+  // Priorizar buses urbanos famosos en las tarjetas de destino
+  const sortedMatched = [...matched].sort((a, b) => {
+    const ia = URBAN_PRIORITY.indexOf(a.o);
+    const ib = URBAN_PRIORITY.indexOf(b.o);
+    const ra = a.s === 'masivo' ? 500 : ia === -1 ? 200 : ia;
+    const rb = b.s === 'masivo' ? 500 : ib === -1 ? 200 : ib;
+    if (ra !== rb) return ra - rb;
+    return a.o.localeCompare(b.o, 'es') || a.n.localeCompare(b.n, 'es');
+  });
+
   const pathUrl = `/como-llegar/${d.slug}/`;
   sitemapUrls.push({ loc: `${SITE_URL}${pathUrl}`, priority: '0.9', changefreq: 'weekly' });
 
-  const shownRoutes = matched.slice(0, 36);
-  const extraCount = Math.max(0, matched.length - shownRoutes.length);
-  const otherDests = DESTINATION_GUIDES.filter((o) => o.slug !== d.slug)
-    .map((o) => `<a class="link-pill" href="/como-llegar/${escapeHtml(o.slug)}/">${escapeHtml(o.shortName)}</a>`)
-    .join('\n');
+  const deepLink = buildDestinationDeepLink(d);
+  const shownRoutes = sortedMatched.slice(0, 24);
+  const extraCount = Math.max(0, sortedMatched.length - shownRoutes.length);
+  const otherDests = DESTINATION_GUIDES.filter((o) => o.slug !== d.slug && (o.group || 'lugares') === (d.group || 'lugares'))
+    .concat(DESTINATION_GUIDES.filter((o) => o.slug !== d.slug && (o.group || 'lugares') !== (d.group || 'lugares')))
+    .slice(0, 12);
 
   const faqJsonLd = {
     '@type': 'FAQPage',
@@ -1359,33 +1586,57 @@ for (const d of DESTINATION_GUIDES) {
     ],
     jsonLd: [faqJsonLd],
     bodyHtml: `
-      <section class="hero">
-        <span class="badge">Guía de viaje · Barranquilla</span>
-        <h1>${escapeHtml(d.h1)}</h1>
-        <p class="lead">${escapeHtml(d.intro)}</p>
-        <div class="stats">
-          <div class="stat"><strong>${matched.length}</strong> rutas relacionadas</div>
-          <div class="stat">Tarifa urbana: <strong>$3.700</strong> lun–sáb · <strong>$3.800</strong> dom/fest</div>
-        </div>
-        <div class="cta-row">
-          <a class="btn-primary" href="/">Calcular mi ruta exacta a ${escapeHtml(d.shortName)} →</a>
-          <a class="btn-secondary" href="/rutas/">Ver directorio de empresas</a>
+      <section class="hero anim-in">
+        ${renderStripeBar(['#FFC21A', '#1F9D6B', '#E5484D'], 4)}
+        <div class="hero-body">
+          <div class="hero-split">
+            <div>
+              <span class="eyebrow">Guía de viaje · Barranquilla</span>
+              <h1>${escapeHtml(d.h1)}</h1>
+              <p class="lead">${escapeHtml(d.intro)}</p>
+              <div class="meta-row" style="margin-bottom:0;">
+                <div class="meta-pill"><strong>${matched.length}</strong> rutas cercanas</div>
+                <div class="meta-pill fare"><strong>$3.700</strong> lun–sáb · <strong>$3.800</strong> dom/fest</div>
+              </div>
+            </div>
+
+            <a class="trip-widget anim-in delay-1" href="${escapeHtml(deepLink)}" aria-label="Calcular ruta hacia ${escapeHtml(d.destLabel || d.shortName)}">
+              <p class="trip-widget-title">Planifica tu viaje en 1 toque</p>
+              <div class="trip-rail">
+                <div class="rail-col" aria-hidden="true">
+                  <span class="pin-origin"></span>
+                  <span class="rail-line"></span>
+                  <span class="pin-dest"></span>
+                </div>
+                <div class="trip-fields">
+                  <div class="trip-field origin">
+                    <span class="trip-label">¿Desde dónde sales?</span>
+                    <span class="trip-tag gps">GPS</span>
+                  </div>
+                  <div class="trip-field dest">
+                    <span class="trip-label"><strong>${escapeHtml(d.destLabel || d.shortName)}</strong></span>
+                    <span class="trip-tag fixed">Fijado</span>
+                  </div>
+                </div>
+              </div>
+              <div class="trip-submit">Ver qué bus me sirve <span class="arrow">→</span></div>
+            </a>
+          </div>
         </div>
       </section>
 
-      <div class="note-box">
-        <strong>Consejo de viaje:</strong> ${escapeHtml(d.tip)}
+      <div class="sec-head">
+        <h2>Buses que pasan por ${escapeHtml(d.shortName)}</h2>
+        <span class="sec-count">Buses urbanos primero</span>
       </div>
+      <div class="grid">${shownRoutes.map((r, i) => renderRouteCard(r, { delayIdx: i })).join('\n')}</div>
+      ${extraCount > 0 ? `<p style="margin:14px 0 0;font-size:13px;color:var(--text-2);">Y <strong style="color:var(--text);">${extraCount} rutas más</strong> en el <a href="${escapeHtml(deepLink)}" style="font-weight:600;">mapa interactivo →</a></p>` : ''}
 
-      <h2>Rutas de buses y Transmetro hacia ${escapeHtml(d.shortName)}</h2>
-      <div class="grid">${shownRoutes.map((r) => renderRouteCard(r)).join('\n')}</div>
-      ${extraCount > 0 ? `<p class="muted" style="margin-top:14px;">Y <strong>${extraCount} rutas adicionales</strong> disponibles en el <a href="/">planificador interactivo de RutaQuilla</a>.</p>` : ''}
+      <div class="sec-head"><h2>Preguntas rápidas</h2></div>
+      <div class="faq-grid">${d.faqs.map((f) => `<div class="faq-item"><h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p></div>`).join('\n')}</div>
 
-      <h2>Preguntas frecuentes</h2>
-      ${d.faqs.map((f) => `<div class="faq-item"><h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p></div>`).join('\n')}
-
-      <h2>Otros destinos populares en Barranquilla</h2>
-      <div class="link-list">${otherDests}</div>
+      <div class="sec-head"><h2>Otros destinos</h2></div>
+      <div class="link-list">${otherDests.map((o) => `<a class="link-pill" href="/como-llegar/${escapeHtml(o.slug)}/">${escapeHtml(o.shortName)}</a>`).join('\n')}</div>
     `,
   });
 
@@ -1415,5 +1666,5 @@ ${sitemapUrls
 fs.writeFileSync(path.join(DIST_DIR, 'sitemap.xml'), sitemapXml, 'utf8');
 
 console.log(
-  `[seo] Generadas ${1 + featuredOperatorPages.length + DESTINATION_GUIDES.length} páginas SEO estáticas y sitemap.xml (${sitemapUrls.length} URLs).`
+  `[seo] Generadas ${1 + featuredOperatorPages.length + DESTINATION_GUIDES.length} páginas SEO estáticas (diseño RutaQuilla v4) y sitemap.xml (${sitemapUrls.length} URLs).`
 );

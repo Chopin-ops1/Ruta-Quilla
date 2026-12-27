@@ -169,6 +169,7 @@ export default function App() {
   const [socialReminderOpen, setSocialReminderOpen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [requestedSidebarTab, setRequestedSidebarTab] = useState(null);
+  const hasDeepLinkRef = useRef(false);
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
 
   // ---- Contextual route report trigger ----
@@ -432,6 +433,7 @@ export default function App() {
     if (loading || authLoading || currentPage === 'admin') return;
     if (isNativeApp() && !isAuthenticated) return;
     if (hasCompletedOnboarding()) return;
+    if (hasDeepLinkRef.current) return;
     if (
       dailyReminderOpen ||
       socialReminderOpen ||
@@ -480,6 +482,60 @@ export default function App() {
 
   const handleSelectSidebarTab = useCallback((tab) => {
     setRequestedSidebarTab({ tab, _t: Date.now() });
+  }, []);
+
+  // Deep-link desde páginas SEO (/como-llegar/... y /rutas/...) hacia el planificador o catálogo
+  useEffect(() => {
+    if (isNativeApp() || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const destino = (params.get('destino') || '').trim();
+    const dlat = Number(params.get('dlat'));
+    const dlng = Number(params.get('dlng'));
+    const operador = (params.get('operador') || '').trim();
+    const query = (params.get('q') || '').trim();
+
+    if (
+      destino &&
+      Number.isFinite(dlat) &&
+      Number.isFinite(dlng) &&
+      dlat >= 10.2 &&
+      dlat <= 11.4 &&
+      dlng >= -75.5 &&
+      dlng <= -74.5
+    ) {
+      hasDeepLinkRef.current = true;
+      setDestFromMap({
+        lat: dlat,
+        lng: dlng,
+        displayName: destino.slice(0, 90),
+        focusOrigin: true,
+        _t: Date.now(),
+      });
+      setRequestedSidebarTab({ tab: 'navigate', _t: Date.now() });
+      setMenuOpen(true);
+      try {
+        window.history.replaceState({}, '', '/');
+      } catch {
+        // Silencioso si el navegador restringe history
+      }
+      return;
+    }
+
+    if (operador || query) {
+      hasDeepLinkRef.current = true;
+      setRequestedSidebarTab({
+        tab: 'routes',
+        company: operador ? operador.slice(0, 80) : 'all',
+        query: query ? query.slice(0, 80) : '',
+        _t: Date.now(),
+      });
+      setMenuOpen(true);
+      try {
+        window.history.replaceState({}, '', '/');
+      } catch {
+        // Silencioso si el navegador restringe history
+      }
+    }
   }, []);
   const hasQuickBar = Boolean(
     !navigationResult && (previewOrigin || previewDestination || originFromMap || destFromMap)
