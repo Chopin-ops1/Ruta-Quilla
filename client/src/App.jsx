@@ -170,6 +170,12 @@ export default function App() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [requestedSidebarTab, setRequestedSidebarTab] = useState(null);
   const hasDeepLinkRef = useRef(false);
+  const [isDeepLinkEntry] = useState(() => {
+    if (isNativeApp() || typeof window === 'undefined') return false;
+    const p = new URLSearchParams(window.location.search);
+    return Boolean((p.get('destino') && p.get('dlat') && p.get('dlng')) || p.get('operador') || p.get('q'));
+  });
+  const prevAuthenticatedRef = useRef(false);
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
 
   // ---- Contextual route report trigger ----
@@ -433,7 +439,7 @@ export default function App() {
     if (loading || authLoading || currentPage === 'admin') return;
     if (isNativeApp() && !isAuthenticated) return;
     if (hasCompletedOnboarding()) return;
-    if (hasDeepLinkRef.current) return;
+    if (hasDeepLinkRef.current || isDeepLinkEntry) return;
     if (
       dailyReminderOpen ||
       socialReminderOpen ||
@@ -563,7 +569,9 @@ export default function App() {
    * so no residual data from the previous session is visible.
    */
   useEffect(() => {
-    if (!isAuthenticated) {
+    const wasAuth = prevAuthenticatedRef.current;
+    prevAuthenticatedRef.current = isAuthenticated;
+    if (wasAuth && !isAuthenticated) {
       setNavigationResult(null);
       setSelectedRoute(null);
       setLoadingRouteId(null);
@@ -1733,6 +1741,7 @@ export default function App() {
             showInstallGuide ||
             showCommunity ||
             showOnboarding ||
+            isDeepLinkEntry ||
             liveNavOption ||
             isCapturing ||
             currentPage === 'admin'
@@ -1761,6 +1770,7 @@ export default function App() {
             showInstallGuide ||
             showCommunity ||
             showOnboarding ||
+            isDeepLinkEntry ||
             liveNavOption ||
             isCapturing ||
             currentPage === 'admin'
