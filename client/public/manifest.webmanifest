@@ -4,12 +4,20 @@
   "short_name": "RutaQuilla",
   "description": "Encuentra rutas de buses del transporte público colectivo en Barranquilla y su área metropolitana.",
   "start_url": "/",
+  "scope": "/",
+  "orientation": "portrait-primary",
   "display": "standalone",
   "background_color": "#0D1014",
-  "theme_color": "#FFC21A",
+  "theme_color": "#0D1014",
   "lang": "es-CO",
   "categories": ["navigation", "travel"],
   "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/logo.png",
       "sizes": "512x512",

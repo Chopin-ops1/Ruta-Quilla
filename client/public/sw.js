@@ -1,13 +1,18 @@
-const SHELL_CACHE = 'rutaquilla-shell-v5';
-const API_CACHE = 'rutaquilla-api-v5';
-const ASSETS_CACHE = 'rutaquilla-assets-v5';
-const SHELL_ASSETS = ['/', '/logo.png', '/manifest.webmanifest'];
+const SHELL_CACHE = 'rutaquilla-shell-v6';
+const API_CACHE = 'rutaquilla-api-v6';
+const ASSETS_CACHE = 'rutaquilla-assets-v6';
+const SHELL_ASSETS = ['/', '/logo.png', '/apple-touch-icon.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_ASSETS)).catch(() => {})
   );
-  self.skipWaiting();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {

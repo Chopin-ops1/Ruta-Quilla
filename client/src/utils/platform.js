@@ -32,6 +32,25 @@ export function isGoogleInAppBrowser() {
   return /\bGSA\/|; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(ua);
 }
 
+export function isIOSInAppBrowser() {
+  if (!isIOSBrowser() || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /\bGSA\/|FBAN|FBAV|Instagram|WhatsApp|TikTok|BytedanceWebview|Musical_ly|Line\/|Twitter|Snapchat/i.test(ua);
+}
+
+export function isIOSChromeOrAltBrowser() {
+  if (!isIOSBrowser() || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+}
+
+export function isIOSSafari() {
+  if (!isIOSBrowser() || typeof navigator === 'undefined') return false;
+  if (isIOSInAppBrowser() || isIOSChromeOrAltBrowser()) return false;
+  const ua = navigator.userAgent || '';
+  return /Safari/i.test(ua);
+}
+
 export function isStandalonePWA() {
   if (typeof window === 'undefined') return false;
   return Boolean(

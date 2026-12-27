@@ -28,7 +28,7 @@ const CATEGORIES = [
   { id: 'all', label: 'Todas' },
   { id: 'rutas', label: 'Rutas y Mapa' },
   { id: 'tarifas', label: 'Tarifas' },
-  { id: 'android', label: 'App Android' },
+  { id: 'android', label: 'App Android / iOS' },
   { id: 'riesgos', label: 'Zonas y Reportes' },
   { id: 'cuenta', label: 'Cuenta y Legal' },
 ];
@@ -37,6 +37,7 @@ export default function FaqModal({
   isOpen,
   onClose,
   onOpenInstallGuide,
+  onOpenIOSInstallGuide,
   onShowLegal,
   onOpenDonation,
   onStartTutorial,
@@ -46,6 +47,7 @@ export default function FaqModal({
     <FaqModalContent
       onClose={onClose}
       onOpenInstallGuide={onOpenInstallGuide}
+      onOpenIOSInstallGuide={onOpenIOSInstallGuide}
       onShowLegal={onShowLegal}
       onOpenDonation={onOpenDonation}
       onStartTutorial={onStartTutorial}
@@ -56,6 +58,7 @@ export default function FaqModal({
 function FaqModalContent({
   onClose,
   onOpenInstallGuide,
+  onOpenIOSInstallGuide,
   onShowLegal,
   onOpenDonation,
   onStartTutorial,
@@ -112,6 +115,15 @@ function FaqModalContent({
           : null,
       },
       {
+        id: 'app-ios',
+        category: 'android',
+        title: '¿Puedo instalar RutaQuilla en mi iPhone (iOS)?',
+        body: 'Sí, gratis y sin pasar por la App Store. Abre rutaquilla.me en Safari, toca el botón Compartir y selecciona "Agregar a pantalla de inicio". RutaQuilla quedará con su ícono propio, se abrirá en pantalla completa como una app y se actualizará automáticamente cada vez que lancemos mejoras.',
+        action: onOpenIOSInstallGuide
+          ? { label: 'Abrir guía para instalar en iPhone', icon: Smartphone, onClick: () => { onClose?.(); onOpenIOSInstallGuide(); } }
+          : null,
+      },
+      {
         id: 'zonas-riesgo',
         category: 'riesgos',
         title: '¿Qué son las Zonas de Riesgo y cómo agrego una en el mapa?',
@@ -148,7 +160,7 @@ function FaqModalContent({
           : null,
       },
     ],
-    [todayFare, onClose, onOpenInstallGuide, onShowLegal, onOpenDonation]
+    [todayFare, onClose, onOpenInstallGuide, onOpenIOSInstallGuide, onShowLegal, onOpenDonation]
   );
 
   const filtered = useMemo(() => {

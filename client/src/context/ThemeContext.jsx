@@ -58,10 +58,20 @@ export function ThemeProvider({ children }) {
   const [mapMarkerStyle, setMapMarkerStyleState] = useState(getInitialMapMarker);
   const [reduceMotion, setReduceMotionState] = useState(getInitialReduceMotion);
 
-  // Apply the theme to <html> whenever it changes
+  // Apply the theme to <html> whenever it changes and sync theme-color meta
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(THEME_KEY, theme);
+
+    const targetColor = theme === 'light' ? '#FBF9F4' : '#0D1014';
+    let meta = document.getElementById('rq-theme-color') || document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.id = 'rq-theme-color';
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', targetColor);
   }, [theme]);
 
   useEffect(() => {
