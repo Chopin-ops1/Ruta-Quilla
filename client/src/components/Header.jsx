@@ -45,7 +45,7 @@ const HEADER_SOCIAL_CYCLE = [
 ];
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { isNativeApp } from '../utils/platform';
+import { isNativeApp, isIOSBrowser, isStandalonePWA } from '../utils/platform';
 import { DEFAULT_APK_DOWNLOAD_URL } from '../config/appVersion';
 import { isSoundMuted, toggleSoundMuted, fxTap } from '../utils/soundAndHaptics';
 import { VOICE_OPTIONS, getVoiceProfile, setVoiceProfile, speak } from '../utils/voiceGuide';
@@ -91,6 +91,7 @@ export default function Header({
   hasAndroidUpdate = false,
   appVersion = '2.4.2',
   onDownloadAndroid,
+  onInstallIOS,
   onOpenCommunity,
   onOpenSocial,
   onOpenFaq,
@@ -353,6 +354,27 @@ export default function Header({
             >
               <Download size={13} />
               <span style={{ fontSize: 11.5, fontWeight: 700 }}>App</span>
+            </button>
+          ) : isStandalonePWA() ? null : isIOSBrowser() ? (
+            <button
+              type="button"
+              onClick={() => {
+                fxTap();
+                onInstallIOS?.();
+              }}
+              id="install-ios-pwa-btn"
+              aria-label="Instalar RutaQuilla en iPhone"
+              title="Instalar en iPhone"
+              className="rq-chip hidden md:inline-flex"
+              style={{
+                height: 32,
+                padding: '0 10px',
+                borderColor: 'color-mix(in srgb, var(--brand) 42%, var(--border-color))',
+                color: 'var(--brand)',
+              }}
+            >
+              <Smartphone size={13} />
+              <span style={{ fontSize: 11.5, fontWeight: 700 }}>App iOS</span>
             </button>
           ) : (
             <a
@@ -694,7 +716,7 @@ export default function Header({
                   </button>
                 )}
 
-                {!isNativeApp() && (
+                {!isNativeApp() && !isStandalonePWA() && (
                   canInstallPWA ? (
                     <button
                       type="button"
@@ -706,6 +728,18 @@ export default function Header({
                       style={{ ...menuRowStyle, color: 'var(--brand)', fontWeight: 600 }}
                     >
                       <Download size={14} /> Instalar app
+                    </button>
+                  ) : isIOSBrowser() ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        fxTap();
+                        setShowGuestMenu(false);
+                        onInstallIOS?.();
+                      }}
+                      style={{ ...menuRowStyle, color: 'var(--brand)', fontWeight: 600 }}
+                    >
+                      <Smartphone size={14} /> Instalar en iPhone
                     </button>
                   ) : (
                     <a
@@ -1374,23 +1408,38 @@ export default function Header({
                           </button>
                         )}
 
-                        {!isNativeApp() && (
-                          <a
-                            href={DEFAULT_APK_DOWNLOAD_URL}
-                            download="RutaQuilla.apk"
-                            className="flex md:hidden"
-                            onClick={(e) => {
-                              fxTap();
-                              setShowUserMenu(false);
-                              if (typeof onDownloadAndroid === 'function') {
-                                e.preventDefault();
-                                onDownloadAndroid();
-                              }
-                            }}
-                            style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12, color: 'var(--brand)', fontWeight: 600 }}
-                          >
-                            <Smartphone size={13} /> Descargar App Android
-                          </a>
+                        {!isNativeApp() && !isStandalonePWA() && (
+                          isIOSBrowser() ? (
+                            <button
+                              type="button"
+                              className="flex md:hidden"
+                              onClick={() => {
+                                fxTap();
+                                setShowUserMenu(false);
+                                onInstallIOS?.();
+                              }}
+                              style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12, color: 'var(--brand)', fontWeight: 600 }}
+                            >
+                              <Smartphone size={13} /> Instalar en iPhone
+                            </button>
+                          ) : (
+                            <a
+                              href={DEFAULT_APK_DOWNLOAD_URL}
+                              download="RutaQuilla.apk"
+                              className="flex md:hidden"
+                              onClick={(e) => {
+                                fxTap();
+                                setShowUserMenu(false);
+                                if (typeof onDownloadAndroid === 'function') {
+                                  e.preventDefault();
+                                  onDownloadAndroid();
+                                }
+                              }}
+                              style={{ ...menuRowStyle, padding: '8.5px 16px', fontSize: 12, color: 'var(--brand)', fontWeight: 600 }}
+                            >
+                              <Smartphone size={13} /> Descargar App Android
+                            </a>
+                          )
                         )}
 
                         {onOpenSocial && (

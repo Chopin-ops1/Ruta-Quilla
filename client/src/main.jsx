@@ -12,9 +12,38 @@ import './index.css';
 if ('serviceWorker' in navigator && !isNativeApp()) {
   if (import.meta.env.PROD) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch((err) => {
-        console.warn('Service worker registration skipped:', err.message);
-      });
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then((registration) => {
+          const notifyUpdate = () => {
+            window.dispatchEvent(
+              new CustomEvent('rq-sw-update-available', { detail: { registration } })
+            );
+          };
+
+          if (registration.waiting && navigator.serviceWorker.controller) {
+            notifyUpdate();
+          }
+
+          registration.addEventListener('updatefound', () => {
+            const installing = registration.installing;
+            if (!installing) return;
+            installing.addEventListener('statechange', () => {
+              if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+                notifyUpdate();
+              }
+            });
+          });
+
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+              registration.update().catch(() => {});
+            }
+          });
+        })
+        .catch((err) => {
+          console.warn('Service worker registration skipped:', err.message);
+        });
     });
   } else {
     navigator.serviceWorker

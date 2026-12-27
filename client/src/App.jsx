@@ -30,6 +30,8 @@ import { trackEvent } from './utils/analytics';
 import { fxRouteFound, fxPinDrop } from './utils/soundAndHaptics';
 import { requestNavAlertPermission } from './utils/voiceGuide';
 import AndroidAppInviteBanner from './components/AndroidAppInviteBanner';
+import IOSAppInviteBanner from './components/IOSAppInviteBanner';
+import PWAUpdateBanner from './components/PWAUpdateBanner';
 import {
   LOCAL_APP_VERSION,
   LOCAL_ANDROID_VERSION_CODE,
@@ -56,6 +58,7 @@ import {
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const UpdateChangelogModal = lazy(() => import('./components/UpdateChangelogModal'));
 const AndroidInstallGuideModal = lazy(() => import('./components/AndroidInstallGuideModal'));
+const IOSInstallGuideModal = lazy(() => import('./components/IOSInstallGuideModal'));
 const LoginModal = lazy(() => import('./components/LoginModal'));
 const AndroidAuthScreen = lazy(() => import('./components/AndroidAuthScreen'));
 const LegalPages = lazy(() => import('./components/LegalPages'));
@@ -253,6 +256,7 @@ export default function App() {
   }));
   const [releaseModal, setReleaseModal] = useState({ open: false, mode: 'changelog' });
   const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [showIOSInstallGuide, setShowIOSInstallGuide] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -357,6 +361,10 @@ export default function App() {
     }
   }, [activeRelease?.downloadUrl]);
 
+  const handleOpenIOSInstallGuide = useCallback(() => {
+    setShowIOSInstallGuide(true);
+  }, []);
+
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
@@ -450,6 +458,7 @@ export default function App() {
       showDonation ||
       showCommunity ||
       showInstallGuide ||
+      showIOSInstallGuide ||
       showRiskZoneModal ||
       releaseModal.open
     ) {
@@ -473,6 +482,7 @@ export default function App() {
     showDonation,
     showCommunity,
     showInstallGuide,
+    showIOSInstallGuide,
     showRiskZoneModal,
     releaseModal.open,
   ]);
@@ -1330,6 +1340,7 @@ export default function App() {
         hasAndroidUpdate={androidUpdateAvailable}
         appVersion={installedVersionInfo.versionName}
         onDownloadAndroid={handleRequestAndroidDownload}
+        onInstallIOS={handleOpenIOSInstallGuide}
         onOpenFaq={() => setShowFaq(true)}
         onOpenDonation={() => setShowDonation(true)}
         donationEnabled={publicConfig?.donation?.enabled !== false}
@@ -1349,6 +1360,7 @@ export default function App() {
           isOpen={menuOpen}
           requestedTab={requestedSidebarTab}
           onDownloadAndroid={handleRequestAndroidDownload}
+          onInstallIOS={handleOpenIOSInstallGuide}
           onOpenFaq={() => setShowFaq(true)}
           onOpenDonation={() => setShowDonation(true)}
           donationEnabled={publicConfig?.donation?.enabled !== false}
@@ -1640,6 +1652,7 @@ export default function App() {
           showRiskZoneModal ||
           releaseModal.open ||
           showInstallGuide ||
+          showIOSInstallGuide ||
           showCommunity ||
           showOnboarding ||
           liveNavOption ||
@@ -1652,6 +1665,38 @@ export default function App() {
         bottomOffset={hasQuickBar ? 148 : 16}
         onOpenInstallGuide={() => setShowInstallGuide(true)}
       />
+
+      <IOSAppInviteBanner
+        blocked={Boolean(
+          loading ||
+          !hasCompletedOnboarding() ||
+          showLogin ||
+          showLegal ||
+          showFaq ||
+          showDonation ||
+          showProfileModal ||
+          christmasGreetingOpen ||
+          dailyReminderOpen ||
+          socialReminderOpen ||
+          showSocialModal ||
+          showRiskZoneModal ||
+          releaseModal.open ||
+          showInstallGuide ||
+          showIOSInstallGuide ||
+          showCommunity ||
+          showOnboarding ||
+          liveNavOption ||
+          isCapturing ||
+          navigationResult ||
+          selectedRoute ||
+          hideMobileMapChrome ||
+          currentPage === 'admin'
+        )}
+        bottomOffset={hasQuickBar ? 148 : 16}
+        onOpenInstallGuide={handleOpenIOSInstallGuide}
+      />
+
+      <PWAUpdateBanner bottomOffset={hasQuickBar ? 148 : 16} />
 
       <Suspense fallback={null}>
         {showRiskZoneModal && (
@@ -1680,6 +1725,7 @@ export default function App() {
             isOpen={showFaq}
             onClose={() => setShowFaq(false)}
             onOpenInstallGuide={() => setShowInstallGuide(true)}
+            onOpenIOSInstallGuide={handleOpenIOSInstallGuide}
             onShowLegal={setShowLegal}
             onOpenDonation={publicConfig?.donation?.enabled !== false ? () => setShowDonation(true) : undefined}
             onStartTutorial={handleStartTutorial}
@@ -1711,6 +1757,7 @@ export default function App() {
             showRiskZoneModal ||
             releaseModal.open ||
             showInstallGuide ||
+            showIOSInstallGuide ||
             showCommunity ||
             showOnboarding ||
             liveNavOption ||
@@ -1739,6 +1786,7 @@ export default function App() {
             showRiskZoneModal ||
             releaseModal.open ||
             showInstallGuide ||
+            showIOSInstallGuide ||
             showCommunity ||
             showOnboarding ||
             isDeepLinkEntry ||
@@ -1768,6 +1816,7 @@ export default function App() {
             showRiskZoneModal ||
             releaseModal.open ||
             showInstallGuide ||
+            showIOSInstallGuide ||
             showCommunity ||
             showOnboarding ||
             isDeepLinkEntry ||
@@ -1796,6 +1845,7 @@ export default function App() {
             installedVersion={installedVersionInfo.versionName}
             onClose={handleCloseReleaseModal}
             onOpenInstallGuide={handleRequestAndroidDownload}
+            onOpenIOSInstallGuide={handleOpenIOSInstallGuide}
           />
         )}
 
@@ -1804,6 +1854,13 @@ export default function App() {
             isOpen={showInstallGuide}
             downloadUrl={activeRelease?.downloadUrl || DEFAULT_APK_DOWNLOAD_URL}
             onClose={() => setShowInstallGuide(false)}
+          />
+        )}
+
+        {showIOSInstallGuide && (
+          <IOSInstallGuideModal
+            isOpen={showIOSInstallGuide}
+            onClose={() => setShowIOSInstallGuide(false)}
           />
         )}
       </Suspense>

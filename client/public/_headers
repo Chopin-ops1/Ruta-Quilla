@@ -13,6 +13,9 @@
 /sw.js
   Cache-Control: no-cache
 
+/manifest.webmanifest
+  Cache-Control: no-cache
+
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff

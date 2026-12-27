@@ -2,7 +2,7 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
 
     <!-- SEO Primary Meta Tags -->
@@ -35,7 +35,8 @@
     <meta name="twitter:image:alt" content="RutaQuilla — Mapa interactivo de rutas de buses y Transmetro en Barranquilla" />
 
     <!-- Theme & PWA -->
-    <meta name="theme-color" content="#0D1014" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" id="rq-theme-color" content="#0D1014" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="RutaQuilla" />
@@ -49,7 +50,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" href="/logo.png" />
-    <link rel="apple-touch-icon" href="/logo.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
     <!-- Preconnect to CDNs for faster tile & font loading -->
     <link rel="preconnect" href="https://tiles.openfreemap.org" />
@@ -68,7 +69,7 @@
           "url": "https://rutaquilla.me/",
           "description": "Plataforma gratuita para consultar rutas de buses urbanos, Transmetro e intermunicipales en Barranquilla y su área metropolitana.",
           "applicationCategory": "TransportApplication",
-          "operatingSystem": "Web, Android",
+          "operatingSystem": "Web, Android, iOS (PWA)",
           "inLanguage": "es-CO",
           "offers": {
             "@type": "Offer",

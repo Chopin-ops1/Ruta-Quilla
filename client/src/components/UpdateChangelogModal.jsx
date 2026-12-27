@@ -16,7 +16,7 @@ import {
   Settings,
   AlertCircle,
 } from 'lucide-react';
-import { isNativeApp } from '../utils/platform';
+import { isNativeApp, isIOSBrowser, isStandalonePWA } from '../utils/platform';
 import { fxRouteFound, fxTap } from '../utils/soundAndHaptics';
 import {
   DEFAULT_APK_DOWNLOAD_URL,
@@ -53,6 +53,11 @@ const CATEGORY_STYLE = {
     bg: 'var(--mangle-soft)',
     color: 'var(--mangle)',
   },
+  iOS: {
+    icon: Smartphone,
+    bg: 'var(--mangle-soft)',
+    color: 'var(--mangle)',
+  },
   'Tu cuenta': {
     icon: ShieldCheck,
     bg: 'var(--caribe-soft)',
@@ -85,6 +90,7 @@ export default function UpdateChangelogModal({
   onClose,
   onDownloadUpdate,
   onOpenInstallGuide,
+  onOpenIOSInstallGuide,
 }) {
   const [updateState, setUpdateState] = useState('idle'); // 'idle' | 'downloading' | 'permission_required' | 'error'
   const [installPerm, setInstallPerm] = useState('checking'); // 'checking' | 'granted' | 'needed' | 'unsupported'
@@ -585,24 +591,40 @@ export default function UpdateChangelogModal({
             )
           ) : (
             <>
-              {!native && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    fxTap();
-                    if (typeof onOpenInstallGuide === 'function') {
+              {!native && !isStandalonePWA() && (
+                isIOSBrowser() ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
                       onClose?.();
-                      onOpenInstallGuide();
-                    } else {
-                      window.open(downloadUrl, '_blank', 'noopener,noreferrer');
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg border-0 cursor-pointer"
-                  style={{ color: 'var(--mangle)', background: 'var(--mangle-soft)' }}
-                >
-                  <Smartphone size={13} />
-                  App Android
-                </button>
+                      onOpenIOSInstallGuide?.();
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg border-0 cursor-pointer"
+                    style={{ color: 'var(--mangle)', background: 'var(--mangle-soft)' }}
+                  >
+                    <Smartphone size={13} />
+                    App iOS
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      if (typeof onOpenInstallGuide === 'function') {
+                        onClose?.();
+                        onOpenInstallGuide();
+                      } else {
+                        window.open(downloadUrl, '_blank', 'noopener,noreferrer');
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg border-0 cursor-pointer"
+                    style={{ color: 'var(--mangle)', background: 'var(--mangle-soft)' }}
+                  >
+                    <Smartphone size={13} />
+                    App Android
+                  </button>
+                )
               )}
               <button
                 type="button"

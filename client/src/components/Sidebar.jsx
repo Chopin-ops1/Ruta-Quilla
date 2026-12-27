@@ -47,7 +47,7 @@ import OperatorBadge from './OperatorBadge';
 import { getOperatorBrand, getLiveryBackground } from '../utils/operatorBrand';
 import { getRouteLength } from '../utils/geoUtils';
 import { safeColor } from '../utils/sanitize';
-import { isNativeApp } from '../utils/platform';
+import { isNativeApp, isIOSBrowser, isStandalonePWA } from '../utils/platform';
 import { DEFAULT_APK_DOWNLOAD_URL } from '../config/appVersion';
 import { getTodayBarranquillaFare, getEffectiveRouteFare, formatCop } from '../utils/colombiaFare';
 import RouteNavigator from './RouteNavigator';
@@ -744,6 +744,7 @@ export default function Sidebar({
   onPreviewDestinationChange,
   activeReports = [],
   onDownloadAndroid,
+  onInstallIOS,
   onOpenFaq,
   onOpenDonation,
   donationEnabled = true,
@@ -1867,47 +1868,81 @@ export default function Sidebar({
           </Motion.div>
         </div>
 
-        {/* Descarga app Android en web */}
-        {!isNativeApp() && (
+        {/* Descarga / instalación de app en web (Android APK o iPhone PWA) */}
+        {!isNativeApp() && !isStandalonePWA() && (
           <div className="px-3 pb-2.5 pt-2" style={{ borderTop: '1px solid var(--border-color)' }}>
-            <a
-              href={DEFAULT_APK_DOWNLOAD_URL}
-              download="RutaQuilla.apk"
-              onClick={(e) => {
-                if (typeof onDownloadAndroid === 'function') {
-                  e.preventDefault();
-                  onDownloadAndroid();
-                }
-              }}
-              className="rq-card w-full p-2.5 flex items-center gap-2.5 cursor-pointer text-left"
-              style={{ textDecoration: 'none' }}
-            >
-              <div
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 8,
-                  background: 'var(--mangle-soft)',
-                  color: 'var(--mangle)',
-                  border: '1px solid color-mix(in srgb, var(--mangle) 30%, transparent)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
+            {isIOSBrowser() ? (
+              <button
+                type="button"
+                onClick={() => onInstallIOS?.()}
+                className="rq-card w-full p-2.5 flex items-center gap-2.5 cursor-pointer text-left"
               >
-                <Download size={14} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold m-0" style={{ color: 'var(--text-primary)' }}>
-                  App para Android
-                </p>
-                <p className="text-[10px] m-0" style={{ color: 'var(--text-muted)' }}>
-                  Instala la app oficial con guía paso a paso
-                </p>
-              </div>
-              <ChevronRight size={13} style={{ color: 'var(--text-muted)' }} />
-            </a>
+                <div
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 8,
+                    background: 'var(--mangle-soft)',
+                    color: 'var(--mangle)',
+                    border: '1px solid color-mix(in srgb, var(--mangle) 30%, transparent)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Download size={14} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold m-0" style={{ color: 'var(--text-primary)' }}>
+                    App para iPhone (iOS)
+                  </p>
+                  <p className="text-[10px] m-0" style={{ color: 'var(--text-muted)' }}>
+                    Agrégala a tu pantalla de inicio desde Safari
+                  </p>
+                </div>
+                <ChevronRight size={13} style={{ color: 'var(--text-muted)' }} />
+              </button>
+            ) : (
+              <a
+                href={DEFAULT_APK_DOWNLOAD_URL}
+                download="RutaQuilla.apk"
+                onClick={(e) => {
+                  if (typeof onDownloadAndroid === 'function') {
+                    e.preventDefault();
+                    onDownloadAndroid();
+                  }
+                }}
+                className="rq-card w-full p-2.5 flex items-center gap-2.5 cursor-pointer text-left"
+                style={{ textDecoration: 'none' }}
+              >
+                <div
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 8,
+                    background: 'var(--mangle-soft)',
+                    color: 'var(--mangle)',
+                    border: '1px solid color-mix(in srgb, var(--mangle) 30%, transparent)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Download size={14} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold m-0" style={{ color: 'var(--text-primary)' }}>
+                    App para Android
+                  </p>
+                  <p className="text-[10px] m-0" style={{ color: 'var(--text-muted)' }}>
+                    Instala la app oficial con guía paso a paso
+                  </p>
+                </div>
+                <ChevronRight size={13} style={{ color: 'var(--text-muted)' }} />
+              </a>
+            )}
           </div>
         )}
 

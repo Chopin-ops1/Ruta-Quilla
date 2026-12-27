@@ -16,6 +16,7 @@ import {
   isAndroidPlatform,
   isAndroidBrowser,
   isIOSBrowser,
+  isStandalonePWA,
 } from './platform';
 import { LOCAL_APP_VERSION } from '../config/appVersion';
 
@@ -67,6 +68,7 @@ function isOptedOutInStorage() {
 
 function getPlatformTag() {
   if (isNativeApp() || isAndroidPlatform()) return 'android';
+  if (isIOSBrowser() && isStandalonePWA()) return 'ios_pwa';
   if (isAndroidBrowser() || isIOSBrowser()) return 'web_mobile';
   if (typeof window !== 'undefined' && window.innerWidth < 768) return 'web_mobile';
   return 'web_desktop';
