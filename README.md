@@ -4,11 +4,12 @@
 
 <br />
 
-[![Versión](https://img.shields.io/badge/versión-2.6.0-FFC21A?style=flat-square&labelColor=14181E)](client/src/config/appVersion.js)
+[![Versión](https://img.shields.io/badge/versión-2.9.13-FFC21A?style=flat-square&labelColor=14181E)](client/src/config/appVersion.js)
 [![Plataformas](https://img.shields.io/badge/plataformas-Web_%2B_Android-1F9D6B?style=flat-square&labelColor=14181E)](https://rutaquilla.me)
 [![MapLibre GL](https://img.shields.io/badge/MapLibre_GL-6.19-3B8BF0?style=flat-square&labelColor=14181E)](client/package.json)
 [![React](https://img.shields.io/badge/React-19-14181E?style=flat-square&labelColor=0D1014&color=E8EDF5)](client/package.json)
 [![Node.js](https://img.shields.io/badge/Node.js-Express_4_%2B_MongoDB-14181E?style=flat-square&labelColor=0D1014&color=A3A9B4)](server/package.json)
+[![Licencia](https://img.shields.io/badge/licencia-MIT-1F9D6B?style=flat-square&labelColor=14181E)](LICENSE)
 
 <br />
 
@@ -255,7 +256,7 @@ El archivo [render.yaml](render.yaml) define los dos servicios en Render:
 
 ## Licencia
 
-Proyecto desarrollado con fines educativos y de utilidad pública para mejorar la movilidad urbana en Barranquilla, Colombia.
+Proyecto bajo licencia [MIT](LICENSE), desarrollado con fines educativos y de utilidad pública para mejorar la movilidad urbana en Barranquilla, Colombia.
 
 <br />
 
