@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { shareRouteSummary } from '../utils/platform';
 import { getEffectiveRouteFare, getTodayBarranquillaFare, formatCop } from '../utils/colombiaFare';
+import { getEstimatedRouteFrequency } from '../utils/routeFrequency';
 import { fxTap } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
 import { MiniRouteJourneySvg } from './BarranquillaIllustrations';
@@ -56,6 +57,7 @@ function RouteResultBarContent({
   const options = navigationResult.options;
   const selectedOpt = options[selectedOptionIdx] || options[0];
   const selectedCategory = getRouteCategory(selectedOpt);
+  const selectedFreq = getEstimatedRouteFrequency(selectedOpt.route?.horarios);
   const routeCol = selectedOpt.route.color || '#FFC21A';
   const mainRouteName =
     selectedOpt.isTransfer && selectedOpt.transfer?.secondRoute
@@ -326,6 +328,48 @@ function RouteResultBarContent({
                   }}
                 >
                   2 pasajes
+                </span>
+              )}
+              {selectedOpt.isTransfer && selectedOpt.transfer?.isIntegrated && (
+                <span
+                  className="font-mono"
+                  style={{
+                    padding: '1px 5px',
+                    borderRadius: 4,
+                    background: 'var(--mangle-soft, rgba(16,185,129,0.14))',
+                    color: 'var(--mangle)',
+                    fontSize: 8.5,
+                    fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                    lineHeight: 1.3,
+                  }}
+                >
+                  Integrado · 1 pasaje
+                </span>
+              )}
+              {selectedFreq && (
+                <span
+                  className="font-mono"
+                  title={selectedFreq.disclaimer}
+                  style={{
+                    padding: '1px 5px',
+                    borderRadius: 4,
+                    background: selectedFreq.outOfServiceWarning
+                      ? 'var(--brand-soft)'
+                      : 'var(--bg-surface)',
+                    border: selectedFreq.outOfServiceWarning
+                      ? 'none'
+                      : '1px solid var(--border-color)',
+                    color: selectedFreq.outOfServiceWarning
+                      ? 'var(--fare-fg)'
+                      : 'var(--text-secondary)',
+                    fontSize: 8.5,
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {selectedFreq.compactWarning || selectedFreq.shortLabel}
                 </span>
               )}
             </div>
@@ -692,6 +736,17 @@ function RouteResultBarContent({
                 </Motion.div>
               </>
             )}
+            {selectedFreq && (
+              <p
+                className="text-[10.5px] m-0 pt-1 leading-snug"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                {selectedFreq.outOfServiceWarning
+                  ? `${selectedFreq.outOfServiceWarning}. `
+                  : `Frecuencia referencial: ${selectedFreq.rangeText}. `}
+                Estimada según horarios recopilados; no es GPS en tiempo real y puede variar según tráfico o despacho.
+              </p>
+            )}
           </div>
 
           {Array.isArray(selectedOpt.groupedVariants) && selectedOpt.groupedVariants.length > 0 && (
@@ -779,6 +834,7 @@ function RouteResultBarContent({
                   const segWalk1 = opt.boardPoint?.walkDistance < 45 ? 10 : Math.max(14, Math.min(26, (opt.boardPoint?.walkMinutes || 1) * 3));
                   const segBus = Math.max(46, (opt.busMinutes || 5) * 3);
                   const segWalk2 = opt.alightPoint?.walkDistance < 45 ? 10 : Math.max(14, Math.min(26, (opt.alightPoint?.walkMinutes || 1) * 3));
+                  const altFreq = getEstimatedRouteFrequency(opt.route?.horarios);
 
                   return (
                     <div
@@ -849,6 +905,38 @@ function RouteResultBarContent({
                                   Transmetro
                                 </span>
                               )}
+                              {opt.isTransfer && opt.transfer?.sistemasNoIntegrados && (
+                                <span
+                                  className="font-mono"
+                                  style={{
+                                    padding: '1px 4px',
+                                    borderRadius: 4,
+                                    background: 'var(--brand-soft)',
+                                    color: 'var(--fare-fg)',
+                                    fontSize: 8.5,
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  2 pasajes
+                                </span>
+                              )}
+                              {opt.isTransfer && opt.transfer?.isIntegrated && (
+                                <span
+                                  className="font-mono"
+                                  style={{
+                                    padding: '1px 4px',
+                                    borderRadius: 4,
+                                    background: 'var(--mangle-soft, rgba(16,185,129,0.14))',
+                                    color: 'var(--mangle)',
+                                    fontSize: 8.5,
+                                    fontWeight: 700,
+                                    whiteSpace: 'nowrap',
+                                    lineHeight: 1.3,
+                                  }}
+                                >
+                                  1 pasaje
+                                </span>
+                              )}
                               {altCat === 'intermunicipal' && (
                                 <span
                                   className="font-mono"
@@ -862,6 +950,31 @@ function RouteResultBarContent({
                                   }}
                                 >
                                   Intermunicipal
+                                </span>
+                              )}
+                              {altFreq && (
+                                <span
+                                  className="font-mono"
+                                  title={altFreq.disclaimer}
+                                  style={{
+                                    padding: '1px 4px',
+                                    borderRadius: 4,
+                                    background: altFreq.outOfServiceWarning
+                                      ? 'var(--brand-soft)'
+                                      : 'var(--bg-surface)',
+                                    border: altFreq.outOfServiceWarning
+                                      ? 'none'
+                                      : '1px solid var(--border-color)',
+                                    color: altFreq.outOfServiceWarning
+                                      ? 'var(--fare-fg)'
+                                      : 'var(--text-secondary)',
+                                    fontSize: 8.5,
+                                    fontWeight: 600,
+                                    whiteSpace: 'nowrap',
+                                    lineHeight: 1.3,
+                                  }}
+                                >
+                                  {altFreq.compactWarning || altFreq.compactLabel}
                                 </span>
                               )}
                             </div>

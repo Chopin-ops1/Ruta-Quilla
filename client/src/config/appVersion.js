@@ -4,26 +4,30 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.13';
-export const LOCAL_ANDROID_VERSION_CODE = 40;
+export const LOCAL_APP_VERSION = '2.9.14';
+export const LOCAL_ANDROID_VERSION_CODE = 41;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
-export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.13.apk';
+export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.14.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.13 · ¡Feliz Navidad, Barranquilla!',
-  summary: 'Celebramos la Navidad con toda Barranquilla con una postal animada especial de la Ventana al Mundo, el Gran Malecón y la brisa decembrina disponible del 25 al 27 de diciembre.',
+  title: 'RutaQuilla 2.9.14 · Rutas más inteligentes y Transmetro integrado',
+  summary: 'Mejoramos la selección de tu mejor ruta para evitar transbordos innecesarios con doble pasaje, integramos las combinaciones de Transmetro en 1 solo pasaje y sumamos frecuencia referencial en tus búsquedas.',
   downloadUrl: DEFAULT_VERSIONED_APK_URL,
-  publishedAt: '2026-12-25',
+  publishedAt: '2026-12-29',
   highlights: [
     {
-      category: 'Navidad',
-      text: 'Saludo navideño interactivo y animado de Barranquilla (Ventana al Mundo, árbol gigante iluminado, Gran Malecón y bus festivo de RutaQuilla) visible una sola vez del 25 al 27 de diciembre en web, móvil y Android.',
+      category: 'Rutas',
+      text: 'Ahora priorizamos rutas directas sobre transbordos de 2 pasajes cuando el ahorro de tiempo es menor a 10 minutos, y te avisamos con claridad cuándo un viaje requiere 1 o 2 pasajes.',
     },
     {
-      category: 'Comunidad',
-      text: 'Gracias por moverte con RutaQuilla durante todo el año: seguimos mejorando tus rutas para que llegues siempre seguro a celebrar con los tuyos.',
+      category: 'Transmetro',
+      text: 'Las combinaciones de alimentadora + troncal de Transmetro ahora aparecen en tus resultados como transbordo integrado con 1 solo pasaje.',
+    },
+    {
+      category: 'Horarios',
+      text: 'Agregamos la frecuencia referencial estimada de cada ruta (según horarios recopilados) para ayudarte a decidir mejor antes de salir.',
     },
   ],
 };

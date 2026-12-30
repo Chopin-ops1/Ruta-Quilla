@@ -34,6 +34,7 @@ import { getCurrentPosition } from '../services/gpsService';
 import { useToast } from '../context/ToastContext';
 import { shareRouteSummary } from '../utils/platform';
 import { getEffectiveRouteFare, getTodayBarranquillaFare, formatCop } from '../utils/colombiaFare';
+import { getEstimatedRouteFrequency } from '../utils/routeFrequency';
 import { fxTap, fxSearchStart, fxRouteFound, fxPinDrop } from '../utils/soundAndHaptics';
 import {
   getRouteCategory,
@@ -961,6 +962,7 @@ export default function RouteNavigator({
                   const isExpanded = expandedOption === idx;
                   const routeCol = opt.route.color || '#FFC21A';
                   const routeCat = getRouteCategory(opt);
+                  const optFreq = getEstimatedRouteFrequency(opt.route?.horarios);
                   const boardInfo = describeBoardWalk(opt.boardPoint?.walkDistance, opt.boardPoint?.walkMinutes);
                   const alightInfo = describeAlightWalk(opt.alightPoint?.walkDistance, opt.alightPoint?.walkMinutes);
                   const groupedVariants = Array.isArray(opt.groupedVariants) ? opt.groupedVariants : [];
@@ -1023,7 +1025,7 @@ export default function RouteNavigator({
                             {/* Etiquetas + tiempo protagonista */}
                             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
                               <div style={{ flex: 1, minWidth: 0 }}>
-                                {(opt.isOptimal || opt.isTransfer || opt.transfer?.sistemasNoIntegrados || routeCat === 'masivo' || routeCat === 'intermunicipal') && (
+                                {(opt.isOptimal || opt.isTransfer || opt.transfer?.sistemasNoIntegrados || routeCat === 'masivo' || routeCat === 'intermunicipal' || Boolean(optFreq)) && (
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginBottom: 6 }}>
                                     {opt.isOptimal && (
                                       <span
@@ -1104,6 +1106,48 @@ export default function RouteNavigator({
                                         }}
                                       >
                                         2 pasajes
+                                      </span>
+                                    )}
+                                    {opt.isTransfer && opt.transfer?.isIntegrated && (
+                                      <span
+                                        className="font-mono"
+                                        style={{
+                                          padding: '2px 7px',
+                                          borderRadius: 5,
+                                          background: 'var(--mangle-soft, rgba(16,185,129,0.14))',
+                                          color: 'var(--mangle)',
+                                          fontSize: 9.5,
+                                          fontWeight: 700,
+                                          whiteSpace: 'nowrap',
+                                          lineHeight: 1.3,
+                                        }}
+                                      >
+                                        Integrado · 1 pasaje
+                                      </span>
+                                    )}
+                                    {optFreq && (
+                                      <span
+                                        className="font-mono"
+                                        title={optFreq.disclaimer}
+                                        style={{
+                                          padding: '2px 7px',
+                                          borderRadius: 5,
+                                          background: optFreq.outOfServiceWarning
+                                            ? 'var(--brand-soft)'
+                                            : 'var(--bg-surface)',
+                                          border: optFreq.outOfServiceWarning
+                                            ? 'none'
+                                            : '1px solid var(--border-color)',
+                                          color: optFreq.outOfServiceWarning
+                                            ? 'var(--fare-fg)'
+                                            : 'var(--text-secondary)',
+                                          fontSize: 9.5,
+                                          fontWeight: 600,
+                                          whiteSpace: 'nowrap',
+                                          lineHeight: 1.3,
+                                        }}
+                                      >
+                                        {optFreq.compactWarning || optFreq.shortLabel}
                                       </span>
                                     )}
                                   </div>
@@ -1391,6 +1435,21 @@ export default function RouteNavigator({
                                   </div>
                                 </div>
                               ))}
+                              {optFreq && (
+                                <p
+                                  style={{
+                                    fontSize: 10.5,
+                                    color: 'var(--text-muted)',
+                                    margin: '4px 0 0',
+                                    lineHeight: 1.4,
+                                  }}
+                                >
+                                  {optFreq.outOfServiceWarning
+                                    ? `${optFreq.outOfServiceWarning}. `
+                                    : `Frecuencia referencial: ${optFreq.rangeText}. `}
+                                  Estimada según horarios recopilados; no es GPS en tiempo real y puede variar según tráfico o despacho.
+                                </p>
+                              )}
                             </div>
                           )}
                         </div>

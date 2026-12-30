@@ -17,15 +17,18 @@ function printOptions(label, opts, ms) {
     return;
   }
   opts.forEach((o, i) => {
+    const fareTag = o.isTransfer
+      ? (o.transfer?.isIntegrated ? ' [INTEGRADO 1 pasaje]' : ' [2 pasajes]')
+      : '';
     const tr = o.isTransfer && o.transfer?.secondRoute
-      ? ` -> [TRANSBORDO ${o.transfer.walkDistance}m] ${o.transfer.secondRoute.codigo || ''} ${o.transfer.secondRoute.name} (${o.transfer.secondRoute.company}, ${o.transfer.secondDirection})`
+      ? `${fareTag} -> [TRANSBORDO ${o.transfer.walkDistance}m] ${o.transfer.secondRoute.codigo || ''} ${o.transfer.secondRoute.name} (${o.transfer.secondRoute.company}, ${o.transfer.secondDirection})`
       : '';
     const interTag = o.route.esIntermunicipal ? ' [INTER]' : '';
     const variantsTag = Array.isArray(o.groupedVariants) && o.groupedVariants.length > 0
       ? ` (+${o.groupedVariants.length} variantes: ${o.groupedVariants.map((v) => v.route.name).join(', ')})`
       : '';
     console.log(
-      `  #${i + 1}${o.isOptimal ? ' [ÓPTIMA]' : ''}${interTag}: [${o.route.codigo || '-'}] ${o.route.name} (${o.route.company}) dir=${o.direction} | caminata=${o.boardPoint.walkDistance}+${o.isTransfer ? o.transfer.walkDistance + '+' : ''}${o.alightPoint.walkDistance}=${o.totalWalkDistance}m | bus=${o.busDistance}m (~${o.busMinutes}m) | total=~${o.totalMinutes}m | cost=${o.cost}${variantsTag}${tr}`
+      `  #${i + 1}${o.isOptimal ? ' [ÓPTIMA]' : ''}${interTag}: [${o.route.codigo || '-'}] ${o.route.name} (${o.route.company}) dir=${o.direction} | caminata=${o.boardPoint.walkDistance}+${o.isTransfer ? o.transfer.walkDistance + '+' : ''}${o.alightPoint.walkDistance}=${o.totalWalkDistance}m | bus=${o.busDistance}m (~${o.busMinutes}m) | total=~${o.totalMinutes}m | $${o.route.fare} | cost=${o.cost}${variantsTag}${tr}`
     );
   });
 }
@@ -138,9 +141,263 @@ function runSyntheticIntermunicipalPriorityAndGroupingTest() {
   }
 }
 
+function runSyntheticTwoFareTransferVsDirectTest() {
+  // Ruta directa urbana: ~6 km en bus (~24 min) con caminata razonable (~220 m).
+  // Dos buses urbanos con transbordo: ~3.5 km (~14 min bus) + ~1 min caminata + 6 min espera = ~21 min (ahorro < 10 min).
+  const origin = { lat: 10.9900, lng: -74.8000 };
+  const destination = { lat: 10.9900, lng: -74.7680 };
+
+  const directRoute = {
+    _id: 'syn-direct-urban',
+    nombre: 'Bus Directo Largo',
+    codigo: 'D1',
+    operador: 'UrbanoCo',
+    color: '#1F9D6B',
+    type: 'official',
+    sistema: 'urbano',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.8000, 10.9920],
+          [-74.7920, 11.0000],
+          [-74.7760, 11.0000],
+          [-74.7680, 10.9920],
+        ],
+      },
+    },
+  };
+  const legA = {
+    _id: 'syn-tr-a',
+    nombre: 'Bus Tramo A',
+    codigo: 'TA',
+    operador: 'UrbanoA',
+    color: '#F59E0B',
+    type: 'official',
+    sistema: 'urbano',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.8000, 10.9900],
+          [-74.7840, 10.9900],
+        ],
+      },
+    },
+  };
+  const legB = {
+    _id: 'syn-tr-b',
+    nombre: 'Bus Tramo B',
+    codigo: 'TB',
+    operador: 'UrbanoB',
+    color: '#06B6D4',
+    type: 'official',
+    sistema: 'urbano',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.7840, 10.9900],
+          [-74.7680, 10.9900],
+        ],
+      },
+    },
+  };
+
+  const t0 = Date.now();
+  const opts = planTrips({
+    origin,
+    destination,
+    nearOrigin: [directRoute, legA],
+    nearDest: [directRoute, legB],
+    findNearestOfficialStop,
+    getEffectiveRouteFare,
+  });
+  printOptions('Prueba sintética directa vs transbordo 2 pasajes ahorro <10m (sin BD)', opts, Date.now() - t0);
+  if (!opts.length || opts[0].isTransfer || !opts[0].isOptimal || opts[0].route._id !== 'syn-direct-urban') {
+    throw new Error('Prueba sintética directa vs 2 pasajes fallida: la ruta directa debe seguir siendo óptima');
+  }
+}
+
+function runSyntheticTwoFareTransferBigSavingTest() {
+  // Ruta directa con gran rodeo (~12.5 km => ~50 min en bus) y caminata larga (>850 m o ahorro >15 min).
+  // Dos buses urbanos directos (~3.5 km => ~14 min + espera = ~20 min).
+  const origin = { lat: 10.9900, lng: -74.8000 };
+  const destination = { lat: 10.9900, lng: -74.7680 };
+
+  const detourDirect = {
+    _id: 'syn-detour-urban',
+    nombre: 'Bus Directo Rodeo',
+    codigo: 'DR',
+    operador: 'UrbanoCo',
+    color: '#1F9D6B',
+    type: 'official',
+    sistema: 'urbano',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.8000, 10.9900],
+          [-74.8000, 11.0300],
+          [-74.7680, 11.0300],
+          [-74.7680, 10.9900],
+        ],
+      },
+    },
+  };
+  const legA = {
+    _id: 'syn-big-a',
+    nombre: 'Bus Rápido A',
+    codigo: 'BA',
+    operador: 'UrbanoA',
+    color: '#F59E0B',
+    type: 'official',
+    sistema: 'urbano',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.8000, 10.9900],
+          [-74.7840, 10.9900],
+        ],
+      },
+    },
+  };
+  const legB = {
+    _id: 'syn-big-b',
+    nombre: 'Bus Rápido B',
+    codigo: 'BB',
+    operador: 'UrbanoB',
+    color: '#06B6D4',
+    type: 'official',
+    sistema: 'urbano',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.7840, 10.9900],
+          [-74.7680, 10.9900],
+        ],
+      },
+    },
+  };
+
+  const t0 = Date.now();
+  const opts = planTrips({
+    origin,
+    destination,
+    nearOrigin: [detourDirect, legA],
+    nearDest: [detourDirect, legB],
+    findNearestOfficialStop,
+    getEffectiveRouteFare,
+  });
+  printOptions('Prueba sintética transbordo 2 pasajes ahorro >=10m (sin BD)', opts, Date.now() - t0);
+  const trOpt = opts.find((o) => o.isTransfer);
+  if (!trOpt) {
+    throw new Error('Prueba sintética ahorro >=10m fallida: no devolvió la opción de transbordo');
+  }
+  const singleFare = getEffectiveRouteFare(legA);
+  if (!trOpt.transfer.sistemasNoIntegrados || trOpt.transfer.isIntegrated !== false) {
+    throw new Error('Prueba sintética ahorro >=10m fallida: flags de no integrado incorrectos');
+  }
+  if (trOpt.route.fare !== singleFare * 2) {
+    throw new Error(`Prueba sintética ahorro >=10m fallida: esperaba tarifa ${singleFare * 2}, obtuvo ${trOpt.route.fare}`);
+  }
+}
+
+function runSyntheticTransmetroIntegratedTransferTest() {
+  // Hay un bus urbano directo muy cerca (caminata ~100 m), pero además existe
+  // una alimentadora Transmetro (A8-3) que cruza una troncal dispersa (S1, vértices cada ~1.1 km).
+  const origin = { lat: 10.9900, lng: -74.8000 };
+  const destination = { lat: 10.9900, lng: -74.7650 };
+
+  const directUrban = {
+    _id: 'syn-urban-direct-tm',
+    nombre: 'Bus Urbano Directo',
+    codigo: 'U10',
+    operador: 'UrbanoCo',
+    color: '#1F9D6B',
+    type: 'official',
+    sistema: 'urbano',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.8000, 10.9908],
+          [-74.7825, 10.9908],
+          [-74.7650, 10.9908],
+        ],
+      },
+    },
+  };
+  const feeder = {
+    _id: 'syn-tm-feeder',
+    nombre: 'Prado',
+    codigo: 'A8-3',
+    operador: 'Transmetro',
+    color: '#0EA5E9',
+    type: 'official',
+    sistema: 'masivo',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.8000, 10.9900],
+          [-74.7920, 10.9900],
+          [-74.7860, 10.9900], // Cruza el segmento medio de S1 (vértices de S1 están a ~600m al N y S)
+        ],
+      },
+    },
+  };
+  const sparseTrunk = {
+    _id: 'syn-tm-trunk',
+    nombre: 'Portal de Soledad',
+    codigo: 'S1',
+    operador: 'Transmetro',
+    color: '#E11D48',
+    type: 'official',
+    sistema: 'masivo',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.7860, 10.9955], // ~610 m al norte del cruce
+          [-74.7860, 10.9845], // ~610 m al sur del cruce (sin vértice cercano al cruce)
+          [-74.7650, 10.9895],
+        ],
+      },
+    },
+  };
+
+  const t0 = Date.now();
+  const opts = planTrips({
+    origin,
+    destination,
+    nearOrigin: [directUrban, feeder],
+    nearDest: [directUrban, sparseTrunk],
+    findNearestOfficialStop,
+    getEffectiveRouteFare,
+  });
+  printOptions('Prueba sintética Transmetro integrado con troncal dispersa (sin BD)', opts, Date.now() - t0);
+  const tmOpt = opts.find((o) => o.isTransfer && o.transfer?.isIntegrated);
+  if (!tmOpt) {
+    throw new Error('Prueba sintética Transmetro fallida: no encontró el transbordo integrado A8-3 -> S1');
+  }
+  const singleFare = getEffectiveRouteFare(feeder);
+  if (tmOpt.transfer.sistemasNoIntegrados !== false) {
+    throw new Error('Prueba sintética Transmetro fallida: sistemasNoIntegrados debe ser false');
+  }
+  if (tmOpt.route.fare !== singleFare) {
+    throw new Error(`Prueba sintética Transmetro fallida: esperaba 1 pasaje (${singleFare}), obtuvo ${tmOpt.route.fare}`);
+  }
+}
+
 async function main() {
   runSyntheticLoopTest();
   runSyntheticIntermunicipalPriorityAndGroupingTest();
+  runSyntheticTwoFareTransferVsDirectTest();
+  runSyntheticTwoFareTransferBigSavingTest();
+  runSyntheticTransmetroIntegratedTransferTest();
 
   if (!process.env.MONGO_URI) {
     throw new Error('MONGO_URI no definido en .env');
@@ -177,6 +434,11 @@ async function main() {
       name: 'Caso 5: Corredor Cra 38 (C.C. Americano -> Centro)',
       origin: { lat: 10.9895, lng: -74.8085 },
       destination: { lat: 10.9822, lng: -74.7888 },
+    },
+    {
+      name: 'Caso 6: Corredor Transmetro (Soledad 2000 -> Prado / Calle 72)',
+      origin: { lat: 10.90668, lng: -74.78552 },
+      destination: { lat: 10.9965, lng: -74.8012 },
     },
   ];
 

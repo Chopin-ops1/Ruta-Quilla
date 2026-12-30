@@ -78,7 +78,6 @@ function ScheduleRow({ label, block }) {
   const freqParts = [];
   if (freq?.pico != null) freqParts.push(`pico ${freq.pico}m`);
   if (freq?.valle != null && freq.valle !== freq?.pico) freqParts.push(`valle ${freq.valle}m`);
-  const freqStr = freqParts.length > 0 ? ` · ${freqParts.join(' / ')}` : '';
 
   return (
     <div className="flex items-start justify-between gap-2 text-[11px] py-1">
@@ -487,6 +486,9 @@ function SelectedRouteFicha({
               <ScheduleRow label="Lun – Vie" block={route.horarios.lunes_a_viernes} />
               <ScheduleRow label="Sábado" block={route.horarios.sabado} />
               <ScheduleRow label="Dom / Fest" block={route.horarios.domingo_y_festivos} />
+              <p className="text-[10px] m-0 mt-1.5 leading-snug" style={{ color: 'var(--text-muted)' }}>
+                Frecuencia referencial según horarios recopilados; no es tiempo real y puede variar por tráfico o despacho.
+              </p>
             </div>
           ) : (
             <p className="text-[11px] m-0 py-0.5" style={{ color: 'var(--text-muted)' }}>

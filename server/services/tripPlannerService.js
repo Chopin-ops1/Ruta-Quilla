@@ -17,10 +17,18 @@ const MAX_TRANSFER_WALK = 350;
 const MIN_BUS_DIST = 500;
 const WALK_SPEED = 80; // m/min
 const BUS_SPEED = 250; // m/min
+const TRUNK_BUS_SPEED = 340; // m/min (~20.4 km/h para troncales Transmetro en carril exclusivo)
 const WALK_WEIGHT = 2;
 const BOARD_PENALTY = 5;
 const TRANSFER_PENALTY = 8;
+const INTEGRATED_TRANSFER_PENALTY = 4; // transbordo en estación/portal Transmetro (1 pasaje)
+const EXTRA_FARE_PENALTY = 14; // penalización por doble pasaje e imprevisibilidad de bus urbano
+const MIN_TRANSFER_TIME_SAVING_MIN = 10; // ahorro mínimo real para que un transbordo de 2 pasajes supere una directa
+const DIRECT_EXCESSIVE_WALK_M = 850; // umbral de caminata excesiva en una ruta directa
+const TRANSFER_DENSIFY_STEP_M = 150; // longitud máx. de segmento al densificar polilíneas para transbordos
 const INTERMUNICIPAL_PENALTY = 6;
+const MAX_INTEGRATED_TRANSFERS = 2;
+const MAX_NON_INTEGRATED_TRANSFERS = 2;
 const MAX_RESULTS = 25;
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -229,13 +237,85 @@ function buildRouteMeta(route, fare) {
   };
 }
 
-function computeGeneralizedCost(busDist, totalWalk, boardings, isTransfer, isIntermunicipal = false) {
+function isTransmetroTrunk(route) {
+  return Boolean(
+    route &&
+      route.sistema === 'masivo' &&
+      /^(S|R|B)\d+$/i.test(String(route.codigo || '').trim())
+  );
+}
+
+function getRouteBusSpeed(route) {
+  return isTransmetroTrunk(route) ? TRUNK_BUS_SPEED : BUS_SPEED;
+}
+
+function isIntegratedTransferPair(routeA, routeB) {
+  return Boolean(
+    (routeA?.sistema || 'urbano') === 'masivo' &&
+      (routeB?.sistema || 'urbano') === 'masivo'
+  );
+}
+
+/**
+ * Densifica una polilínea [lng, lat] insertando puntos intermedios cuando un
+ * segmento supera `maxSegmentM` metros (clave para troncales con pocos vértices).
+ */
+function densifyPolyline(coords, maxSegmentM = TRANSFER_DENSIFY_STEP_M) {
+  if (!Array.isArray(coords) || coords.length < 2) return coords;
+  const out = [coords[0]];
+  for (let i = 0; i < coords.length - 1; i++) {
+    const a = coords[i];
+    const b = coords[i + 1];
+    const dist = haversineM(a[1], a[0], b[1], b[0]);
+    if (dist > maxSegmentM) {
+      const steps = Math.ceil(dist / maxSegmentM);
+      for (let s = 1; s < steps; s++) {
+        const t = s / steps;
+        out.push([
+          Math.round((a[0] + (b[0] - a[0]) * t) * 1e6) / 1e6,
+          Math.round((a[1] + (b[1] - a[1]) * t) * 1e6) / 1e6,
+        ]);
+      }
+    }
+    out.push(b);
+  }
+  return out;
+}
+
+function computeGeneralizedCost(
+  busDist,
+  totalWalk,
+  boardings,
+  isTransfer,
+  isIntermunicipal = false,
+  options = {}
+) {
+  const busTerm =
+    typeof options.busMinutesOverride === 'number'
+      ? options.busMinutesOverride
+      : busDist / BUS_SPEED;
+  const walkTerm = WALK_WEIGHT * (totalWalk / WALK_SPEED);
+  const interTerm = isIntermunicipal ? INTERMUNICIPAL_PENALTY : 0;
+
+  if (!isTransfer) {
+    return busTerm + walkTerm + BOARD_PENALTY * boardings + interTerm;
+  }
+  if (options.isIntegratedTransfer) {
+    return (
+      busTerm +
+      walkTerm +
+      BOARD_PENALTY +
+      INTEGRATED_TRANSFER_PENALTY +
+      interTerm
+    );
+  }
   return (
-    busDist / BUS_SPEED +
-    WALK_WEIGHT * (totalWalk / WALK_SPEED) +
+    busTerm +
+    walkTerm +
     BOARD_PENALTY * boardings +
-    (isTransfer ? TRANSFER_PENALTY : 0) +
-    (isIntermunicipal ? INTERMUNICIPAL_PENALTY : 0)
+    TRANSFER_PENALTY +
+    EXTRA_FARE_PENALTY +
+    interTerm
   );
 }
 
@@ -314,9 +394,11 @@ function findBestTransfer(legA, legB) {
   const endB = Math.min(alightProj.segmentIndex, coordsB.length - 1);
   if (startA > endA || endB < startB) return null;
 
-  const strideA = Math.max(1, Math.ceil((endA - startA + 1) / 80));
-  const strideB = Math.max(1, Math.ceil((endB - startB + 1) / 80));
+  const strideA = Math.max(1, Math.ceil((endA - startA + 1) / 150));
+  const strideB = Math.max(1, Math.ceil((endB - startB + 1) / 150));
   const cosLat = Math.cos(coordsA[startA][1] * DEG_TO_RAD);
+  const speedA = getRouteBusSpeed(legA.route);
+  const speedB = getRouteBusSpeed(legB.route);
 
   let best = null;
   for (let i = startA; i <= endA; i += strideA) {
@@ -335,7 +417,7 @@ function findBestTransfer(legA, legB) {
       if (dist > MAX_TRANSFER_WALK) continue;
 
       const objective =
-        rideA / BUS_SPEED + WALK_WEIGHT * (dist / WALK_SPEED) + rideB / BUS_SPEED;
+        rideA / speedA + WALK_WEIGHT * (dist / WALK_SPEED) + rideB / speedB;
       if (!best || objective < best.objective) {
         best = {
           idxA: i,
@@ -411,6 +493,7 @@ function planTrips({
       candidates.push({ board: boardB, alight: alightB });
     }
 
+    const routeBusSpeed = getRouteBusSpeed(route);
     let bestPair = null;
     for (const pair of candidates) {
       const { board, alight } = pair;
@@ -425,7 +508,14 @@ function planTrips({
       const busDist = alightPos - boardPos;
       if (busDist < MIN_BUS_DIST) continue;
 
-      const cost = computeGeneralizedCost(busDist, totalWalk, 1, false, Boolean(route.esIntermunicipal));
+      const cost = computeGeneralizedCost(
+        busDist,
+        totalWalk,
+        1,
+        false,
+        Boolean(route.esIntermunicipal),
+        { busMinutesOverride: busDist / routeBusSpeed }
+      );
       if (!bestPair || cost < bestPair.cost) {
         bestPair = { board, alight, totalWalk, busDist, cost };
       }
@@ -435,7 +525,7 @@ function planTrips({
 
     const { board, alight, totalWalk, busDist, cost } = bestPair;
     const walkMinutes = Math.ceil(totalWalk / WALK_SPEED);
-    const busMinutes = Math.ceil(busDist / BUS_SPEED);
+    const busMinutes = Math.ceil(busDist / routeBusSpeed);
     const totalMinutes = walkMinutes + busMinutes;
 
     if (!passesQualityFilters(totalWalk, busDist, totalMinutes, directWalkMinutes)) continue;
@@ -473,54 +563,79 @@ function planTrips({
   directOptions.sort((a, b) => a.cost - b.cost);
   const bestDirect = directOptions[0] || null;
 
-  // Transbordos como último recurso
-  const shouldSearchTransfers =
+  // Transbordos no integrados (2 pasajes): solo si no hay directa o obliga a caminar mucho.
+  // Transbordos integrados Transmetro (masivo ↔ masivo, 1 pasaje): buscar siempre que haya cobertura.
+  const shouldSearchNonIntegratedTransfers =
     !bestDirect ||
     bestDirect.totalWalkDistance > 700 ||
-    bestDirect.alightPoint.walkDistance > 600;
+    bestDirect.alightPoint.walkDistance > 600 ||
+    bestDirect.busDistance > directWalkM * 1.8;
+  const uniqueDestEntries = dedupeRouteDirectionLegs(nearDest);
+  const hasMasivoOrigin = uniqueOriginEntries.some((e) => e.route?.sistema === 'masivo');
+  const hasMasivoDest = uniqueDestEntries.some((e) => e.route?.sistema === 'masivo');
+  const shouldSearchIntegratedTransfers = hasMasivoOrigin && hasMasivoDest;
 
   let transferOptions = [];
-  if (shouldSearchTransfers) {
-    const originLegs = uniqueOriginEntries
-      .map(({ route, dir, coords }) => {
-        const boardProj = closestPointOnLine(originPt, coords);
-        if (boardProj.distance > MAX_ACCESS_WALK) return null;
-        const cum = cumulativeLengths(coords);
-        return {
-          route,
-          dir,
-          coords,
-          boardProj,
-          cum,
-          boardPos: positionAlong(cum, coords, boardProj),
-        };
-      })
-      .filter(Boolean)
-      .sort((a, b) => a.boardProj.distance - b.boardProj.distance)
-      .slice(0, 35);
+  if (shouldSearchNonIntegratedTransfers || shouldSearchIntegratedTransfers) {
+    const buildTransferLegs = (entries, targetPt, maxWalk, projKey, posKey) => {
+      const filtered = shouldSearchNonIntegratedTransfers
+        ? entries
+        : entries.filter((e) => e.route?.sistema === 'masivo');
 
-    const destLegs = dedupeRouteDirectionLegs(nearDest)
-      .map(({ route, dir, coords }) => {
-        const alightProj = closestPointOnLine(destPt, coords);
-        if (alightProj.distance > MAX_EGRESS_WALK) return null;
-        const cum = cumulativeLengths(coords);
-        return {
-          route,
-          dir,
-          coords,
-          alightProj,
-          cum,
-          alightPos: positionAlong(cum, coords, alightProj),
-        };
-      })
-      .filter(Boolean)
-      .sort((a, b) => a.alightProj.distance - b.alightProj.distance)
-      .slice(0, 35);
+      const legs = filtered
+        .map(({ route, dir, coords }) => {
+          const denseCoords = densifyPolyline(coords, TRANSFER_DENSIFY_STEP_M);
+          const proj = closestPointOnLine(targetPt, denseCoords);
+          if (proj.distance > maxWalk) return null;
+          const cum = cumulativeLengths(denseCoords);
+          return {
+            route,
+            dir,
+            coords: denseCoords,
+            [projKey]: proj,
+            cum,
+            [posKey]: positionAlong(cum, denseCoords, proj),
+          };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a[projKey].distance - b[projKey].distance);
+
+      const top = legs.slice(0, 35);
+      const seen = new Set(top.map((l) => `${l.route._id}-${l.dir}`));
+      for (const leg of legs.slice(35)) {
+        if (leg.route?.sistema !== 'masivo') continue;
+        const key = `${leg.route._id}-${leg.dir}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          top.push(leg);
+        }
+      }
+      return top;
+    };
+
+    const originLegs = buildTransferLegs(
+      uniqueOriginEntries,
+      originPt,
+      MAX_ACCESS_WALK,
+      'boardProj',
+      'boardPos'
+    );
+    const destLegs = buildTransferLegs(
+      uniqueDestEntries,
+      destPt,
+      MAX_EGRESS_WALK,
+      'alightProj',
+      'alightPos'
+    );
 
     const candidates = [];
     for (const legA of originLegs) {
       for (const legB of destLegs) {
         if (String(legA.route._id) === String(legB.route._id)) continue;
+
+        const integrated = isIntegratedTransferPair(legA.route, legB.route);
+        if (integrated && !shouldSearchIntegratedTransfers) continue;
+        if (!integrated && !shouldSearchNonIntegratedTransfers) continue;
 
         const transfer = findBestTransfer(legA, legB);
         if (!transfer) continue;
@@ -531,11 +646,16 @@ function planTrips({
         const totalWalk = boardDist + transferWalk + alightDist;
         const totalBusDist = transfer.rideA + transfer.rideB;
 
+        const speedA = getRouteBusSpeed(legA.route);
+        const speedB = getRouteBusSpeed(legB.route);
         const walkMinutes = Math.ceil(totalWalk / WALK_SPEED);
-        const bus1Min = Math.ceil(transfer.rideA / BUS_SPEED);
-        const bus2Min = Math.ceil(transfer.rideB / BUS_SPEED);
+        const bus1Exact = transfer.rideA / speedA;
+        const bus2Exact = transfer.rideB / speedB;
+        const bus1Min = Math.ceil(bus1Exact);
+        const bus2Min = Math.ceil(bus2Exact);
         const totalBusMinutes = bus1Min + bus2Min;
-        const totalMinutes = walkMinutes + totalBusMinutes + 4;
+        const transferWaitMin = integrated ? 3 : 6;
+        const totalMinutes = walkMinutes + totalBusMinutes + transferWaitMin;
 
         if (!passesQualityFilters(totalWalk, totalBusDist, totalMinutes, directWalkMinutes)) {
           continue;
@@ -544,8 +664,32 @@ function planTrips({
         const isInterTransfer = Boolean(
           legA.route.esIntermunicipal || legB.route.esIntermunicipal
         );
-        const cost = computeGeneralizedCost(totalBusDist, totalWalk, 2, true, isInterTransfer);
-        if (bestDirect && cost >= bestDirect.cost) continue;
+        const cost = computeGeneralizedCost(
+          totalBusDist,
+          totalWalk,
+          2,
+          true,
+          isInterTransfer,
+          {
+            busMinutesOverride: bus1Exact + bus2Exact,
+            isIntegratedTransfer: integrated,
+          }
+        );
+
+        if (bestDirect) {
+          if (integrated) {
+            if (cost > bestDirect.cost * 1.45 + 6) continue;
+          } else {
+            const timeSaved = bestDirect.totalMinutes - totalMinutes;
+            const directHasExcessiveWalk =
+              bestDirect.totalWalkDistance > DIRECT_EXCESSIVE_WALK_M ||
+              bestDirect.alightPoint.walkDistance > 650;
+            if (cost >= bestDirect.cost) continue;
+            if (!directHasExcessiveWalk && timeSaved < MIN_TRANSFER_TIME_SAVING_MIN) {
+              continue;
+            }
+          }
+        }
 
         const busSeg1 = sliceLineString(legA.coords, legA.boardProj, {
           point: transfer.pointA,
@@ -560,9 +704,8 @@ function planTrips({
 
         const fareA = resolveFare(legA.route);
         const fareB = resolveFare(legB.route);
-        const combinedFare = fareA + fareB;
-        const sistemasNoIntegrados =
-          (legA.route.sistema || 'urbano') !== (legB.route.sistema || 'urbano');
+        const combinedFare = integrated ? Math.max(fareA, fareB) : fareA + fareB;
+        const sistemasNoIntegrados = !integrated;
         const transferBoardStop = resolveStop(legA.route, legA.boardProj.point);
         const transferAlightStop = resolveStop(legB.route, legB.alightProj.point);
 
@@ -595,6 +738,7 @@ function planTrips({
             secondBoardPoint: transfer.pointB,
             walkDistance: Math.round(transferWalk),
             walkMinutes: Math.ceil(transferWalk / WALK_SPEED),
+            isIntegrated: integrated,
             sistemasNoIntegrados,
             secondRoute: buildRouteMeta(legB.route, fareB),
             secondDirection: legB.dir,
@@ -608,12 +752,26 @@ function planTrips({
 
     candidates.sort((a, b) => a.cost - b.cost);
     const seenTransfers = new Set();
+    let integratedCount = 0;
+    let nonIntegratedCount = 0;
     for (const tc of candidates) {
       const key = `${tc.route._id}-${tc.direction}->${tc.transfer.secondRoute._id}-${tc.transfer.secondDirection}`;
       if (seenTransfers.has(key)) continue;
+      if (tc.transfer.isIntegrated) {
+        if (integratedCount >= MAX_INTEGRATED_TRANSFERS) continue;
+        integratedCount++;
+      } else {
+        if (nonIntegratedCount >= MAX_NON_INTEGRATED_TRANSFERS) continue;
+        nonIntegratedCount++;
+      }
       seenTransfers.add(key);
       transferOptions.push(tc);
-      if (transferOptions.length >= 2) break;
+      if (
+        integratedCount >= MAX_INTEGRATED_TRANSFERS &&
+        nonIntegratedCount >= MAX_NON_INTEGRATED_TRANSFERS
+      ) {
+        break;
+      }
     }
   }
 
@@ -658,12 +816,19 @@ module.exports = {
   MIN_BUS_DIST,
   WALK_SPEED,
   BUS_SPEED,
+  TRUNK_BUS_SPEED,
   WALK_WEIGHT,
   BOARD_PENALTY,
   TRANSFER_PENALTY,
+  INTEGRATED_TRANSFER_PENALTY,
+  EXTRA_FARE_PENALTY,
+  MIN_TRANSFER_TIME_SAVING_MIN,
   INTERMUNICIPAL_PENALTY,
   MAX_RESULTS,
   haversineM,
+  isTransmetroTrunk,
+  isIntegratedTransferPair,
+  densifyPolyline,
   cumulativeLengths,
   positionAlong,
   closestPointOnLineRange,
