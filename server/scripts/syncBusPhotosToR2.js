@@ -149,7 +149,7 @@ const CURATED_WEB_SOURCES = [
     localFile: 'lolaya_b10-2.jpg',
     slug: 'lolaya-b10-2-cordialidad',
     operator: 'Transportes Lolaya',
-    exactCodes: ['B10-2'],
+    exactCodes: [],
     isOperatorFallback: true,
     sourceUrl: 'https://lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2024/09/b10-2.jpg',
   },
@@ -426,6 +426,342 @@ const EXACT_ROUTE_SOURCES = [
     operator: 'Cootrantico',
     exactCodes: ['B20'],
     sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/05/b20-1.jpg',
+  },
+];
+
+/**
+ * Catálogo de fotos exactas 1:1 verificadas visualmente (#66 y #67) con match
+ * inequívoco por `_id` / `operador` + `nombre` (+ `exactCode` cuando hay homónimos)
+ * y crédito visible exacto en `busPhotoCredit`.
+ * Incluye 32 rutas nuevas (23 de #66 + 9 de #67) y el swap exacto de Lolaya B10-2 Viva.
+ */
+const EXACT_ROUTE_SOURCES_V2 = [
+  // --- Lote #66: Coolitoral (5) ---
+  {
+    routeId: '6b0509529a62a68bdff52439',
+    operator: 'Coolitoral',
+    exactRouteName: 'Centro Pueblo Calle 72',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes/coolitoral_b2_centro_pueblo.jpg',
+    slug: 'coolitoral-b1-centro-pueblo-c72',
+    credit: 'Cortesía: Buses de Barranquilla y la Costa (BBC)',
+  },
+  {
+    routeId: '6b0509529a62a68bdff52443',
+    operator: 'Coolitoral',
+    exactRouteName: 'MANANTIAL UNIVERSIDADES',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes/coolitoral_manantial.jpg',
+    slug: 'coolitoral-pt3b-manantial-universidades',
+    credit: 'Cortesía: Buses de Barranquilla y la Costa (BBC)',
+  },
+  {
+    routeId: '6b0509529a62a68bdff52440',
+    operator: 'Coolitoral',
+    exactRouteName: 'Circunvalar Universidades Villa Carolina',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes/coolitoral_villa_carolina.jpg',
+    slug: 'coolitoral-pt2-circunvalar-villa-carolina',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+  {
+    routeId: '6b0509529a62a68bdff52444',
+    operator: 'Coolitoral',
+    exactRouteName: 'Circular',
+    exactCode: 'PT4',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/coolitoral-coolitoral-ruta-circular.jpg',
+    slug: 'coolitoral-pt4-circular',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+  {
+    routeId: '6b0509529a62a68bdff5243c',
+    operator: 'Coolitoral',
+    exactRouteName: 'Makro Circunvalar Buenavista',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/coolitoral-coolitoral-ruta-circunvalar-buenavista.png',
+    slug: 'coolitoral-b17-makro-circunvalar-buenavista',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+
+  // --- Lote #66: Cootrab (1) ---
+  {
+    routeId: '6b0509529a62a68bdff52446',
+    operator: 'Cootrab',
+    exactRouteName: 'Palmas Cocos Placa Azul',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/cootrab-cootrab-placa-azul.jpg',
+    slug: 'cootrab-c5-palmas-cocos-placa-azul',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+
+  // --- Lote #66: Cootransco (1) ---
+  {
+    routeId: '6b0509529a62a68bdff5245d',
+    operator: 'Cootransco',
+    exactRouteName: 'Ruta Verde',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/cootransco-cootransco-ruta-verde.jpg',
+    slug: 'cootransco-c7a-ruta-verde',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+
+  // --- Lote #66: Cootrasol (2) ---
+  {
+    routeId: '6b0509539a62a68bdff52480',
+    operator: 'Cootrasol',
+    exactRouteName: 'Normandía',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/cootrasol_d4_2_normandia.jpg',
+    slug: 'cootrasol-d4-normandia',
+    credit: 'Cortesía: Buses de Barranquilla y la Costa (BBC)',
+  },
+  {
+    routeId: '6b0509539a62a68bdff52481',
+    operator: 'Cootrasol',
+    exactRouteName: 'Villa Angelita',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/cootrasol-cootrasol-arboleda-villa-angelita.jpg',
+    slug: 'cootrasol-d4-villa-angelita',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+
+  // --- Lote #66: Embusa (1) ---
+  {
+    routeId: '6b0509539a62a68bdff52483',
+    operator: 'Embusa',
+    exactRouteName: 'Calle 17 Palmas Andes Las Flores',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/embusa_b9_las_flores.jpg',
+    slug: 'embusa-b9-calle17-palmas-andes-las-flores',
+    credit: 'Cortesía: Buses de Barranquilla y la Costa (BBC)',
+  },
+
+  // --- Lote #66: Flota Angulo (2) ---
+  {
+    routeId: '6b0509539a62a68bdff5249d',
+    operator: 'Flota Angulo',
+    exactRouteName: 'Expreso Porvenir Alameda',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/flota-angulo-flota-angulo-miramar-alameda.jpg',
+    slug: 'flota-angulo-a7-expreso-porvenir-alameda',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+  {
+    routeId: '6b0509539a62a68bdff5249c',
+    operator: 'Flota Angulo',
+    exactRouteName: 'Expreso Porvenir Toboganes Pradera',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/flota-angulo-flota-angulo-colinas.jpg',
+    slug: 'flota-angulo-a7-expreso-porvenir-toboganes-pradera',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+
+  // --- Lote #66: Transmecar (2) ---
+  {
+    routeId: '6b0509539a62a68bdff524b0',
+    operator: 'Transmecar',
+    exactRouteName: 'Caracolí',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/Transmecar-D10-4172.webp',
+    slug: 'transmecar-d10-caracoli',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+  {
+    routeId: '6b0509539a62a68bdff524af',
+    operator: 'Transmecar',
+    exactRouteName: 'La Central - Soledad 2000',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/transmecar-transmecar-la-central.jpg',
+    slug: 'transmecar-d9-la-central-soledad2000',
+    credit: 'Cortesía: Buses de Barranquilla y la Costa (BBC)',
+  },
+
+  // --- Lote #66: Transportes Lolaya (3 nuevas + 1 swap exacto B10-2 Viva) ---
+  {
+    routeId: '6b0509539a62a68bdff524df',
+    operator: 'Transportes Lolaya',
+    exactRouteName: 'Soledad 2000 - Arboleda - Calle 72 - Zoológico',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/lolaya_d8_arboleda_c72_zoo.jpg',
+    slug: 'lolaya-d8-2-soledad2000-arboleda-c72-zoo',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+  {
+    routeId: '6b0509539a62a68bdff524de',
+    operator: 'Transportes Lolaya',
+    exactRouteName: 'Soledad 2000 - Calle 72 - Zoológico',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/lolaya_d8_2_soledad2000_c72_zoo.jpg',
+    slug: 'lolaya-d8-soledad2000-c72-zoo',
+    credit: 'Cortesía: El Heraldo',
+  },
+  {
+    routeId: '6b0509539a62a68bdff524dd',
+    operator: 'Transportes Lolaya',
+    exactRouteName: 'Cordialidad Calle 72 Zoologico',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/lolaya_b10_2_cordialidad_c72_zoo.jpg',
+    slug: 'lolaya-b10-3-cordialidad-c72-zoo',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+  {
+    routeId: '6b0509539a62a68bdff524dc',
+    operator: 'Transportes Lolaya',
+    exactRouteName: 'Cordialidad - Calle 72 - Zoológico - Viva Exito',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/lolaya_b10_4_cordialidad_viva.jpg',
+    slug: 'lolaya-b10-2-cordialidad-viva',
+    credit: 'Cortesía: Buses de Barranquilla y la Costa (BBC)',
+  },
+
+  // --- Lote #66: Transportes Monterrey (2) ---
+  {
+    routeId: '6b0509539a62a68bdff524e3',
+    operator: 'Transportes Monterrey',
+    exactRouteName: 'Bosque Aduanilla Cordialidad',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/monterrey_b12_cordialidad.jpg',
+    slug: 'monterrey-b12-cordialidad',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+  {
+    routeId: '6b0509539a62a68bdff524e2',
+    operator: 'Transportes Monterrey',
+    exactRouteName: 'Bosque Aduanilla Loma Bosque',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/monterrey_b12_2_loma_bosque.jpg',
+    slug: 'monterrey-b12-loma-bosque',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+
+  // --- Lote #66: Transurbar (2) ---
+  {
+    routeId: '6b0509539a62a68bdff524e5',
+    operator: 'Transurbar',
+    exactRouteName: 'María Modelo Circunvalar - Manuela Beltrán',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/transurbar-transurbar-maria-modelo-circunvalar.jpg',
+    slug: 'transurbar-d16-maria-modelo-circunvalar',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+  {
+    routeId: '6b0509539a62a68bdff524e6',
+    operator: 'Transurbar',
+    exactRouteName: 'María Modelo Cordialidad',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/transurbar-transurbar-maria-modelo-cordialidad.jpg',
+    slug: 'transurbar-d19-maria-modelo-cordialidad',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+
+  // --- Lote #66: Trasalfa (1) ---
+  {
+    routeId: '6b0509539a62a68bdff524e7',
+    operator: 'Trasalfa',
+    exactRouteName: 'Pimsa Calle 30 Vía 40',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/trasalfa-trasalfa-ruta-pimsa-calle-30.jpg',
+    slug: 'trasalfa-d14-pimsa-calle30',
+    credit: 'Cortesía: AMBQ / Las Rutas de Barranquilla',
+  },
+
+  // --- Lote #66: Trasalianco (1) ---
+  {
+    routeId: '6b0509539a62a68bdff524ea',
+    operator: 'Trasalianco',
+    exactRouteName: 'Malambo - Carmen - Bellavista',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/trasalianco-trasalianco-ruta-malambo-el-carmen-bellavista.jpg',
+    slug: 'trasalianco-d12-malambo-carmen-bellavista',
+    credit: 'Cortesía: Las Rutas de Barranquilla',
+  },
+
+  // --- Lote #67: Alianza Sodis (4) ---
+  {
+    routeId: '6b0509529a62a68bdff52423',
+    operator: 'Alianza Sodis',
+    exactRouteName: 'Ciudad del Puerto - Cordialidad - Ciudadela Universitaria',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes/sodis_ciudad_del_puerto_c21.jpg',
+    slug: 'sodis-c21-ciudad-del-puerto',
+    credit: null,
+  },
+  {
+    routeId: '6b0509529a62a68bdff52422',
+    operator: 'Alianza Sodis',
+    exactRouteName: 'Makro Circunvalar Buenavista',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/off_sodis_0003.webp',
+    slug: 'sodis-b17-makro-circunvalar-buenavista',
+    credit: 'Cortesía: Alianza Sodis',
+  },
+  {
+    routeId: '6b0509529a62a68bdff5241f',
+    operator: 'Alianza Sodis',
+    exactRouteName: 'Malvinas - Placa Roja',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/sodis-sodis-ruta-malvinas-roja.jpg',
+    slug: 'sodis-b14-malvinas-placa-roja',
+    credit: null,
+  },
+  {
+    routeId: '6b0509529a62a68bdff52421',
+    operator: 'Alianza Sodis',
+    exactRouteName: 'Sourdis - Calle 50',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/sodis-sodis-ruta-sourdis-villa-san-pablo.jpg',
+    slug: 'sodis-b15b-sourdis-calle50',
+    credit: null,
+  },
+
+  // --- Lote #67: Cooasoatlan (2) ---
+  {
+    routeId: '6b0509529a62a68bdff52428',
+    operator: 'Cooasoatlan',
+    exactRouteName: 'Calle 72 Tcherassi',
+    localPath:
+      'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas/cooasoatlan-cooasoatlan-calle-72-tcherassi.jpg',
+    slug: 'cooasoatlan-c20-calle72-tcherassi',
+    credit: 'Cortesía: Buses de Barranquilla y la Costa (BBC)',
+  },
+  {
+    routeId: '6b0509529a62a68bdff52426',
+    operator: 'Cooasoatlan',
+    exactRouteName: 'Calle 84 Cordialidad',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/wp_cooasoatlan_c1.jpg',
+    slug: 'cooasoatlan-c1-calle84-cordialidad',
+    credit: 'Cortesía: Buses de Barranquilla y la Costa (BBC)',
+  },
+
+  // --- Lote #67: La Carolina (3) ---
+  {
+    routeId: '6b0509539a62a68bdff524a2',
+    operator: 'La Carolina',
+    exactRouteName: 'C-17 Villa Carolina Alameda del Río',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/wp_carolina_c17_d7.jpg',
+    slug: 'la-carolina-d7-c17-villa-carolina-alameda',
+    credit: null,
+  },
+  {
+    routeId: '6b0509539a62a68bdff524a3',
+    operator: 'La Carolina',
+    exactRouteName: 'Express - Las Gaviotas - Calle 76',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/wp_carolina_express_a16_2.jpg',
+    slug: 'la-carolina-express-gaviotas-c76',
+    credit: null,
+  },
+  {
+    routeId: '6b0509539a62a68bdff5249f',
+    operator: 'La Carolina',
+    exactRouteName: 'Miramar - Alameda del Río',
+    localPath:
+      'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes-v2/carolina_miramar_alameda_1025_clean.jpg',
+    slug: 'la-carolina-a16-miramar-alameda',
+    credit: 'Cortesía: La Carolina Instagram',
   },
 ];
 
@@ -986,7 +1322,10 @@ async function processImageBuffer(filePath, options = {}) {
 async function loadCuratedWebAssets(curatedDir, sourceList = CURATED_WEB_SOURCES) {
   const assets = [];
   for (const spec of sourceList) {
-    const localPath = path.join(curatedDir, spec.localFile);
+    const localPath = spec.localPath
+      ? path.normalize(spec.localPath)
+      : path.join(curatedDir, spec.localFile);
+    const localFile = spec.localFile || path.basename(localPath);
     let rawBuffer = null;
     let sourceOrigin = 'local';
 
@@ -1007,13 +1346,14 @@ async function loadCuratedWebAssets(curatedDir, sourceList = CURATED_WEB_SOURCES
       throw new Error(`No existe archivo curado: ${localPath}`);
     }
 
-    const fallbackExt = path.extname(spec.localFile).toLowerCase().replace('.', '') || 'jpg';
+    const fallbackExt = path.extname(localFile).toLowerCase().replace('.', '') || 'jpg';
     const processed = await processImageFromBuffer(rawBuffer, fallbackExt, {
       cropBottomRatio: spec.cropBottomRatio || 0,
     });
 
     assets.push({
       ...spec,
+      localFile,
       localPath,
       sourceOrigin,
       fileName: `${spec.slug}.${processed.ext}`,
@@ -1157,7 +1497,9 @@ function loadSourceInventory(sourceDir, includeFlagged) {
  * Construye tablas de búsqueda desde `index.json` filtrando por archivos incluidos.
  */
 function buildMappingIndex(indexEntries, fileMap, curatedAssets = []) {
+  const byRouteId = new Map(); // routeId -> entry+file
   const byOperatorAndCode = new Map(); // `${opKey}|${code}` -> entry+file
+  const byOperatorAndExactNameCode = new Map(); // `${opKey}|${normName}|${normCode}` -> entry+file
   const byOperatorAndExactName = new Map(); // `${opKey}|${normName}` -> entry+file
   const byOperatorEntries = new Map(); // opKey -> Array<{ entry, file, normalizedCode, candidates }>
   const operatorCleanFallback = new Map(); // opKey -> file (preferencia: explícita o más usada/limpia)
@@ -1232,24 +1574,39 @@ function buildMappingIndex(indexEntries, fileMap, curatedAssets = []) {
     const normExactName = asset.exactRouteName
       ? normalizeTextForMatch(asset.exactRouteName)
       : '';
+    const normExactCode = asset.exactCode ? normalizeRouteCode(asset.exactCode) : '';
+    const routeId = asset.routeId ? String(asset.routeId).trim() : '';
 
-    if (normalizedCodes.length === 0 && !normExactName) continue;
+    if (normalizedCodes.length === 0 && !normExactName && !routeId) continue;
 
     const record = {
       entry: {
         operator: opCanonical,
-        code: normalizedCodes[0] || '',
+        code: normExactCode || normalizedCodes[0] || '',
         localFile: asset.localFile,
       },
       file: asset,
       operator: opCanonical,
       operatorKey: opK,
-      rawCode: normalizedCodes[0] || '',
+      rawCode: normExactCode || normalizedCodes[0] || '',
       candidates: normalizedCodes,
     };
 
+    if (routeId) {
+      byRouteId.set(routeId, record);
+    }
+
+    if (normExactName && normExactCode) {
+      byOperatorAndExactNameCode.set(`${opK}|${normExactName}|${normExactCode}`, record);
+      continue;
+    }
+
     if (normExactName) {
       byOperatorAndExactName.set(`${opK}|${normExactName}`, record);
+      continue;
+    }
+
+    if (routeId && normalizedCodes.length === 0) {
       continue;
     }
 
@@ -1267,7 +1624,9 @@ function buildMappingIndex(indexEntries, fileMap, curatedAssets = []) {
   operatorCleanFallback.clear();
 
   return {
+    byRouteId,
     byOperatorAndCode,
+    byOperatorAndExactNameCode,
     byOperatorAndExactName,
     byOperatorEntries,
     operatorCleanFallback,
@@ -1301,6 +1660,36 @@ function resolvePhotoForRoute(route, mappingIndex, publicBaseUrl, transmetroAsse
     };
   }
 
+  // 0.25 Match exacto 1:1 por _id de MongoDB (máxima precisión, cero ambigüedad)
+  if (route._id && mappingIndex.byRouteId) {
+    const exactById = mappingIndex.byRouteId.get(String(route._id));
+    if (exactById && exactById.file.usageCountInIndex <= 1) {
+      return {
+        file: exactById.file,
+        busPhotoUrl: `${publicBaseUrl}/${exactById.file.r2Key}`,
+        busPhotoScope: 'route',
+        busPhotoCredit: exactById.file.credit || null,
+        matchType: 'exact_route_id',
+      };
+    }
+  }
+
+  // 0.4 Match exacto 1:1 por operador + nombre exacto + código (desambigua homónimos en dry-run)
+  if (normName && normCode && mappingIndex.byOperatorAndExactNameCode) {
+    const exactByNameCode = mappingIndex.byOperatorAndExactNameCode.get(
+      `${opK}|${normName}|${normCode}`
+    );
+    if (exactByNameCode && exactByNameCode.file.usageCountInIndex <= 1) {
+      return {
+        file: exactByNameCode.file,
+        busPhotoUrl: `${publicBaseUrl}/${exactByNameCode.file.r2Key}`,
+        busPhotoScope: 'route',
+        busPhotoCredit: exactByNameCode.file.credit || null,
+        matchType: 'exact_route_name_code',
+      };
+    }
+  }
+
   // 0.5 Match exacto 1:1 por operador + nombre exacto de ruta (desambigua códigos repetidos o rutas sin código)
   if (normName && mappingIndex.byOperatorAndExactName) {
     const exactByName = mappingIndex.byOperatorAndExactName.get(`${opK}|${normName}`);
@@ -1309,7 +1698,7 @@ function resolvePhotoForRoute(route, mappingIndex, publicBaseUrl, transmetroAsse
         file: exactByName.file,
         busPhotoUrl: `${publicBaseUrl}/${exactByName.file.r2Key}`,
         busPhotoScope: 'route',
-        busPhotoCredit: null,
+        busPhotoCredit: exactByName.file.credit || null,
         matchType: 'exact_route_name',
       };
     }
@@ -1323,7 +1712,7 @@ function resolvePhotoForRoute(route, mappingIndex, publicBaseUrl, transmetroAsse
         file: exact.file,
         busPhotoUrl: `${publicBaseUrl}/${exact.file.r2Key}`,
         busPhotoScope: 'route',
-        busPhotoCredit: null,
+        busPhotoCredit: exact.file.credit || null,
         matchType: 'code_exact',
       };
     }
@@ -1345,7 +1734,7 @@ function resolvePhotoForRoute(route, mappingIndex, publicBaseUrl, transmetroAsse
         file: rec.file,
         busPhotoUrl: `${publicBaseUrl}/${rec.file.r2Key}`,
         busPhotoScope: 'route',
-        busPhotoCredit: null,
+        busPhotoCredit: rec.file.credit || null,
         matchType: 'name_exact',
       };
     }
@@ -1363,7 +1752,7 @@ function resolvePhotoForRoute(route, mappingIndex, publicBaseUrl, transmetroAsse
         file: transferRec.file,
         busPhotoUrl: `${publicBaseUrl}/${transferRec.file.r2Key}`,
         busPhotoScope: 'route',
-        busPhotoCredit: null,
+        busPhotoCredit: transferRec.file.credit || null,
         matchType: 'name_exact',
       };
     }
@@ -1516,12 +1905,14 @@ function generateClientCatalogSource({
       lines.push("    scope: 'operator',");
       lines.push('  },');
     } else if (entry.scope === 'operator') {
+      const creditExpr = entry.credit ? jsString(entry.credit) : 'null';
       lines.push(
-        `  ${jsKey(entry.codeKey)}: { url: \`\${R2_BUS_PHOTO_BASE}${entry.filePart}\`, credit: null, scope: 'operator' },`
+        `  ${jsKey(entry.codeKey)}: { url: \`\${R2_BUS_PHOTO_BASE}${entry.filePart}\`, credit: ${creditExpr}, scope: 'operator' },`
       );
     } else {
+      const creditExpr = entry.credit ? jsString(entry.credit) : 'null';
       lines.push(
-        `  ${jsKey(entry.codeKey)}: { url: \`\${R2_BUS_PHOTO_BASE}${entry.filePart}\`, credit: null },`
+        `  ${jsKey(entry.codeKey)}: { url: \`\${R2_BUS_PHOTO_BASE}${entry.filePart}\`, credit: ${creditExpr} },`
       );
     }
   }
@@ -1581,10 +1972,11 @@ async function run() {
   const transmetroAssets = await fetchTransmetroWikimediaAssets();
   const transmetroAssetList = Object.values(transmetroAssets);
 
-  // Cargar y convertir fotos curadas + fotos exactas 1:1 verificadas (#57)
+  // Cargar y convertir fotos curadas + fotos exactas 1:1 verificadas (#57, #66, #67)
   const curatedAssets = [
     ...(await loadCuratedWebAssets(args.curatedDir, CURATED_WEB_SOURCES)),
     ...(await loadCuratedWebAssets(args.exactRoutesDir, EXACT_ROUTE_SOURCES)),
+    ...(await loadCuratedWebAssets(args.exactRoutesDir, EXACT_ROUTE_SOURCES_V2)),
   ];
 
   // Procesar imágenes locales en memoria para conocer tamaños exactos (y preparar buffers en --apply)
@@ -1829,7 +2221,8 @@ async function run() {
     let uploadedCount = 0;
     let skippedExistingCount = 0;
 
-    const uploadQueue = [
+    const uploadQueueMap = new Map();
+    for (const item of [
       ...includedFiles.map((f) => ({
         r2Key: f.r2Key,
         processed: processedByFileName.get(f.fileName),
@@ -1842,7 +2235,10 @@ async function run() {
         r2Key: cur.r2Key,
         processed: cur.processed,
       })),
-    ];
+    ]) {
+      uploadQueueMap.set(item.r2Key, item);
+    }
+    const uploadQueue = [...uploadQueueMap.values()];
 
     for (const item of uploadQueue) {
       if (!args.force) {
