@@ -54,6 +54,9 @@ const {
 const DEFAULT_SOURCE_DIR = path.normalize(
   'c:/Users/USER/Documents/Proyecto predeterminado/rutaquilla-datos/conjunto-b/fotos-rutas'
 );
+const DEFAULT_CURATED_DIR = path.normalize(
+  'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/web-candidates'
+);
 const DEFAULT_SEO_CATALOG_PATH = path.resolve(
   __dirname,
   '../../client/src/data/seoRoutesCatalog.json'
@@ -99,6 +102,136 @@ const TRANSMETRO_WIKIMEDIA_SOURCES = {
     fallbackLicense: 'CC BY-SA 4.0',
   },
 };
+
+/**
+ * Catálogo curado de fotos verificadas visualmente (10 operadores urbanos TPC
+ * faltantes + 3 operadores intermunicipales = +54 rutas).
+ * Se leen desde `--curated-dir` (o se descargan de `sourceUrl` si falta el
+ * archivo local) y se convierten a WebP 640px q=78 para Cloudflare R2.
+ */
+const CURATED_WEB_SOURCES = [
+  {
+    localFile: 'cooasoatlan_img2727.webp',
+    slug: 'cooasoatlan-bus-2026',
+    operator: 'Cooasoatlan',
+    exactCodes: [],
+    isOperatorFallback: true,
+    sourceUrl: 'https://www.cooasoatlan.com/wp-content/uploads/2026/08/IMG_2727.webp',
+  },
+  {
+    localFile: 'monterrey_b8.jpg',
+    slug: 'monterrey-b8-cuc',
+    operator: 'Transportes Monterrey',
+    exactCodes: ['B8'],
+    isOperatorFallback: true,
+    sourceUrl: 'https://lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2021/06/b8.jpg',
+  },
+  {
+    localFile: 'monterrey_b11.jpg',
+    slug: 'monterrey-b11-79',
+    operator: 'Transportes Monterrey',
+    exactCodes: ['B11'],
+    isOperatorFallback: false,
+    sourceUrl: 'https://lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2024/09/b11.jpg',
+  },
+  {
+    localFile: 'cootransporcar_c8.jpg',
+    slug: 'cootransporcar-c8-villa-carolina',
+    operator: 'Cootransporcar',
+    exactCodes: ['C8'],
+    isOperatorFallback: true,
+    sourceUrl: 'https://lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2024/08/c8.jpg',
+  },
+  {
+    localFile: 'lolaya_b10-2.jpg',
+    slug: 'lolaya-b10-2-cordialidad',
+    operator: 'Transportes Lolaya',
+    exactCodes: ['B10-2'],
+    isOperatorFallback: true,
+    sourceUrl: 'https://lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2024/09/b10-2.jpg',
+  },
+  {
+    localFile: 'lolaya_b10.jpg',
+    slug: 'lolaya-b10-villa-carolina',
+    operator: 'Transportes Lolaya',
+    exactCodes: ['B10'],
+    isOperatorFallback: false,
+    sourceUrl: 'https://lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2024/05/b10.jpg',
+  },
+  {
+    localFile: 'flota_angulo_a7.jpg',
+    slug: 'flota-angulo-a7',
+    operator: 'Flota Angulo',
+    exactCodes: [],
+    isOperatorFallback: true,
+    sourceUrl: 'https://lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/01/a7.jpg',
+  },
+  {
+    localFile: 'flota-roja-nr-1.jpg',
+    slug: 'flota-roja-a8-futuro-express',
+    operator: 'Flota Roja',
+    exactCodes: ['A8'],
+    isOperatorFallback: true,
+    sourceUrl: 'https://noticiasyreportajes.com/wp-content/uploads/2026/08/photo_2026-08-21_00-33-16.jpg',
+  },
+  {
+    localFile: 'cootransco-c7.jpg',
+    slug: 'cootransco-c7-amarilla',
+    operator: 'Cootransco',
+    exactCodes: ['C7B'],
+    isOperatorFallback: true,
+    cropBottomRatio: 0.14,
+    sourceUrl: 'https://lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2026/03/c7-2.jpg',
+  },
+  {
+    localFile: 'cootransnorte-v40-1.jpg',
+    slug: 'cootransnorte-a6-via40',
+    operator: 'Cootransnorte',
+    exactCodes: ['A6'],
+    isOperatorFallback: true,
+    sourceUrl: 'https://lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2022/11/a6-2.jpg',
+  },
+  {
+    localFile: 'transoledad-d13.jpg',
+    slug: 'transoledad-d13-salamanca',
+    operator: 'Transoledad',
+    exactCodes: ['D13'],
+    isOperatorFallback: true,
+    sourceUrl: 'https://lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/05/d13-1.jpg',
+  },
+  {
+    localFile: 'embusa-b9.jpg',
+    slug: 'embusa-b9-calle17',
+    operator: 'Embusa',
+    exactCodes: [],
+    isOperatorFallback: true,
+    sourceUrl: 'https://lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2026/07/b9-2.jpg',
+  },
+  {
+    localFile: 'cootragal-1.6.jpg',
+    slug: 'cootragal-bus',
+    operator: 'Cootragal',
+    exactCodes: [],
+    isOperatorFallback: true,
+    sourceUrl: 'https://www.cootragal.com/storage/img/portadas/1.6.jpg',
+  },
+  {
+    localFile: 'cootransoriente-kod-maxresdefault.jpg',
+    slug: 'cootransoriente-bus',
+    operator: 'Cootransoriente',
+    exactCodes: [],
+    isOperatorFallback: true,
+    sourceUrl: 'https://i.ytimg.com/vi/5WUUNEAzcTQ/maxresdefault.jpg',
+  },
+  {
+    localFile: 'cootransa-R16-maxresdefault.jpg',
+    slug: 'cootransa-bus',
+    operator: 'Cootransa',
+    exactCodes: [],
+    isOperatorFallback: true,
+    sourceUrl: 'https://i.ytimg.com/vi/vpCvxzAA754/maxresdefault.jpg',
+  },
+];
 
 const CLIENT_OPERATOR_ALIASES = {
   'lucero san felipe': 'cootrantico',
@@ -401,6 +534,9 @@ const OPERATOR_EQUIVALENCES = {
   'COOTRANSCO': 'Cootransco',
   'COOTRANSNORTE': 'Cootransnorte',
   'COOTRANSPORCAR': 'Cootransporcar',
+  'COOTRAGAL': 'Cootragal',
+  'COOTRANSORIENTE': 'Cootransoriente',
+  'COOTRANSA': 'Cootransa',
   'COOTRASOL': 'Cootrasol',
   'EMBUSA': 'Embusa',
   'SOBUSA': 'Sobusa',
@@ -420,6 +556,7 @@ function parseArgs(argv) {
     skipClientCatalog: false,
     force: false,
     sourceDir: DEFAULT_SOURCE_DIR,
+    curatedDir: DEFAULT_CURATED_DIR,
     outPath: DEFAULT_JSON_OUT_PATH,
     clientCatalogPath: DEFAULT_CLIENT_CATALOG_PATH,
   };
@@ -445,6 +582,11 @@ function parseArgs(argv) {
       i += 1;
     } else if (token.startsWith('--source=')) {
       args.sourceDir = path.resolve(token.slice('--source='.length));
+    } else if (token === '--curated-dir' && argv[i + 1]) {
+      args.curatedDir = path.resolve(argv[i + 1]);
+      i += 1;
+    } else if (token.startsWith('--curated-dir=')) {
+      args.curatedDir = path.resolve(token.slice('--curated-dir='.length));
     } else if (token === '--out' && argv[i + 1]) {
       args.outPath = path.resolve(argv[i + 1]);
       i += 1;
@@ -605,7 +747,7 @@ function formatMB(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-async function processImageFromBuffer(originalBuffer, fallbackExt = 'jpg') {
+async function processImageFromBuffer(originalBuffer, fallbackExt = 'jpg', options = {}) {
   if (!sharp) {
     return {
       buffer: originalBuffer,
@@ -617,7 +759,26 @@ async function processImageFromBuffer(originalBuffer, fallbackExt = 'jpg') {
     };
   }
 
-  const outputBuffer = await sharp(originalBuffer)
+  let workingBuffer = originalBuffer;
+  if (options.cropBottomRatio && options.cropBottomRatio > 0 && options.cropBottomRatio < 0.5) {
+    const rotated = await sharp(originalBuffer)
+      .rotate()
+      .toBuffer({ resolveWithObject: true });
+    const cropHeight = Math.max(
+      1,
+      Math.round(rotated.info.height * (1 - options.cropBottomRatio))
+    );
+    workingBuffer = await sharp(rotated.data)
+      .extract({
+        left: 0,
+        top: 0,
+        width: rotated.info.width,
+        height: cropHeight,
+      })
+      .toBuffer();
+  }
+
+  const outputBuffer = await sharp(workingBuffer)
     .rotate()
     .resize({ width: WEBP_MAX_WIDTH, withoutEnlargement: true })
     .webp({ quality: WEBP_QUALITY })
@@ -633,10 +794,54 @@ async function processImageFromBuffer(originalBuffer, fallbackExt = 'jpg') {
   };
 }
 
-async function processImageBuffer(filePath) {
+async function processImageBuffer(filePath, options = {}) {
   const originalBuffer = fs.readFileSync(filePath);
   const fallbackExt = path.extname(filePath).toLowerCase().replace('.', '') || 'jpg';
-  return processImageFromBuffer(originalBuffer, fallbackExt);
+  return processImageFromBuffer(originalBuffer, fallbackExt, options);
+}
+
+async function loadCuratedWebAssets(curatedDir) {
+  const assets = [];
+  for (const spec of CURATED_WEB_SOURCES) {
+    const localPath = path.join(curatedDir, spec.localFile);
+    let rawBuffer = null;
+    let sourceOrigin = 'local';
+
+    if (fs.existsSync(localPath)) {
+      rawBuffer = fs.readFileSync(localPath);
+    } else if (spec.sourceUrl) {
+      const res = await fetch(spec.sourceUrl, {
+        headers: { 'User-Agent': WIKIMEDIA_USER_AGENT },
+      });
+      if (!res.ok) {
+        throw new Error(
+          `No existe ${localPath} y falló descarga de respaldo (${res.status}): ${spec.sourceUrl}`
+        );
+      }
+      rawBuffer = Buffer.from(await res.arrayBuffer());
+      sourceOrigin = 'remote';
+    } else {
+      throw new Error(`No existe archivo curado: ${localPath}`);
+    }
+
+    const fallbackExt = path.extname(spec.localFile).toLowerCase().replace('.', '') || 'jpg';
+    const processed = await processImageFromBuffer(rawBuffer, fallbackExt, {
+      cropBottomRatio: spec.cropBottomRatio || 0,
+    });
+
+    assets.push({
+      ...spec,
+      localPath,
+      sourceOrigin,
+      fileName: `${spec.slug}.${processed.ext}`,
+      r2Key: `routes/${spec.slug}.${processed.ext}`,
+      usageCountInIndex: 1,
+      flagInfo: null,
+      included: true,
+      processed,
+    });
+  }
+  return assets;
 }
 
 function stripHtmlTags(value) {
@@ -768,7 +973,7 @@ function loadSourceInventory(sourceDir, includeFlagged) {
 /**
  * Construye tablas de búsqueda desde `index.json` filtrando por archivos incluidos.
  */
-function buildMappingIndex(indexEntries, fileMap) {
+function buildMappingIndex(indexEntries, fileMap, curatedAssets = []) {
   const byOperatorAndCode = new Map(); // `${opKey}|${code}` -> entry+file
   const byOperatorEntries = new Map(); // opKey -> Array<{ entry, file, normalizedCode, candidates }>
   const operatorCleanFallback = new Map(); // opKey -> file (preferencia: explícita o más usada/limpia)
@@ -831,6 +1036,40 @@ function buildMappingIndex(indexEntries, fileMap) {
       ) {
         operatorCleanFallback.set(opK, file);
       }
+    }
+  }
+
+  // Integrar catálogo curado (10 operadores TPC urbanos + 3 intermunicipales)
+  for (const asset of curatedAssets) {
+    const opCanonical = normalizeOperator(asset.operator);
+    const opK = operatorKey(opCanonical);
+    const exactCodes = Array.isArray(asset.exactCodes) ? asset.exactCodes : [];
+    const normalizedCodes = exactCodes.map((c) => normalizeRouteCode(c)).filter(Boolean);
+
+    const record = {
+      entry: {
+        operator: opCanonical,
+        code: normalizedCodes[0] || '',
+        localFile: asset.localFile,
+      },
+      file: asset,
+      operator: opCanonical,
+      operatorKey: opK,
+      rawCode: normalizedCodes[0] || '',
+      candidates: normalizedCodes,
+    };
+
+    if (!byOperatorEntries.has(opK)) {
+      byOperatorEntries.set(opK, []);
+    }
+    byOperatorEntries.get(opK).push(record);
+
+    for (const code of normalizedCodes) {
+      byOperatorAndCode.set(`${opK}|${code}`, record);
+    }
+
+    if (asset.isOperatorFallback) {
+      operatorCleanFallback.set(opK, asset);
     }
   }
 
@@ -1138,6 +1377,9 @@ async function run() {
   const transmetroAssets = await fetchTransmetroWikimediaAssets();
   const transmetroAssetList = Object.values(transmetroAssets);
 
+  // Cargar y convertir las 15 fotos curadas (10 operadores TPC urbanos + 3 intermunicipales)
+  const curatedAssets = await loadCuratedWebAssets(args.curatedDir);
+
   // Procesar imágenes locales en memoria para conocer tamaños exactos (y preparar buffers en --apply)
   let totalOriginalIncluded = 0;
   let totalOutputIncluded = 0;
@@ -1162,9 +1404,19 @@ async function run() {
     totalTransmetroOutput += tm.processed.outputBytes;
   }
 
-  const totalUploadCount = includedFiles.length + transmetroAssetList.length;
-  const totalOriginalAll = totalOriginalIncluded + totalTransmetroOriginal;
-  const totalOutputAll = totalOutputIncluded + totalTransmetroOutput;
+  let totalCuratedOriginal = 0;
+  let totalCuratedOutput = 0;
+  for (const cur of curatedAssets) {
+    totalCuratedOriginal += cur.processed.originalBytes;
+    totalCuratedOutput += cur.processed.outputBytes;
+  }
+
+  const totalUploadCount =
+    includedFiles.length + transmetroAssetList.length + curatedAssets.length;
+  const totalOriginalAll =
+    totalOriginalIncluded + totalTransmetroOriginal + totalCuratedOriginal;
+  const totalOutputAll =
+    totalOutputIncluded + totalTransmetroOutput + totalCuratedOutput;
   const reductionPct = totalOriginalAll > 0
     ? (((totalOriginalAll - totalOutputAll) / totalOriginalAll) * 100).toFixed(1)
     : '0.0';
@@ -1174,6 +1426,11 @@ async function run() {
   console.log(`   - Transmetro 2025 (Wikimedia):  ${transmetroAssetList.length} (${formatKB(totalTransmetroOriginal)} -> ${formatKB(totalTransmetroOutput)} WebP)`);
   for (const tm of transmetroAssetList) {
     console.log(`     • ${tm.r2Key} <- ${tm.wikiTitle} (${formatKB(tm.processed.originalBytes)} -> ${formatKB(tm.processed.outputBytes)}) | ${tm.credit}`);
+  }
+  console.log(`   - Curadas TPC + Intermunic.:    ${curatedAssets.length} (${formatKB(totalCuratedOriginal)} -> ${formatKB(totalCuratedOutput)} WebP)`);
+  for (const cur of curatedAssets) {
+    const cropNote = cur.cropBottomRatio ? ` [cropBottom=${Math.round(cur.cropBottomRatio * 100)}%]` : '';
+    console.log(`     • ${cur.r2Key} <- ${cur.localFile} (${formatKB(cur.processed.originalBytes)} -> ${formatKB(cur.processed.outputBytes)})${cropNote}`);
   }
   console.log(`   - Total a subir a R2:           ${totalUploadCount} WebP (${formatMB(totalOriginalAll)} -> ${formatMB(totalOutputAll)}, -${reductionPct}%)`);
   console.log(`   - Excluidos por alertas:        ${excludedFiles.length} (${formatMB(totalOriginalExcluded)})`);
@@ -1188,7 +1445,7 @@ async function run() {
     console.log(`\n⚠️ Se incluyeron ${flaggedIncluded.length} archivos marcados con alertas por --include-flagged.`);
   }
 
-  const mappingIndex = buildMappingIndex(indexEntries, fileMap);
+  const mappingIndex = buildMappingIndex(indexEntries, fileMap, curatedAssets);
 
   // Verificar explícitamente fallback limpio de Excolcar
   const excolcarFallback = mappingIndex.operatorCleanFallback.get(
@@ -1314,7 +1571,7 @@ async function run() {
       return;
     }
 
-    // ---- MODO APPLY: subir a R2 (65 locales limpias + 2 Transmetro 2025) ----
+    // ---- MODO APPLY: subir a R2 (locales limpias + 2 Transmetro 2025 + 15 curadas) ----
     let uploadedCount = 0;
     let skippedExistingCount = 0;
 
@@ -1326,6 +1583,10 @@ async function run() {
       ...transmetroAssetList.map((tm) => ({
         r2Key: tm.r2Key,
         processed: tm.processed,
+      })),
+      ...curatedAssets.map((cur) => ({
+        r2Key: cur.r2Key,
+        processed: cur.processed,
       })),
     ];
 
