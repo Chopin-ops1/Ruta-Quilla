@@ -47,6 +47,7 @@ import { mapsAPI, routesAPI } from '../services/api';
 import { SESSION_CLEARED_EVENT } from '../utils/sessionCleanup';
 import { getOfflinePackMeta, saveOfflinePack } from '../utils/offlineVault';
 import OperatorBadge from './OperatorBadge';
+import BusPhotoThumb from './BusPhotoThumb';
 import { getOperatorBrand, getLiveryBackground } from '../utils/operatorBrand';
 import { getRouteLength } from '../utils/geoUtils';
 import { safeColor } from '../utils/sanitize';
@@ -122,6 +123,7 @@ function RoutePassCard({
   showOperator = false,
   onSelect,
   onToggleFavorite,
+  onZoomBusPhoto,
 }) {
   const routeColor = safeColor(route?.color, '#FFC21A');
   const { hasCode, title, showSubtitle, km, peakMin, hasReturn } = getRouteDisplay(route);
@@ -141,6 +143,11 @@ function RoutePassCard({
       style={{ '--route-color': routeColor }}
     >
       <div className="flex items-start gap-2.5">
+        <BusPhotoThumb
+          route={route}
+          size="xs"
+          onZoom={onZoomBusPhoto}
+        />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             {hasCode && (
@@ -319,6 +326,7 @@ function SelectedRouteFicha({
   onFocusStop,
   activeOfficialVariant,
   onSelectOfficialVariant,
+  onZoomBusPhoto,
 }) {
   const [showStopsList, setShowStopsList] = useState(false);
   const [stopDirFilter, setStopDirFilter] = useState('all');
@@ -448,6 +456,16 @@ function SelectedRouteFicha({
               <X size={14} />
             </button>
           </div>
+        </div>
+
+        {/* Foto / librea del bus en ficha técnica */}
+        <div className="mt-2.5">
+          <BusPhotoThumb
+            route={route}
+            size="hero"
+            eager={true}
+            onZoom={onZoomBusPhoto}
+          />
         </div>
 
         {/* Matriz 3 datos clave */}
@@ -737,6 +755,7 @@ export default function Sidebar({
   // Navigation props
   onNavigate,
   onClearNavigation,
+  navigationResetTrigger = 0,
   navigationResult,
   isNavigating,
   selectedOptionIdx,
@@ -754,6 +773,7 @@ export default function Sidebar({
   onOpenDonation,
   donationEnabled = true,
   requestedTab = null,
+  onZoomBusPhoto,
 }) {
   const { isPremium, isAuthenticated } = useAuth();
   const [filterType, setFilterType] = useState('all');
@@ -1154,6 +1174,7 @@ export default function Sidebar({
             <RouteNavigator
               onNavigate={onNavigate}
               onClear={onClearNavigation}
+              resetTrigger={navigationResetTrigger}
               navigationResult={navigationResult}
               isNavigating={isNavigating}
               onSetOriginFromMap={onSetOriginFromMap}
@@ -1164,6 +1185,7 @@ export default function Sidebar({
               onSelectOptionIdx={onSelectOptionIdx}
               onPreviewOriginChange={onPreviewOriginChange}
               onPreviewDestinationChange={onPreviewDestinationChange}
+              onZoomBusPhoto={onZoomBusPhoto}
             />
           )}
 
@@ -1423,6 +1445,7 @@ export default function Sidebar({
                   onFocusStop={onFocusStop}
                   activeOfficialVariant={activeOfficialVariant}
                   onSelectOfficialVariant={onSelectOfficialVariant}
+                  onZoomBusPhoto={onZoomBusPhoto}
                 />
               )}
 
@@ -1516,6 +1539,7 @@ export default function Sidebar({
                           showOperator={true}
                           onSelect={onRouteSelect}
                           onToggleFavorite={toggleFavorite}
+                          onZoomBusPhoto={onZoomBusPhoto}
                         />
                       ))}
                     </div>
@@ -1726,6 +1750,7 @@ export default function Sidebar({
                                 isAffected={affectedRouteIds.has(route._id)}
                                 onSelect={onRouteSelect}
                                 onToggleFavorite={toggleFavorite}
+                                onZoomBusPhoto={onZoomBusPhoto}
                               />
                             ))}
                           </div>
@@ -1770,6 +1795,7 @@ export default function Sidebar({
                         showOperator={true}
                         onSelect={onRouteSelect}
                         onToggleFavorite={toggleFavorite}
+                        onZoomBusPhoto={onZoomBusPhoto}
                       />
                     ))}
                   </div>

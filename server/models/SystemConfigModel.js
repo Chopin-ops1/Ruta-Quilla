@@ -87,20 +87,20 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.16', trim: true },
-      androidVersionCode: { type: Number, default: 43 },
-      title: { type: String, default: 'RutaQuilla 2.9.16 · Mayor privacidad y limpieza de sesión', trim: true },
+      versionName: { type: String, default: '2.10.0', trim: true },
+      androidVersionCode: { type: Number, default: 44 },
+      title: { type: String, default: 'RutaQuilla 2.10.0 · Fotos reales de buses y acceso directo al mapa', trim: true },
       summary: {
         type: String,
-        default: 'Mejoramos la privacidad de tus sesiones al cerrar cuenta o expirar el acceso y ajustamos las opciones de la app en web, móvil, Android e iOS.',
+        default: 'Ahora puedes ver fotos reales de los buses con zoom para identificar la tablilla, pasar directo al mapa al buscar tu ruta y limpiar tu búsqueda con un toque.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.16.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.10.0.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-29', trim: true },
+      publishedAt: { type: String, default: '2026-12-30', trim: true },
       highlights: {
         type: [
           {
@@ -193,20 +193,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.16',
-  androidVersionCode: 43,
-  title: 'RutaQuilla 2.9.16 · Mayor privacidad y limpieza de sesión',
-  summary: 'Mejoramos la privacidad de tus sesiones al cerrar cuenta o expirar el acceso y ajustamos las opciones de la app en web, móvil, Android e iOS.',
-  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.16.apk',
-  publishedAt: '2026-12-29',
+  versionName: '2.10.0',
+  androidVersionCode: 44,
+  title: 'RutaQuilla 2.10.0 · Fotos reales de buses y acceso directo al mapa',
+  summary: 'Ahora puedes ver fotos reales de los buses con zoom para identificar la tablilla, pasar directo al mapa al buscar tu ruta y limpiar tu búsqueda con un toque.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.10.0.apk',
+  publishedAt: '2026-12-30',
   highlights: [
     {
-      category: 'Privacidad',
-      text: 'Al cerrar sesión o cuando tu sesión expira, ahora se limpian por completo búsquedas recientes, lugares guardados, favoritos y el estado del mapa de la sesión anterior.',
+      category: 'Buses',
+      text: 'Fotos reales de los buses (incluyendo la nueva flota de Transmetro) en tus rutas, opciones y ficha lateral, con toque para ampliar, zoom 1×/2× y pestañas Bus 1 / Bus 2.',
     },
     {
-      category: 'Android',
-      text: 'El mapa offline ahora es exclusivo de Android, se guarda de forma privada dentro de la app sin archivos externos y se conserva tras actualizar.',
+      category: 'Mapa',
+      text: 'Al buscar una ruta o elegir un punto de origen o destino desde la barra lateral, la app te lleva directo al mapa con los resultados listos.',
+    },
+    {
+      category: 'Búsqueda',
+      text: 'Al pulsar X para cerrar una búsqueda, se limpia todo para marcar un nuevo punto o escribir otra dirección sin datos anteriores.',
     },
   ],
 };

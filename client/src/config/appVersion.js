@@ -4,26 +4,30 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.16';
-export const LOCAL_ANDROID_VERSION_CODE = 43;
+export const LOCAL_APP_VERSION = '2.10.0';
+export const LOCAL_ANDROID_VERSION_CODE = 44;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
-export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.16.apk';
+export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.10.0.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.16 · Mayor privacidad y limpieza de sesión',
-  summary: 'Mejoramos la privacidad de tus sesiones al cerrar cuenta o expirar el acceso y ajustamos las opciones de la app en web, móvil, Android e iOS.',
+  title: 'RutaQuilla 2.10.0 · Fotos reales de buses y acceso directo al mapa',
+  summary: 'Ahora puedes ver fotos reales de los buses con zoom para identificar la tablilla, pasar directo al mapa al buscar tu ruta y limpiar tu búsqueda con un toque.',
   downloadUrl: DEFAULT_VERSIONED_APK_URL,
-  publishedAt: '2026-12-29',
+  publishedAt: '2026-12-30',
   highlights: [
     {
-      category: 'Privacidad',
-      text: 'Al cerrar sesión o cuando tu sesión expira, ahora se limpian por completo búsquedas recientes, lugares guardados, favoritos y el estado del mapa de la sesión anterior.',
+      category: 'Buses',
+      text: 'Fotos reales de los buses (incluyendo la nueva flota de Transmetro) en tus rutas, opciones y ficha lateral, con toque para ampliar, zoom 1×/2× y pestañas Bus 1 / Bus 2.',
     },
     {
-      category: 'Android',
-      text: 'El mapa offline ahora es exclusivo de Android, se guarda de forma privada dentro de la app sin archivos externos y se conserva tras actualizar.',
+      category: 'Mapa',
+      text: 'Al buscar una ruta o elegir un punto de origen o destino desde la barra lateral, la app te lleva directo al mapa con los resultados listos.',
+    },
+    {
+      category: 'Búsqueda',
+      text: 'Al pulsar X para cerrar una búsqueda, se limpia todo para marcar un nuevo punto o escribir otra dirección sin datos anteriores.',
     },
   ],
 };

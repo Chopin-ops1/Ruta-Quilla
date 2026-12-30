@@ -374,6 +374,7 @@ function MapComponent({
   userPosition,
   isCapturing,
   pinMode,
+  onCancelPinMode,
   previewOrigin,
   previewDestination,
   onMapClick,
@@ -3688,9 +3689,10 @@ function MapComponent({
             display: 'flex',
             alignItems: 'center',
             gap: 8,
+            maxWidth: 'calc(100% - 24px)',
             background: 'var(--plate-bg)',
             color: '#F2EFE8',
-            padding: '8px 16px',
+            padding: '8px 10px 8px 14px',
             borderRadius: 8,
             border: '1px solid rgba(242,239,232,0.18)',
             borderLeft: `4px solid ${pinMode === 'origin' ? '#1F9D6B' : '#E5484D'}`,
@@ -3699,12 +3701,35 @@ function MapComponent({
             boxShadow: 'var(--shadow-lg)',
           }}
         >
-          <MapPin size={14} color={pinMode === 'origin' ? '#1F9D6B' : '#E5484D'} />
-          <span>
+          <MapPin size={14} color={pinMode === 'origin' ? '#1F9D6B' : '#E5484D'} style={{ flexShrink: 0 }} />
+          <span style={{ lineHeight: 1.3 }}>
             {pinMode === 'riskZone'
               ? 'Toca el punto exacto en el mapa para la zona de riesgo'
               : `Toca el mapa para marcar ${pinMode === 'origin' ? 'el origen' : 'el destino'}`}
           </span>
+          {onCancelPinMode && (
+            <button
+              type="button"
+              onClick={() => onCancelPinMode()}
+              aria-label="Cancelar selección en el mapa"
+              title="Cancelar"
+              style={{
+                width: 26,
+                height: 26,
+                borderRadius: 6,
+                border: '1px solid rgba(242,239,232,0.2)',
+                background: 'rgba(255,255,255,0.08)',
+                color: '#F2EFE8',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <X size={13} />
+            </button>
+          )}
         </div>
       )}
     </div>

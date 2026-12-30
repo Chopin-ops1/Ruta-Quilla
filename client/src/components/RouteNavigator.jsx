@@ -46,6 +46,7 @@ import {
 } from '../utils/routeSummary';
 import RouteSearchScanner from './RouteSearchScanner';
 import OperatorBadge from './OperatorBadge';
+import BusPhotoThumb from './BusPhotoThumb';
 import { getOperatorAccentBar } from '../utils/operatorBrand';
 
 const INITIAL_NAV_LIMIT = 6;
@@ -216,6 +217,7 @@ function SuggestionDropdown({ items, onSelect, accentColor }) {
 export default function RouteNavigator({
   onNavigate,
   onClear,
+  resetTrigger = 0,
   navigationResult,
   isNavigating,
   onSetOriginFromMap,
@@ -226,6 +228,7 @@ export default function RouteNavigator({
   onSelectOptionIdx,
   onPreviewOriginChange,
   onPreviewDestinationChange,
+  onZoomBusPhoto,
 }) {
   const [originText, setOriginText] = useState('');
   const [destText, setDestText] = useState('');
@@ -362,6 +365,28 @@ export default function RouteNavigator({
   const originSuggQueryRef = useRef('');
   const destSuggQueryRef = useRef('');
 
+  useEffect(() => {
+    if (!resetTrigger) return;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    originReqIdRef.current += 1;
+    destReqIdRef.current += 1;
+    originSuggQueryRef.current = '';
+    destSuggQueryRef.current = '';
+    setOriginText('');
+    setDestText('');
+    setOrigin(null);
+    setDestination(null);
+    setOriginSuggestions([]);
+    setDestSuggestions([]);
+    setShowOriginSugg(false);
+    setShowDestSugg(false);
+    setExpandedOption(null);
+    setActiveFilter('all');
+    setShowAllOptions(false);
+    setOpenVariantGroup(null);
+    setEditingPlaceSlot(null);
+  }, [resetTrigger]);
+
   const debouncedSearch = useCallback((field, query, setter, showSetter) => {
     if (timerRef.current) clearTimeout(timerRef.current);
     const reqIdRef = field === 'origin' ? originReqIdRef : destReqIdRef;
@@ -387,6 +412,9 @@ export default function RouteNavigator({
   const handleOriginInput = (v) => {
     setOriginText(v);
     setOrigin(null);
+    if (v === '') {
+      onPreviewOriginChange?.(null);
+    }
     if (v.length < 2 && searchHistory.length > 0) {
       originReqIdRef.current += 1;
       originSuggQueryRef.current = '';
@@ -400,6 +428,9 @@ export default function RouteNavigator({
   const handleDestInput = (v) => {
     setDestText(v);
     setDestination(null);
+    if (v === '') {
+      onPreviewDestinationChange?.(null);
+    }
     if (v.length < 2 && searchHistory.length > 0) {
       destReqIdRef.current += 1;
       destSuggQueryRef.current = '';
@@ -1025,25 +1056,38 @@ export default function RouteNavigator({
                         />
 
                         <div style={{ padding: '11px 12px' }}>
-                          <button
-                            type="button"
+                          <div
+                            role="button"
+                            tabIndex={0}
                             id={`route-option-${idx}`}
                             onClick={() => {
                               fxTap();
                               onSelectOptionIdx?.(idx);
                               setExpandedOption(isExpanded ? null : idx);
                             }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                fxTap();
+                                onSelectOptionIdx?.(idx);
+                                setExpandedOption(isExpanded ? null : idx);
+                              }
+                            }}
                             style={{
                               width: '100%',
-                              background: 'none',
-                              border: 'none',
-                              padding: 0,
                               cursor: 'pointer',
                               textAlign: 'left',
                             }}
                           >
-                            {/* Etiquetas + tiempo protagonista */}
-                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                            {/* Foto del bus + Etiquetas + tiempo protagonista */}
+                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 9 }}>
+                              <BusPhotoThumb
+                                route={opt.route}
+                                secondaryRoute={opt.isTransfer ? opt.transfer?.secondRoute : null}
+                                size={isSelected || opt.isOptimal ? 'sm' : 'xs'}
+                                eager={idx === 0}
+                                onZoom={onZoomBusPhoto}
+                              />
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 {(opt.isOptimal || opt.isTransfer || opt.transfer?.sistemasNoIntegrados || routeCat === 'masivo' || routeCat === 'intermunicipal' || Boolean(optFreq)) && (
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginBottom: 6 }}>
@@ -1296,7 +1340,7 @@ export default function RouteNavigator({
                                 </span>
                               </div>
                             </div>
-                          </button>
+                          </div>
 
                           {/* Variantes intermunicipales agrupadas */}
                           {groupedVariants.length > 0 && (

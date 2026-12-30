@@ -201,6 +201,20 @@ const routeSchema = new mongoose.Schema({
     type: Number,
     default: 3700,
   },
+  // Foto de referencia del bus (Cloudflare R2)
+  busPhotoUrl: {
+    type: String,
+    default: null,
+  },
+  busPhotoScope: {
+    type: String,
+    enum: ['route', 'operator', null],
+    default: null,
+  },
+  busPhotoCredit: {
+    type: String,
+    default: null,
+  },
   createdAt: {
     type: Date,
     default: Date.now,

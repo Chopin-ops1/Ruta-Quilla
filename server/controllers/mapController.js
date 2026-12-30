@@ -1239,7 +1239,7 @@ async function getAndroidOfflinePack(req, res) {
     }
 
     const routes = await Route.find({ activa: true })
-      .select('nombre codigo descripcion operador origen destino color type sistema esIntermunicipal tieneRegreso distanciaKm barriosCubiertos horarios metodosPago fare ida regreso paradas')
+      .select('nombre codigo descripcion operador origen destino color type sistema esIntermunicipal tieneRegreso distanciaKm barriosCubiertos horarios metodosPago fare busPhotoUrl busPhotoScope busPhotoCredit ida regreso paradas')
       .lean();
 
     const enrichedRoutes = routes.map((r) => ({

@@ -239,6 +239,9 @@ function buildRouteMeta(route, fare) {
     esIntermunicipal: Boolean(route.esIntermunicipal),
     horarios: route.horarios || null,
     metodosPago: route.metodosPago || [],
+    busPhotoUrl: route.busPhotoUrl || null,
+    busPhotoScope: route.busPhotoScope || null,
+    busPhotoCredit: route.busPhotoCredit || null,
     fare,
   };
 }

@@ -20,7 +20,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { motion as Motion, AnimatePresence } from 'motion/react';
-import { Search, X, Navigation, Bus, ArrowRight } from 'lucide-react';
+import { Search, X, Navigation, Bus, ArrowRight, MapPin } from 'lucide-react';
 import { reverseGeocode, isCoordinateString } from '../services/routingService';
 
 const RADAR_MESSAGES = [
@@ -39,6 +39,8 @@ export default function MapQuickBar({
   onClear,
   isNavigating,
   navigationResult,
+  pinMode = null,
+  onRequestPinMode,
 }) {
   const [originName, setOriginName] = useState(null);
   const [destName, setDestName] = useState(null);
@@ -525,15 +527,45 @@ export default function MapQuickBar({
                   </button>
                 </div>
 
-                {!hasBothPoints && (
-                  <p style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', margin: 0 }}>
-                    {!effectiveOrigin
-                      ? 'Selecciona el punto de origen en el mapa para continuar'
-                      : isTouchDevice
-                        ? 'Ahora toca el mapa para fijar el destino'
-                        : 'Ahora toca o haz clic derecho en el mapa para fijar el destino'}
-                  </p>
-                )}
+                {!hasBothPoints && (() => {
+                  const missingRole = !effectiveOrigin ? 'origin' : 'destination';
+                  const isPickingMissing = pinMode === missingRole;
+                  if (onRequestPinMode && !isPickingMissing) {
+                    const accentColor = missingRole === 'origin' ? 'var(--mangle)' : 'var(--carnaval)';
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => onRequestPinMode(missingRole)}
+                        className="rq-btn-ghost rq-pressable"
+                        style={{
+                          width: '100%',
+                          padding: '8px 12px',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          justifyContent: 'center',
+                          borderColor: `color-mix(in srgb, ${accentColor} 38%, var(--border-color))`,
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        <MapPin size={13} color={accentColor} />
+                        <span>
+                          {missingRole === 'origin'
+                            ? 'Marcar origen en el mapa'
+                            : 'Marcar destino en el mapa'}
+                        </span>
+                      </button>
+                    );
+                  }
+                  return (
+                    <p style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', margin: 0 }}>
+                      {!effectiveOrigin
+                        ? 'Toca el mapa para fijar el punto de origen'
+                        : isTouchDevice || isPickingMissing
+                          ? 'Ahora toca el mapa para fijar el destino'
+                          : 'Ahora toca o haz clic derecho en el mapa para fijar el destino'}
+                    </p>
+                  );
+                })()}
 
                 {hasBothPoints && (
                   <button

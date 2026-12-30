@@ -279,6 +279,9 @@ async function getNearbyRoutes(req, res) {
       color: 1,
       type: 1,
       fare: 1,
+      busPhotoUrl: 1,
+      busPhotoScope: 1,
+      busPhotoCredit: 1,
       distance: { $round: ['$distance', 0] },
     };
 
@@ -394,7 +397,8 @@ async function getAllRoutes(req, res) {
     const publicFields =
       'externalId nombre codigo descripcion operador sistema tipoVehiculo tipoRecorrido esIntermunicipal ' +
       'distanciaKm tieneRegreso tieneParadas origen destino barriosCubiertos recorridoTextual ' +
-      'horarios metodosPago color geometriaOSM activa trazadoIncompleto type fare createdAt';
+      'horarios metodosPago color geometriaOSM activa trazadoIncompleto type fare ' +
+      'busPhotoUrl busPhotoScope busPhotoCredit createdAt';
 
     const baseFields = isAdminViewer
       ? `${publicFields} actualizadoFuente resolucionPdf codigoAMBQ`

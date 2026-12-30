@@ -48,6 +48,7 @@ import GPSTracker from './components/GPSTracker';
 import StorageNotice from './components/StorageNotice';
 import MapQuickBar from './components/MapQuickBar';
 import RouteResultBar from './components/RouteResultBar';
+import BusPhotoLightbox from './components/BusPhotoLightbox';
 import ReportActionPanel from './components/ReportActionPanel';
 import TransitSplashLoader from './components/TransitSplashLoader';
 import {
@@ -189,6 +190,8 @@ export default function App() {
   const [navigationResult, setNavigationResult] = useState(null);
   const [isNavigating, setIsNavigating] = useState(false);
   const [selectedOptionIdx, setSelectedOptionIdx] = useState(0);
+  const [navResetNonce, setNavResetNonce] = useState(0);
+  const navReqIdRef = useRef(0);
 
   // ---- Pin-drop mode ----
   const [pinMode, setPinMode] = useState(null); // 'origin' | 'destination' | null
@@ -259,6 +262,15 @@ export default function App() {
   const [showInstallGuide, setShowInstallGuide] = useState(false);
   const [showIOSInstallGuide, setShowIOSInstallGuide] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [busPhotoLightbox, setBusPhotoLightbox] = useState(null);
+  const handleZoomBusPhoto = useCallback((payload) => {
+    if (payload?.route) {
+      setBusPhotoLightbox({
+        route: payload.route,
+        secondaryRoute: payload.secondaryRoute || null,
+      });
+    }
+  }, []);
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [communityInitialPostId, setCommunityInitialPostId] = useState(null);
@@ -575,6 +587,7 @@ export default function App() {
     : 44;
 
   const resetSessionAppState = useCallback(() => {
+    navReqIdRef.current += 1;
     setNavigationResult(null);
     setSelectedRoute(null);
     setLoadingRouteId(null);
@@ -583,6 +596,7 @@ export default function App() {
     setReportTrigger(null);
     setSelectedOptionIdx(0);
     setIsNavigating(false);
+    setNavResetNonce((n) => n + 1);
     setGpsTrack([]);
     setIsCapturing(false);
     setShowCaptureConfig(false);
@@ -599,6 +613,7 @@ export default function App() {
     setShowCommunity(false);
     setSelectedReport(null);
     setShowProfileModal(false);
+    setBusPhotoLightbox(null);
     setShowDeleteAccount(false);
     setShowRiskZoneModal(false);
     setRiskZoneCoords(null);
@@ -1004,33 +1019,47 @@ export default function App() {
       return;
     }
 
+    const reqId = ++navReqIdRef.current;
+
     try {
-      setIsNavigating(true);
+      setMenuOpen(false);
+      setPinMode(null);
       setSelectedRoute(null); // Clear single route preview
+      setNavigationResult(null);
+      setPreviewOrigin((prev) => prev || origin);
+      setPreviewDestination((prev) => prev || destination);
+      setIsNavigating(true);
       trackEvent('trip_search_submitted');
 
       const response = await routesAPI.navigate(origin, destination);
-      setNavigationResult(response);
-      setSelectedOptionIdx(0);
+      if (navReqIdRef.current !== reqId) return;
+
       const optionsCount = Array.isArray(response?.options) ? response.options.length : 0;
       trackEvent('trip_search_result', {
         found: optionsCount > 0,
         options_count: optionsCount,
       });
-      if (optionsCount > 0) {
-        fxRouteFound();
-      }
 
       // Increment usage counter (only for non-authenticated users)
       incrementUsage();
 
-      // Close sidebar on mobile
-      setMenuOpen(false);
+      if (optionsCount > 0) {
+        setNavigationResult(response);
+        setSelectedOptionIdx(0);
+        fxRouteFound();
+      } else {
+        setNavigationResult(null);
+        setSelectedOptionIdx(0);
+        toast.warning('No encontramos rutas cercanas para ese trayecto. Ajusta el origen o destino.');
+      }
     } catch (err) {
+      if (navReqIdRef.current !== reqId) return;
       console.error('Error en navegación:', err);
       toast.error('Error al buscar rutas. Intenta de nuevo.');
     } finally {
-      setIsNavigating(false);
+      if (navReqIdRef.current === reqId) {
+        setIsNavigating(false);
+      }
     }
   }, [canNavigate, incrementUsage, toast]);
 
@@ -1050,6 +1079,8 @@ export default function App() {
    * Clear navigation results.
    */
   const handleClearNavigation = useCallback(() => {
+    navReqIdRef.current += 1;
+    setIsNavigating(false);
     setNavigationResult(null);
     setSelectedOptionIdx(0);
     setOriginFromMap(null);
@@ -1057,6 +1088,18 @@ export default function App() {
     setPreviewOrigin(null);
     setPreviewDestination(null);
     setPinMode(null);
+    setNavResetNonce((n) => n + 1);
+  }, []);
+
+  /**
+   * Toggle pin-drop mode on map — closes sidebar and clears active route results so the map is immediately usable.
+   */
+  const handlePinModeChange = useCallback((nextMode) => {
+    setPinMode(nextMode);
+    if (nextMode) {
+      setNavigationResult(null);
+      setMenuOpen(false);
+    }
   }, []);
 
   /**
@@ -1085,12 +1128,14 @@ export default function App() {
   const handleMapClick = useCallback((coords) => {
     if (pinMode === 'origin') {
       fxPinDrop();
-      setOriginFromMap({ ...coords });
+      setNavigationResult(null);
+      setOriginFromMap({ ...coords, _t: Date.now() });
       setPreviewOrigin({ ...coords });
       setPinMode(null);
     } else if (pinMode === 'destination') {
       fxPinDrop();
-      setDestFromMap({ ...coords });
+      setNavigationResult(null);
+      setDestFromMap({ ...coords, _t: Date.now() });
       setPreviewDestination({ ...coords });
       setPinMode(null);
     } else if (pinMode === 'riskZone') {
@@ -1237,6 +1282,7 @@ export default function App() {
     SplashScreen.hide().catch(() => {});
 
     const backSub = CapApp.addListener('backButton', () => {
+      if (busPhotoLightbox) { setBusPhotoLightbox(null); return; }
       if (showOnboarding) {
         markOnboardingDone('skipped');
         setShowOnboarding(false);
@@ -1263,7 +1309,7 @@ export default function App() {
       backSub.then((h) => h.remove()).catch(() => {});
     };
   }, [
-    nativeApp, showOnboarding, showDeleteAccount, showLegal, showRiskZoneModal, showFaq, showDonation, showLogin, showCommunity,
+    nativeApp, busPhotoLightbox, showOnboarding, showDeleteAccount, showLegal, showRiskZoneModal, showFaq, showDonation, showLogin, showCommunity,
     selectedReport, showCaptureConfig, liveNavOption, pinMode, isDesktop, menuOpen,
     navigationResult, selectedRoute, handleCloseLogin, handleCancelLiveNav,
     handleClearNavigation, handleClearSelectedRoute,
@@ -1414,6 +1460,7 @@ export default function App() {
           // Navigation props
           onNavigate={handleNavigate}
           onClearNavigation={handleClearNavigation}
+          navigationResetTrigger={navResetNonce}
           navigationResult={navigationResult}
           isNavigating={isNavigating}
           selectedOptionIdx={selectedOptionIdx}
@@ -1421,10 +1468,11 @@ export default function App() {
           onSetOriginFromMap={originFromMap}
           onSetDestinationFromMap={destFromMap}
           pinMode={pinMode}
-          onPinModeChange={setPinMode}
+          onPinModeChange={handlePinModeChange}
           onPreviewOriginChange={setPreviewOrigin}
           onPreviewDestinationChange={setPreviewDestination}
           activeReports={activeReports}
+          onZoomBusPhoto={handleZoomBusPhoto}
         />
 
         {/* Dark overlay behind sidebar on mobile */}
@@ -1554,14 +1602,17 @@ export default function App() {
                   userPosition={userPosition}
                   isCapturing={isCapturing}
                   pinMode={pinMode}
+                  onCancelPinMode={() => setPinMode(null)}
                   previewOrigin={previewOrigin}
                   previewDestination={previewDestination}
                   onMapClick={handleMapClick}
                   onSetOrigin={(coords) => {
+                    setNavigationResult(null);
                     setOriginFromMap({ ...coords, _t: Date.now() });
                     setPreviewOrigin({ ...coords });
                   }}
                   onSetDestination={(coords) => {
+                    setNavigationResult(null);
                     setDestFromMap({ ...coords, _t: Date.now() });
                     setPreviewDestination({ ...coords });
                   }}
@@ -1895,6 +1946,8 @@ export default function App() {
           onClear={handleClearNavigation}
           isNavigating={isNavigating}
           navigationResult={navigationResult}
+          pinMode={pinMode}
+          onRequestPinMode={handlePinModeChange}
         />
       )}
 
@@ -1906,6 +1959,7 @@ export default function App() {
           onSelectOptionIdx={handleSelectOptionIdx}
           onClear={handleClearNavigation}
           onStartLiveNav={handleStartLiveNav}
+          onZoomBusPhoto={handleZoomBusPhoto}
         />
       )}
 
@@ -1947,6 +2001,16 @@ export default function App() {
           report={selectedReport}
           onClose={() => setSelectedReport(null)}
           onActionDone={loadActiveReports}
+        />
+      )}
+
+      {/* Bus Photo Lightbox (portal, zIndex 1450) */}
+      {busPhotoLightbox && (
+        <BusPhotoLightbox
+          isOpen={true}
+          route={busPhotoLightbox.route}
+          secondaryRoute={busPhotoLightbox.secondaryRoute || null}
+          onClose={() => setBusPhotoLightbox(null)}
         />
       )}
 

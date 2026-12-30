@@ -30,6 +30,7 @@ import { fxTap } from '../utils/soundAndHaptics';
 import { useToast } from '../context/ToastContext';
 import { MiniRouteJourneySvg } from './BarranquillaIllustrations';
 import OperatorBadge from './OperatorBadge';
+import BusPhotoThumb from './BusPhotoThumb';
 import { getOperatorAccentBar, getOperatorBrand } from '../utils/operatorBrand';
 import {
   getRouteCategory,
@@ -47,6 +48,7 @@ function RouteResultBarContent({
   onSelectOptionIdx,
   onClear,
   onStartLiveNav,
+  onZoomBusPhoto,
 }) {
   const [showDetails, setShowDetails] = useState(false);
   const [activeFilter, setActiveFilter] = useState('all');
@@ -195,8 +197,15 @@ function RouteResultBarContent({
       />
 
       <div style={{ padding: '10px 12px 11px', flexShrink: 0 }}>
-        {/* Nivel 1: Cabecera compacta con Placa + Nombre + Tiempo/Tarifa + Cerrar */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+        {/* Nivel 1: Foto del bus + Placa + Nombre + Tiempo/Tarifa + Cerrar */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 9, marginBottom: 8 }}>
+          <BusPhotoThumb
+            route={selectedOpt.route}
+            secondaryRoute={selectedOpt.isTransfer ? selectedOpt.transfer?.secondRoute : null}
+            size="md"
+            eager={true}
+            onZoom={onZoomBusPhoto}
+          />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
               {selectedOpt.route.codigo && (
@@ -408,21 +417,22 @@ function RouteResultBarContent({
           </div>
         </div>
 
-        {/* Nivel 2 (R1): Mini-recorrido vivo + barra proporcional animada */}
-        <MiniRouteJourneySvg
-          routeColor={routeCol}
-          isTransfer={Boolean(selectedOpt.isTransfer)}
-          secondRouteColor={selectedOpt.transfer?.secondRoute?.color || '#8B7CF6'}
-        />
+        {/* Nivel 2 (R1): Mini-recorrido compacto integrado + barra proporcional */}
         <div
           style={{
-            padding: '7px 9px',
+            padding: '6px 9px 7px',
             borderRadius: 10,
             background: 'var(--bg-card)',
             border: '1px solid var(--border-color)',
             marginBottom: 8,
           }}
         >
+          <MiniRouteJourneySvg
+            compact={true}
+            routeColor={routeCol}
+            isTransfer={Boolean(selectedOpt.isTransfer)}
+            secondRouteColor={selectedOpt.transfer?.secondRoute?.color || '#8B7CF6'}
+          />
           <Motion.div
             key={`bar-${selectedOptionIdx}-${selectedOpt.route?._id || mainRouteName}`}
             initial={{ scaleX: 0 }}
@@ -432,10 +442,10 @@ function RouteResultBarContent({
               display: 'flex',
               alignItems: 'center',
               gap: 3,
-              height: 6,
+              height: 4,
               borderRadius: 999,
               overflow: 'hidden',
-              marginBottom: 7,
+              marginBottom: 6,
               transformOrigin: 'left center',
             }}
           >
@@ -873,39 +883,51 @@ function RouteResultBarContent({
                         borderLeft: `3.5px solid ${getOperatorBrand(opt.route.company || opt.route.operador, altCol).primary}`,
                       }}
                     >
-                      <button
-                        type="button"
+                      <div
+                        role="button"
+                        tabIndex={0}
                         onClick={() => handleSelectOption(originalIdx)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSelectOption(originalIdx);
+                          }
+                        }}
                         style={{
                           width: '100%',
-                          background: 'none',
-                          border: 'none',
-                          padding: 0,
                           cursor: 'pointer',
                           textAlign: 'left',
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                          {opt.route.codigo && (
-                            <span className="transit-code flex-shrink-0" style={{ marginTop: 1 }}>{opt.route.codigo}</span>
-                          )}
+                          <BusPhotoThumb
+                            route={opt.route}
+                            secondaryRoute={opt.isTransfer ? opt.transfer?.secondRoute : null}
+                            size="xs"
+                            onZoom={onZoomBusPhoto}
+                          />
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <p
-                              className="font-display"
-                              style={{
-                                fontSize: 12.5,
-                                fontWeight: 700,
-                                color: 'var(--text-primary)',
-                                margin: 0,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {opt.isTransfer && opt.transfer?.secondRoute
-                                ? `${opt.route.name || opt.route.nombre} → ${opt.transfer.secondRoute.name}`
-                                : opt.route.name || opt.route.nombre}
-                            </p>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                              {opt.route.codigo && (
+                                <span className="transit-code flex-shrink-0">{opt.route.codigo}</span>
+                              )}
+                              <p
+                                className="font-display"
+                                style={{
+                                  fontSize: 12.5,
+                                  fontWeight: 700,
+                                  color: 'var(--text-primary)',
+                                  margin: 0,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {opt.isTransfer && opt.transfer?.secondRoute
+                                  ? `${opt.route.name || opt.route.nombre} → ${opt.transfer.secondRoute.name}`
+                                  : opt.route.name || opt.route.nombre}
+                              </p>
+                            </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 3 }}>
                               <OperatorBadge
                                 company={opt.route.company || opt.route.operador}
@@ -1054,7 +1076,7 @@ function RouteResultBarContent({
                             <span style={{ color: altAlight.tone, fontWeight: 700 }}>{altAlight.short}</span>
                           </div>
                         </div>
-                      </button>
+                      </div>
 
                       {/* Variantes intermunicipales agrupadas */}
                       {altVariants.length > 0 && (
@@ -1179,6 +1201,7 @@ export default function RouteResultBar({
   onSelectOptionIdx,
   onClear,
   onStartLiveNav,
+  onZoomBusPhoto,
 }) {
   const options = navigationResult?.options || [];
   if (!navigationResult || options.length === 0) return null;
@@ -1193,6 +1216,7 @@ export default function RouteResultBar({
       onSelectOptionIdx={onSelectOptionIdx}
       onClear={onClear}
       onStartLiveNav={onStartLiveNav}
+      onZoomBusPhoto={onZoomBusPhoto}
     />
   );
 }

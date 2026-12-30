@@ -570,7 +570,91 @@ export function MiniRouteJourneySvg({
   secondRouteColor = '#8B7CF6',
   walk1Label = 'Sube',
   walk2Label = 'Baja',
+  compact = false,
 }) {
+  if (compact) {
+    const compactPath = isTransfer ? 'M 52 10 L 118 10' : 'M 52 10 L 208 10';
+    return (
+      <svg
+        viewBox="0 0 260 20"
+        width="100%"
+        height="20"
+        role="img"
+        aria-label="Animación de recorrido desde origen hasta destino"
+        style={{ display: 'block', marginBottom: 4 }}
+      >
+        {/* Tramo inicial a pie */}
+        <line
+          x1="12"
+          y1="10"
+          x2="52"
+          y2="10"
+          stroke="var(--caribe)"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          className="rq-route-dash"
+        />
+
+        {isTransfer ? (
+          <>
+            <line x1="52" y1="10" x2="118" y2="10" stroke={routeColor} strokeWidth="3" strokeLinecap="round" />
+            <line
+              x1="118"
+              y1="10"
+              x2="142"
+              y2="10"
+              stroke="var(--brand)"
+              strokeWidth="2"
+              strokeLinecap="round"
+              className="rq-route-dash"
+            />
+            <line x1="142" y1="10" x2="208" y2="10" stroke={secondRouteColor} strokeWidth="3" strokeLinecap="round" />
+            <circle cx="130" cy="10" r="3" fill="var(--brand)" stroke="var(--bg-card)" strokeWidth="1.1" />
+          </>
+        ) : (
+          <line x1="52" y1="10" x2="208" y2="10" stroke={routeColor} strokeWidth="3.2" strokeLinecap="round" />
+        )}
+
+        {/* Tramo final a pie */}
+        <line
+          x1="208"
+          y1="10"
+          x2="248"
+          y2="10"
+          stroke="var(--mangle)"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          className="rq-route-dash"
+        />
+
+        {/* Puntos clave */}
+        <circle cx="12" cy="10" r="3.6" fill="var(--mangle)" stroke="var(--bg-card)" strokeWidth="1.2" />
+        <circle cx="52" cy="10" r="3.1" fill={routeColor} stroke="var(--bg-card)" strokeWidth="1.1" />
+        <circle cx="208" cy="10" r="3.1" fill={isTransfer ? secondRouteColor : routeColor} stroke="var(--bg-card)" strokeWidth="1.1" />
+        <circle cx="248" cy="10" r="6" fill="var(--carnaval)" fillOpacity="0.22">
+          <animate attributeName="r" values="4.2;7.2;4.2" dur="1.9s" repeatCount="indefinite" />
+        </circle>
+        <circle cx="248" cy="10" r="3.6" fill="var(--carnaval)" stroke="var(--bg-card)" strokeWidth="1.2" />
+
+        {/* Mini bus recorriendo el tramo */}
+        <g>
+          <rect x="-8" y="-4.2" width="16" height="8.4" rx="2.4" fill={routeColor} stroke="var(--plate-bg)" strokeWidth="1.1" />
+          <rect x="-5.5" y="-2.2" width="7" height="4.4" rx="0.9" fill="var(--plate-bg)" />
+          <rect x="2.2" y="-2.4" width="3.6" height="4.8" rx="0.8" fill="var(--caribe)" />
+          <animateMotion dur="2.6s" repeatCount="indefinite" path={compactPath} />
+        </g>
+
+        {isTransfer && (
+          <g>
+            <rect x="-7" y="-3.8" width="14" height="7.6" rx="2.2" fill={secondRouteColor} stroke="var(--plate-bg)" strokeWidth="1.1" />
+            <rect x="1.8" y="-2.2" width="3" height="4.4" rx="0.7" fill="#FFFFFF" fillOpacity="0.85" />
+            <animateMotion dur="2.6s" begin="1.1s" repeatCount="indefinite" path="M 142 10 L 208 10" />
+          </g>
+        )}
+      </svg>
+    );
+  }
+
   const path = isTransfer ? 'M 64 17 L 136 17' : 'M 64 17 L 236 17';
 
   return (
