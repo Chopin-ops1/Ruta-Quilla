@@ -87,17 +87,17 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.9.14', trim: true },
-      androidVersionCode: { type: Number, default: 41 },
-      title: { type: String, default: 'RutaQuilla 2.9.14 · Rutas más inteligentes y Transmetro integrado', trim: true },
+      versionName: { type: String, default: '2.9.15', trim: true },
+      androidVersionCode: { type: Number, default: 42 },
+      title: { type: String, default: 'RutaQuilla 2.9.15 · Transbordos de Transmetro en estaciones oficiales', trim: true },
       summary: {
         type: String,
-        default: 'Mejoramos la selección de tu mejor ruta para evitar transbordos innecesarios con doble pasaje, integramos las combinaciones de Transmetro en 1 solo pasaje y sumamos frecuencia referencial en tus búsquedas.',
+        default: 'Ahora los transbordos y abordajes de troncales de Transmetro se indican únicamente en estaciones y portales oficiales, mostrando el nombre exacto de la estación donde debes cambiar de ruta.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.14.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.15.apk',
         trim: true,
       },
       publishedAt: { type: String, default: '2026-12-29', trim: true },
@@ -193,24 +193,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.9.14',
-  androidVersionCode: 41,
-  title: 'RutaQuilla 2.9.14 · Rutas más inteligentes y Transmetro integrado',
-  summary: 'Mejoramos la selección de tu mejor ruta para evitar transbordos innecesarios con doble pasaje, integramos las combinaciones de Transmetro en 1 solo pasaje y sumamos frecuencia referencial en tus búsquedas.',
-  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.14.apk',
+  versionName: '2.9.15',
+  androidVersionCode: 42,
+  title: 'RutaQuilla 2.9.15 · Transbordos de Transmetro en estaciones oficiales',
+  summary: 'Ahora los transbordos y abordajes de troncales de Transmetro se indican únicamente en estaciones y portales oficiales, mostrando el nombre exacto de la estación donde debes cambiar de ruta.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.15.apk',
   publishedAt: '2026-12-29',
   highlights: [
     {
-      category: 'Rutas',
-      text: 'Ahora priorizamos rutas directas sobre transbordos de 2 pasajes cuando el ahorro de tiempo es menor a 10 minutos, y te avisamos con claridad cuándo un viaje requiere 1 o 2 pasajes.',
-    },
-    {
       category: 'Transmetro',
-      text: 'Las combinaciones de alimentadora + troncal de Transmetro ahora aparecen en tus resultados como transbordo integrado con 1 solo pasaje.',
+      text: 'Los transbordos integrados de Transmetro ahora se realizan únicamente en estaciones y portales oficiales (como Portal de Soledad, Joe Arroyo y las estaciones troncales), nunca en cruces intermedios.',
     },
     {
-      category: 'Horarios',
-      text: 'Agregamos la frecuencia referencial estimada de cada ruta (según horarios recopilados) para ayudarte a decidir mejor antes de salir.',
+      category: 'Rutas',
+      text: 'Las rutas troncales y expresas ahora indican el nombre exacto de la estación oficial para subir, bajar o hacer transbordo, respetando las paradas reales de cada expreso.',
+    },
+    {
+      category: 'Mapa',
+      text: 'El pin del mapa y el paso a paso ahora muestran el nombre exacto de la estación oficial de transbordo.',
     },
   ],
 };

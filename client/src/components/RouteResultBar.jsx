@@ -310,6 +310,8 @@ function RouteResultBarContent({
                     color: 'var(--caribe)',
                     fontSize: 8.5,
                     fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                    lineHeight: 1.3,
                   }}
                 >
                   1 transbordo
@@ -325,6 +327,8 @@ function RouteResultBarContent({
                     color: 'var(--fare-fg)',
                     fontSize: 8.5,
                     fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                    lineHeight: 1.3,
                   }}
                 >
                   2 pasajes
@@ -660,7 +664,10 @@ function RouteResultBarContent({
                   <span>
                     <strong>2. En bus:</strong> ~
                     {Math.max(1, selectedOpt.busMinutes - (selectedOpt.transfer.secondBusMinutes || 0))} min en{' '}
-                    {selectedOpt.route.name || selectedOpt.route.nombre} y bájate en el punto de transbordo marcado en el mapa
+                    {selectedOpt.route.name || selectedOpt.route.nombre} y bájate en{' '}
+                    {selectedOpt.transfer.isIntegrated && selectedOpt.transfer.stationName
+                      ? selectedOpt.transfer.stationName
+                      : 'el punto de transbordo marcado en el mapa'}
                   </span>
                 </Motion.div>
                 <Motion.div
@@ -670,14 +677,34 @@ function RouteResultBarContent({
                   className="flex items-center gap-2 text-[11.5px]"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--brand)' }} />
+                  <span
+                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    style={{
+                      background:
+                        selectedOpt.transfer.isIntegrated && selectedOpt.transfer.stationName
+                          ? 'var(--mangle)'
+                          : 'var(--brand)',
+                    }}
+                  />
                   <span>
-                    <strong>3. Transbordo:</strong> camina {selectedOpt.transfer.walkDistance} m (~
-                    {selectedOpt.transfer.walkMinutes} min) y toma{' '}
-                    {selectedOpt.transfer.secondRoute?.codigo
-                      ? `[${selectedOpt.transfer.secondRoute.codigo}] `
-                      : ''}
-                    {selectedOpt.transfer.secondRoute?.name || 'siguiente bus'}
+                    {selectedOpt.transfer.isIntegrated && selectedOpt.transfer.stationName ? (
+                      <>
+                        <strong>3. Transbordo integrado en {selectedOpt.transfer.stationName}</strong> y toma{' '}
+                        {selectedOpt.transfer.secondRoute?.codigo
+                          ? `[${selectedOpt.transfer.secondRoute.codigo}] `
+                          : ''}
+                        {selectedOpt.transfer.secondRoute?.name || 'siguiente bus'}
+                      </>
+                    ) : (
+                      <>
+                        <strong>3. Transbordo:</strong> camina {selectedOpt.transfer.walkDistance} m (~
+                        {selectedOpt.transfer.walkMinutes} min) y toma{' '}
+                        {selectedOpt.transfer.secondRoute?.codigo
+                          ? `[${selectedOpt.transfer.secondRoute.codigo}] `
+                          : ''}
+                        {selectedOpt.transfer.secondRoute?.name || 'siguiente bus'}
+                      </>
+                    )}
                   </span>
                 </Motion.div>
                 <Motion.div

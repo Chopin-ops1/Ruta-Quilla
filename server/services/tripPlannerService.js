@@ -8,12 +8,18 @@
  * filtros anti-basura y manejo de rutas circulares/bidireccionales.
  */
 
+const {
+  findOfficialTransferStationsForRoutes,
+  findNearestTrunkStation,
+} = require('./transmetroStopsService');
+
 const SEARCH_RADIUS = 1200;
 const GEO_LIMIT = 150;
 const MAX_ACCESS_WALK = 1000;
 const MAX_EGRESS_WALK = 1000;
 const MAX_TOTAL_WALK = 1500;
 const MAX_TRANSFER_WALK = 350;
+const STATION_MATCH_RADIUS_M = 280; // tolerancia GPS alrededor de una estación/portal oficial
 const MIN_BUS_DIST = 500;
 const WALK_SPEED = 80; // m/min
 const BUS_SPEED = 250; // m/min
@@ -436,6 +442,86 @@ function findBestTransfer(legA, legB) {
 }
 
 /**
+ * Busca el mejor transbordo integrado en una estación o portal OFICIAL de Transmetro
+ * servido por ambas rutas. Nunca permite transbordos integrados en esquinas arbitrarias.
+ */
+function findBestOfficialStationTransfer(
+  legA,
+  legB,
+  findStationsFn = findOfficialTransferStationsForRoutes
+) {
+  const { coords: coordsA, boardProj, cum: cumA, boardPos } = legA;
+  const { coords: coordsB, alightProj, cum: cumB, alightPos } = legB;
+
+  if (!Array.isArray(coordsA) || !Array.isArray(coordsB)) return null;
+  if (typeof findStationsFn !== 'function') return null;
+
+  const candidateStations = findStationsFn(legA.route, legB.route);
+  if (!Array.isArray(candidateStations) || candidateStations.length === 0) return null;
+
+  const speedA = getRouteBusSpeed(legA.route);
+  const speedB = getRouteBusSpeed(legB.route);
+  let best = null;
+
+  for (const st of candidateStations) {
+    const stationPt =
+      Array.isArray(st.coordinates) && st.coordinates.length === 2
+        ? st.coordinates
+        : [st.lng, st.lat];
+    if (!Number.isFinite(stationPt[0]) || !Number.isFinite(stationPt[1])) continue;
+
+    // Proyectar la estación oficial sobre legA (solo después del abordaje)
+    const projA = closestPointOnLineRange(
+      stationPt,
+      coordsA,
+      boardProj.segmentIndex,
+      coordsA.length - 2,
+      boardProj.fraction,
+      1
+    );
+    if (projA.distance > STATION_MATCH_RADIUS_M) continue;
+
+    const rideA = positionAlong(cumA, coordsA, projA) - boardPos;
+    if (rideA < 300) continue;
+
+    // Proyectar la estación oficial sobre legB (solo antes del descenso)
+    const projB = closestPointOnLineRange(
+      stationPt,
+      coordsB,
+      0,
+      alightProj.segmentIndex,
+      0,
+      alightProj.fraction
+    );
+    if (projB.distance > STATION_MATCH_RADIUS_M) continue;
+
+    const rideB = alightPos - positionAlong(cumB, coordsB, projB);
+    if (rideB < 300) continue;
+
+    const objective = rideA / speedA + rideB / speedB;
+    if (!best || objective < best.objective) {
+      best = {
+        distance: 0,
+        pointA: projA.point,
+        pointB: projB.point,
+        projA,
+        projB,
+        rideA,
+        rideB,
+        stationName: st.nombre,
+        stationCoords: [
+          Math.round(stationPt[0] * 1e6) / 1e6,
+          Math.round(stationPt[1] * 1e6) / 1e6,
+        ],
+        objective,
+      };
+    }
+  }
+
+  return best;
+}
+
+/**
  * Planifica rutas directas y con transbordo (como último recurso) desde candidatos cercanos.
  */
 function planTrips({
@@ -523,7 +609,107 @@ function planTrips({
 
     if (!bestPair) continue;
 
-    const { board, alight, totalWalk, busDist, cost } = bestPair;
+    let { board, alight, totalWalk, busDist, cost } = bestPair;
+    let boardPointCoords = board.point;
+    let alightPointCoords = alight.point;
+    let boardWalkDist = board.distance;
+    let alightWalkDist = alight.distance;
+    let boardStop = resolveStop(route, board.point);
+    let alightStop = resolveStop(route, alight.point);
+
+    // En troncales Transmetro (carril Solo Bus), ajustar abordaje y descenso a estaciones oficiales
+    if (isTransmetroTrunk(route)) {
+      const boardStation = findNearestTrunkStation(
+        route,
+        originPt[0],
+        originPt[1],
+        MAX_ACCESS_WALK
+      );
+      const alightStation = findNearestTrunkStation(
+        route,
+        destPt[0],
+        destPt[1],
+        MAX_EGRESS_WALK
+      );
+      if (!boardStation || !alightStation || boardStation.id === alightStation.id) {
+        continue;
+      }
+
+      const snappedBoardProj = closestPointOnLine(boardStation.coordinates, coords);
+      if (snappedBoardProj.distance > STATION_MATCH_RADIUS_M) continue;
+
+      const snappedAlightProj = closestPointOnLineRange(
+        alightStation.coordinates,
+        coords,
+        snappedBoardProj.segmentIndex,
+        coords.length - 2,
+        snappedBoardProj.fraction,
+        1
+      );
+      if (snappedAlightProj.distance > STATION_MATCH_RADIUS_M) continue;
+
+      const snappedBoardPos = positionAlong(cum, coords, snappedBoardProj);
+      const snappedAlightPos = positionAlong(cum, coords, snappedAlightProj);
+      const snappedBusDist = snappedAlightPos - snappedBoardPos;
+      if (snappedBusDist < MIN_BUS_DIST) continue;
+
+      const snappedBoardWalk = haversineM(
+        origin.lat,
+        origin.lng,
+        boardStation.lat,
+        boardStation.lng
+      );
+      const snappedAlightWalk = haversineM(
+        destination.lat,
+        destination.lng,
+        alightStation.lat,
+        alightStation.lng
+      );
+      const snappedTotalWalk = snappedBoardWalk + snappedAlightWalk;
+      if (
+        snappedBoardWalk > MAX_ACCESS_WALK ||
+        snappedAlightWalk > MAX_EGRESS_WALK ||
+        snappedTotalWalk > MAX_TOTAL_WALK
+      ) {
+        continue;
+      }
+
+      board = snappedBoardProj;
+      alight = snappedAlightProj;
+      boardPointCoords = [
+        Math.round(boardStation.lng * 1e6) / 1e6,
+        Math.round(boardStation.lat * 1e6) / 1e6,
+      ];
+      alightPointCoords = [
+        Math.round(alightStation.lng * 1e6) / 1e6,
+        Math.round(alightStation.lat * 1e6) / 1e6,
+      ];
+      boardWalkDist = snappedBoardWalk;
+      alightWalkDist = snappedAlightWalk;
+      totalWalk = snappedTotalWalk;
+      busDist = snappedBusDist;
+      cost = computeGeneralizedCost(
+        busDist,
+        totalWalk,
+        1,
+        false,
+        Boolean(route.esIntermunicipal),
+        { busMinutesOverride: busDist / routeBusSpeed }
+      );
+      boardStop = {
+        nombre: boardStation.nombre,
+        distance: Math.round(snappedBoardWalk),
+        lat: boardStation.lat,
+        lng: boardStation.lng,
+      };
+      alightStop = {
+        nombre: alightStation.nombre,
+        distance: Math.round(snappedAlightWalk),
+        lat: alightStation.lat,
+        lng: alightStation.lng,
+      };
+    }
+
     const walkMinutes = Math.ceil(totalWalk / WALK_SPEED);
     const busMinutes = Math.ceil(busDist / routeBusSpeed);
     const totalMinutes = walkMinutes + busMinutes;
@@ -531,22 +717,20 @@ function planTrips({
     if (!passesQualityFilters(totalWalk, busDist, totalMinutes, directWalkMinutes)) continue;
 
     const busSegCoords = sliceLineString(coords, board, alight);
-    const boardStop = resolveStop(route, board.point);
-    const alightStop = resolveStop(route, alight.point);
 
     directOptions.push({
       route: buildRouteMeta(route, resolveFare(route)),
       direction: dir,
       boardPoint: {
-        coordinates: board.point,
-        walkDistance: Math.round(board.distance),
-        walkMinutes: Math.ceil(board.distance / WALK_SPEED),
+        coordinates: boardPointCoords,
+        walkDistance: Math.round(boardWalkDist),
+        walkMinutes: Math.ceil(boardWalkDist / WALK_SPEED),
         ...(boardStop ? { nearestStop: boardStop } : {}),
       },
       alightPoint: {
-        coordinates: alight.point,
-        walkDistance: Math.round(alight.distance),
-        walkMinutes: Math.ceil(alight.distance / WALK_SPEED),
+        coordinates: alightPointCoords,
+        walkDistance: Math.round(alightWalkDist),
+        walkMinutes: Math.ceil(alightWalkDist / WALK_SPEED),
         ...(alightStop ? { nearestStop: alightStop } : {}),
       },
       busSegment: busSegCoords,
@@ -637,11 +821,13 @@ function planTrips({
         if (integrated && !shouldSearchIntegratedTransfers) continue;
         if (!integrated && !shouldSearchNonIntegratedTransfers) continue;
 
-        const transfer = findBestTransfer(legA, legB);
+        const transfer = integrated
+          ? findBestOfficialStationTransfer(legA, legB)
+          : findBestTransfer(legA, legB);
         if (!transfer) continue;
 
         const boardDist = legA.boardProj.distance;
-        const transferWalk = transfer.distance;
+        const transferWalk = integrated ? 0 : transfer.distance;
         const alightDist = legB.alightProj.distance;
         const totalWalk = boardDist + transferWalk + alightDist;
         const totalBusDist = transfer.rideA + transfer.rideB;
@@ -691,14 +877,22 @@ function planTrips({
           }
         }
 
-        const busSeg1 = sliceLineString(legA.coords, legA.boardProj, {
-          point: transfer.pointA,
-          segmentIndex: transfer.idxA,
-          fraction: 0,
-        });
+        const busSeg1 = sliceLineString(
+          legA.coords,
+          legA.boardProj,
+          transfer.projA || {
+            point: transfer.pointA,
+            segmentIndex: transfer.idxA,
+            fraction: 0,
+          }
+        );
         const busSeg2 = sliceLineString(
           legB.coords,
-          { point: transfer.pointB, segmentIndex: transfer.idxB, fraction: 0 },
+          transfer.projB || {
+            point: transfer.pointB,
+            segmentIndex: transfer.idxB,
+            fraction: 0,
+          },
           legB.alightProj
         );
 
@@ -734,12 +928,18 @@ function planTrips({
           cost,
           score: cost,
           transfer: {
-            transferPoint: transfer.pointA,
-            secondBoardPoint: transfer.pointB,
-            walkDistance: Math.round(transferWalk),
-            walkMinutes: Math.ceil(transferWalk / WALK_SPEED),
+            transferPoint: integrated ? transfer.stationCoords : transfer.pointA,
+            secondBoardPoint: integrated ? transfer.stationCoords : transfer.pointB,
+            walkDistance: integrated ? 0 : Math.round(transferWalk),
+            walkMinutes: integrated ? 0 : Math.ceil(transferWalk / WALK_SPEED),
             isIntegrated: integrated,
             sistemasNoIntegrados,
+            ...(integrated
+              ? {
+                  stationName: transfer.stationName,
+                  stationCoords: transfer.stationCoords,
+                }
+              : {}),
             secondRoute: buildRouteMeta(legB.route, fareB),
             secondDirection: legB.dir,
             secondBusSegment: busSeg2,
@@ -813,6 +1013,7 @@ module.exports = {
   MAX_EGRESS_WALK,
   MAX_TOTAL_WALK,
   MAX_TRANSFER_WALK,
+  STATION_MATCH_RADIUS_M,
   MIN_BUS_DIST,
   WALK_SPEED,
   BUS_SPEED,
@@ -836,6 +1037,7 @@ module.exports = {
   sliceLineString,
   lineStringLength,
   findBestTransfer,
+  findBestOfficialStationTransfer,
   fetchCandidateRoutes,
   groupIntermunicipalVariants,
   planTrips,

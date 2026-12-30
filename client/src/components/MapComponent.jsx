@@ -2406,11 +2406,17 @@ function MapComponent({
       );
       if (currentOption.isTransfer && currentOption.transfer?.transferPoint?.length >= 2) {
         const srName = escapeHtml(currentOption.transfer.secondRoute?.name || 'Siguiente bus');
+        const trStation = currentOption.transfer.stationName ? String(currentOption.transfer.stationName).trim() : '';
+        const trPinLabel = trStation || 'Transbordo';
+        const trIsIntegrated = Boolean(currentOption.transfer.isIntegrated && trStation);
         const trWalk = escapeHtml(currentOption.transfer.walkDistance ?? 0);
+        const trPopupDetail = trIsIntegrated
+          ? `Transbordo integrado en ${escapeHtml(trStation)}`
+          : `Camina ${trWalk} m al siguiente tramo`;
         addMarker(
           currentOption.transfer.transferPoint,
-          createBoardAlightElement('#3B8BF0', 'Transbordo', { position: 'top' }),
-          `<div><strong>Cambia a ${srName}</strong><div style="font-size:11px;color:var(--text-secondary);margin-top:4px">Camina ${trWalk} m al siguiente tramo</div></div>`
+          createBoardAlightElement('#3B8BF0', trPinLabel, { position: 'top' }),
+          `<div><strong>Cambia a ${srName}</strong><div style="font-size:11px;color:var(--text-secondary);margin-top:4px">${trPopupDetail}</div></div>`
         );
       }
       addMarker(

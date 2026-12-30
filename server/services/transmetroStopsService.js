@@ -17,6 +17,189 @@ const DATA_PATH = path.join(__dirname, '..', 'data', 'paraderos_transmetro.json'
 const SOURCE_CITATION = 'Datos Abiertos Colombia (datos.gov.co · hxy3-94yh · 2020)';
 const SHORT_CITATION = 'datos.gov.co (hxy3-94yh · 2020)';
 
+/**
+ * Catálogo oficial de los 2 portales y 15 estaciones troncales de Transmetro.
+ * Coordenadas = centroides verificados de `paraderos_transmetro.json` (dispersión 19–64 m).
+ * `rutas` incluye tanto asignaciones oficiales del JSON como enlaces verificados
+ * de rutas alimentadoras/especiales activas en BD (ej. A4-1, VM, A1-x, A3-1, A5-1/2).
+ * Importante: en troncales expresas (R10, S10, R40, S40) solo se listan sus paradas oficiales.
+ */
+const OFFICIAL_TRANSFER_STATIONS = [
+  {
+    id: 'portal-soledad',
+    nombre: 'Portal de Soledad',
+    tipo: 'portal',
+    lat: 10.907419,
+    lng: -74.800415,
+    rutas: [
+      'A3-2', 'A3-3', 'A3-4', 'A3-5', 'A3-31', 'A4-1',
+      'A5-3', 'A5-4', 'A5-5',
+      'B1', 'B10', 'R1', 'R10', 'S1', 'S10', 'S2', 'S20', 'S40',
+    ],
+  },
+  {
+    id: 'est-pacho-galan',
+    nombre: 'Est. Pacho Galán',
+    tipo: 'estacion',
+    lat: 10.915366,
+    lng: -74.799108,
+    rutas: ['A5-2', 'B1', 'R1', 'R40', 'S1', 'S2', 'S40'],
+  },
+  {
+    id: 'est-pedro-ramaya',
+    nombre: 'Est. Pedro Ramayá',
+    tipo: 'estacion',
+    lat: 10.9213,
+    lng: -74.799195,
+    rutas: ['A3-1', 'A5-1', 'B1', 'R1', 'R40', 'S1', 'S2', 'S40'],
+  },
+  {
+    id: 'est-joaquin-barrios-polo',
+    nombre: 'Est. Joaquín Barrios Polo',
+    tipo: 'estacion',
+    lat: 10.933036,
+    lng: -74.799245,
+    rutas: ['A1-3', 'A2-1', 'A6-6', 'B1', 'B10', 'R1', 'R10', 'S1', 'S10', 'S2', 'S20'],
+  },
+  {
+    id: 'est-buenos-aires',
+    nombre: 'Est. Buenos Aires',
+    tipo: 'estacion',
+    lat: 10.941645,
+    lng: -74.799566,
+    rutas: ['A1-4', 'A6-5', 'B1', 'R1', 'R40', 'S1', 'S2', 'S40'],
+  },
+  {
+    id: 'est-la-ocho',
+    nombre: 'Est. La Ocho',
+    tipo: 'estacion',
+    lat: 10.946858,
+    lng: -74.799748,
+    rutas: ['A1-2', 'B1', 'B10', 'R1', 'R10', 'S1', 'S10', 'S2', 'S20'],
+  },
+  {
+    id: 'est-la-catorce',
+    nombre: 'Est. La Catorce',
+    tipo: 'estacion',
+    lat: 10.954838,
+    lng: -74.796508,
+    rutas: ['B1', 'R1', 'S1', 'S2'],
+  },
+  {
+    id: 'est-la-veintiuna',
+    nombre: 'Est. La Veintiuna',
+    tipo: 'estacion',
+    lat: 10.960374,
+    lng: -74.793725,
+    rutas: ['B1', 'R1', 'S1', 'S2'],
+  },
+  {
+    id: 'est-atlantico',
+    nombre: 'Est. Atlántico',
+    tipo: 'estacion',
+    lat: 10.968798,
+    lng: -74.790266,
+    rutas: ['A7-4', 'B1', 'B10', 'R1', 'S1', 'S2', 'S20'],
+  },
+  {
+    id: 'est-chiquinquira',
+    nombre: 'Est. Chiquinquirá',
+    tipo: 'estacion',
+    lat: 10.977079,
+    lng: -74.787809,
+    rutas: ['B1', 'R1', 'S1', 'S2'],
+  },
+  {
+    id: 'est-la-arenosa',
+    nombre: 'Est. La Arenosa',
+    tipo: 'estacion',
+    lat: 10.982155,
+    lng: -74.786404,
+    rutas: ['A7-3', 'B1', 'B10', 'R1', 'S1', 'S2', 'S20'],
+  },
+  {
+    id: 'est-parque-cultural',
+    nombre: 'Est. Parque Cultural del Caribe',
+    tipo: 'estacion',
+    lat: 10.985931,
+    lng: -74.778297,
+    rutas: ['A8-3', 'B1', 'B10', 'B2', 'R2', 'S2', 'S20'],
+  },
+  {
+    id: 'est-barrio-abajo',
+    nombre: 'Est. Barrio Abajo',
+    tipo: 'estacion',
+    lat: 10.987042,
+    lng: -74.783862,
+    rutas: ['A8-3', 'B1', 'B2', 'R2', 'S2'],
+  },
+  {
+    id: 'est-la-catedral',
+    nombre: 'Est. La Catedral',
+    tipo: 'estacion',
+    lat: 10.988434,
+    lng: -74.788698,
+    rutas: ['A8-3', 'B2', 'R1', 'R10', 'R2', 'R40', 'S1', 'S10', 'S40'],
+  },
+  {
+    id: 'est-alfredo-correa',
+    nombre: 'Est. Alfredo Correa de Andréis',
+    tipo: 'estacion',
+    lat: 10.990587,
+    lng: -74.796299,
+    rutas: ['B2', 'R1', 'R10', 'R2', 'R40', 'S1', 'S10', 'S40'],
+  },
+  {
+    id: 'est-esthercita-forero',
+    nombre: 'Est. Esthercita Forero',
+    tipo: 'estacion',
+    lat: 10.992657,
+    lng: -74.802672,
+    rutas: ['B2', 'R1', 'R10', 'R2', 'R40', 'S1', 'S10', 'S40'],
+  },
+  {
+    id: 'est-joe-arroyo',
+    nombre: 'Est. Joe Arroyo',
+    tipo: 'portal',
+    lat: 10.994765,
+    lng: -74.807772,
+    rutas: [
+      'A7-1', 'A7-3', 'A7-4', 'A8-1', 'A8-2', 'A9-3', 'A9-4',
+      'B2', 'Gran Malecón', 'R1', 'R10', 'R2', 'R40',
+      'S1', 'S10', 'S40', 'U30', 'VM',
+    ],
+  },
+];
+
+const NORMALIZED_TRANSFER_STATIONS = OFFICIAL_TRANSFER_STATIONS.map((st) => ({
+  ...st,
+  coordinates: [st.lng, st.lat],
+  routeKeys: new Set(st.rutas.map((r) => r.trim().toUpperCase())),
+}));
+
+function getRouteCodeKey(route) {
+  if (!route) return '';
+  if (typeof route === 'string') return route.trim().toUpperCase();
+  const code = typeof route.codigo === 'string' ? route.codigo.trim() : '';
+  if (code) return code.toUpperCase();
+  const name = typeof route.nombre === 'string' ? route.nombre.trim() : '';
+  if (name) return name.toUpperCase();
+  const altName = typeof route.name === 'string' ? route.name.trim() : '';
+  return altName.toUpperCase();
+}
+
+function formatPublicTransferStation(st) {
+  return {
+    id: st.id,
+    nombre: st.nombre,
+    tipo: st.tipo,
+    lat: st.lat,
+    lng: st.lng,
+    coordinates: [st.lng, st.lat],
+    rutas: [...st.rutas],
+  };
+}
+
 let initialized = false;
 const byRouteKey = new Map();
 let physicalStops = [];
@@ -212,8 +395,59 @@ function findNearestOfficialStop(route, lng, lat, maxMeters = 350) {
   };
 }
 
+/**
+ * Retorna el catálogo oficial de los 2 portales y 15 estaciones troncales de Transmetro.
+ */
+function getOfficialTransferStations() {
+  return NORMALIZED_TRANSFER_STATIONS.map(formatPublicTransferStation);
+}
+
+/**
+ * Retorna las estaciones/portales oficiales donde ambas rutas Transmetro pueden hacer
+ * transbordo integrado (ej. Portal de Soledad, Est. Joe Arroyo o estaciones troncales).
+ */
+function findOfficialTransferStationsForRoutes(routeA, routeB) {
+  const keyA = getRouteCodeKey(routeA);
+  const keyB = getRouteCodeKey(routeB);
+  if (!keyA || !keyB) return [];
+
+  return NORMALIZED_TRANSFER_STATIONS
+    .filter((st) => st.routeKeys.has(keyA) && st.routeKeys.has(keyB))
+    .map(formatPublicTransferStation);
+}
+
+/**
+ * Busca la estación/portal oficial más cercano a [lng, lat] servido por la ruta troncal
+ * dada dentro de maxMeters.
+ */
+function findNearestTrunkStation(route, lng, lat, maxMeters = 1000) {
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+  const routeKey = getRouteCodeKey(route);
+  if (!routeKey) return null;
+
+  let best = null;
+  let bestDist = Infinity;
+  for (const st of NORMALIZED_TRANSFER_STATIONS) {
+    if (!st.routeKeys.has(routeKey)) continue;
+    const d = haversineMeters(lat, lng, st.lat, st.lng);
+    if (d <= maxMeters && d < bestDist) {
+      bestDist = d;
+      best = st;
+    }
+  }
+
+  if (!best) return null;
+  return {
+    ...formatPublicTransferStation(best),
+    distance: Math.round(bestDist),
+  };
+}
+
 module.exports = {
   getOfficialStopsForRoute,
   getAllPhysicalStops,
   findNearestOfficialStop,
+  getOfficialTransferStations,
+  findOfficialTransferStationsForRoutes,
+  findNearestTrunkStation,
 };

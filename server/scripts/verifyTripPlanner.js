@@ -6,7 +6,10 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 const mongoose = require('mongoose');
 const Route = require('../models/RouteModel');
-const { findNearestOfficialStop } = require('../services/transmetroStopsService');
+const {
+  findNearestOfficialStop,
+  getOfficialTransferStations,
+} = require('../services/transmetroStopsService');
 const { getEffectiveRouteFare } = require('../utils/colombiaFare');
 const { fetchCandidateRoutes, planTrips } = require('../services/tripPlannerService');
 
@@ -21,7 +24,7 @@ function printOptions(label, opts, ms) {
       ? (o.transfer?.isIntegrated ? ' [INTEGRADO 1 pasaje]' : ' [2 pasajes]')
       : '';
     const tr = o.isTransfer && o.transfer?.secondRoute
-      ? `${fareTag} -> [TRANSBORDO ${o.transfer.walkDistance}m] ${o.transfer.secondRoute.codigo || ''} ${o.transfer.secondRoute.name} (${o.transfer.secondRoute.company}, ${o.transfer.secondDirection})`
+      ? `${fareTag} -> [TRANSBORDO ${o.transfer.stationName ? `${o.transfer.stationName}, ` : ''}${o.transfer.walkDistance}m] ${o.transfer.secondRoute.codigo || ''} ${o.transfer.secondRoute.name} (${o.transfer.secondRoute.company}, ${o.transfer.secondDirection})`
       : '';
     const interTag = o.route.esIntermunicipal ? ' [INTER]' : '';
     const variantsTag = Array.isArray(o.groupedVariants) && o.groupedVariants.length > 0
@@ -306,30 +309,11 @@ function runSyntheticTwoFareTransferBigSavingTest() {
 }
 
 function runSyntheticTransmetroIntegratedTransferTest() {
-  // Hay un bus urbano directo muy cerca (caminata ~100 m), pero además existe
-  // una alimentadora Transmetro (A8-3) que cruza una troncal dispersa (S1, vértices cada ~1.1 km).
-  const origin = { lat: 10.9900, lng: -74.8000 };
-  const destination = { lat: 10.9900, lng: -74.7650 };
+  // Alimentadora Transmetro (A8-3) que pasa por Est. La Catedral (10.988434, -74.788698)
+  // y conecta con troncal S1 (que también sirve Est. La Catedral).
+  const origin = { lat: 10.9900, lng: -74.7750 };
+  const destination = { lat: 10.9600, lng: -74.7937 };
 
-  const directUrban = {
-    _id: 'syn-urban-direct-tm',
-    nombre: 'Bus Urbano Directo',
-    codigo: 'U10',
-    operador: 'UrbanoCo',
-    color: '#1F9D6B',
-    type: 'official',
-    sistema: 'urbano',
-    matchDirection: 'ida',
-    ida: {
-      trazado: {
-        coordinates: [
-          [-74.8000, 10.9908],
-          [-74.7825, 10.9908],
-          [-74.7650, 10.9908],
-        ],
-      },
-    },
-  };
   const feeder = {
     _id: 'syn-tm-feeder',
     nombre: 'Prado',
@@ -342,14 +326,14 @@ function runSyntheticTransmetroIntegratedTransferTest() {
     ida: {
       trazado: {
         coordinates: [
-          [-74.8000, 10.9900],
-          [-74.7920, 10.9900],
-          [-74.7860, 10.9900], // Cruza el segmento medio de S1 (vértices de S1 están a ~600m al N y S)
+          [-74.7750, 10.9900],
+          [-74.7820, 10.9890],
+          [-74.7887, 10.9884], // Est. La Catedral
         ],
       },
     },
   };
-  const sparseTrunk = {
+  const trunk = {
     _id: 'syn-tm-trunk',
     nombre: 'Portal de Soledad',
     codigo: 'S1',
@@ -361,9 +345,10 @@ function runSyntheticTransmetroIntegratedTransferTest() {
     ida: {
       trazado: {
         coordinates: [
-          [-74.7860, 10.9955], // ~610 m al norte del cruce
-          [-74.7860, 10.9845], // ~610 m al sur del cruce (sin vértice cercano al cruce)
-          [-74.7650, 10.9895],
+          [-74.7963, 10.9906], // Est. Alfredo Correa de Andréis
+          [-74.7887, 10.9884], // Est. La Catedral
+          [-74.7864, 10.9822], // Est. La Arenosa
+          [-74.7937, 10.9604], // Est. La Veintiuna
         ],
       },
     },
@@ -373,15 +358,15 @@ function runSyntheticTransmetroIntegratedTransferTest() {
   const opts = planTrips({
     origin,
     destination,
-    nearOrigin: [directUrban, feeder],
-    nearDest: [directUrban, sparseTrunk],
+    nearOrigin: [feeder],
+    nearDest: [trunk],
     findNearestOfficialStop,
     getEffectiveRouteFare,
   });
-  printOptions('Prueba sintética Transmetro integrado con troncal dispersa (sin BD)', opts, Date.now() - t0);
+  printOptions('Prueba sintética Transmetro integrado en estación oficial (sin BD)', opts, Date.now() - t0);
   const tmOpt = opts.find((o) => o.isTransfer && o.transfer?.isIntegrated);
   if (!tmOpt) {
-    throw new Error('Prueba sintética Transmetro fallida: no encontró el transbordo integrado A8-3 -> S1');
+    throw new Error('Prueba sintética Transmetro fallida: no encontró el transbordo integrado A8-3 -> S1 en Est. La Catedral');
   }
   const singleFare = getEffectiveRouteFare(feeder);
   if (tmOpt.transfer.sistemasNoIntegrados !== false) {
@@ -389,6 +374,127 @@ function runSyntheticTransmetroIntegratedTransferTest() {
   }
   if (tmOpt.route.fare !== singleFare) {
     throw new Error(`Prueba sintética Transmetro fallida: esperaba 1 pasaje (${singleFare}), obtuvo ${tmOpt.route.fare}`);
+  }
+  if (tmOpt.transfer.stationName !== 'Est. La Catedral') {
+    throw new Error(`Prueba sintética Transmetro fallida: esperaba estación "Est. La Catedral", obtuvo "${tmOpt.transfer.stationName}"`);
+  }
+  if (tmOpt.transfer.walkDistance !== 0 || tmOpt.transfer.walkMinutes !== 0) {
+    throw new Error(`Prueba sintética Transmetro fallida: walkDistance/walkMinutes deben ser 0 en estación oficial, obtuvo ${tmOpt.transfer.walkDistance}m/${tmOpt.transfer.walkMinutes}m`);
+  }
+  if (!Array.isArray(tmOpt.transfer.stationCoords) || tmOpt.transfer.stationCoords.length !== 2) {
+    throw new Error('Prueba sintética Transmetro fallida: stationCoords inválido');
+  }
+}
+
+function runSyntheticTransmetroRejectNonOfficialIntersectionTest() {
+  // Dos rutas masivo (A8-3 y S1) se cruzan en un punto arbitrario lejos (>800m) de cualquier estación oficial.
+  // El planificador NO debe generar un transbordo integrado en calle abierta.
+  const origin = { lat: 11.0150, lng: -74.8400 };
+  const destination = { lat: 11.0150, lng: -74.8100 };
+
+  const feeder = {
+    _id: 'syn-no-st-feeder',
+    nombre: 'Alimentadora Prueba',
+    codigo: 'A8-3',
+    operador: 'Transmetro',
+    color: '#0EA5E9',
+    type: 'official',
+    sistema: 'masivo',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.8400, 11.0150],
+          [-74.8250, 11.0150],
+        ],
+      },
+    },
+  };
+  const trunk = {
+    _id: 'syn-no-st-trunk',
+    nombre: 'Troncal Prueba',
+    codigo: 'S1',
+    operador: 'Transmetro',
+    color: '#E11D48',
+    type: 'official',
+    sistema: 'masivo',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.8250, 11.0150],
+          [-74.8100, 11.0150],
+        ],
+      },
+    },
+  };
+
+  const t0 = Date.now();
+  const opts = planTrips({
+    origin,
+    destination,
+    nearOrigin: [feeder],
+    nearDest: [trunk],
+    findNearestOfficialStop,
+    getEffectiveRouteFare,
+  });
+  printOptions('Prueba sintética rechazo cruce arbitrario masivo (sin BD)', opts, Date.now() - t0);
+  const badIntegrated = opts.find((o) => o.isTransfer && o.transfer?.isIntegrated);
+  if (badIntegrated) {
+    throw new Error('Prueba sintética rechazo fallida: permitió un transbordo integrado fuera de estación oficial');
+  }
+}
+
+function runSyntheticTrunkStationSnappingTest() {
+  // Origen cerca de Est. La Catorce (offset ~120m) y destino cerca de Est. Atlántico (offset ~120m).
+  // El abordaje y descenso en troncal S1 deben ajustarse exactamente a las estaciones oficiales.
+  const origin = { lat: 10.9559, lng: -74.7965 }; // ~118m al norte de Est. La Catorce
+  const destination = { lat: 10.9698, lng: -74.7903 }; // ~111m al norte de Est. Atlántico
+
+  const trunk = {
+    _id: 'syn-snap-s1',
+    nombre: 'Portal de Soledad',
+    codigo: 'S1',
+    operador: 'Transmetro',
+    color: '#E11D48',
+    type: 'official',
+    sistema: 'masivo',
+    matchDirection: 'ida',
+    ida: {
+      trazado: {
+        coordinates: [
+          [-74.7996, 10.9416], // Est. Buenos Aires
+          [-74.7965, 10.9548], // Est. La Catorce
+          [-74.7937, 10.9604], // Est. La Veintiuna
+          [-74.7903, 10.9688], // Est. Atlántico
+          [-74.7878, 10.9771], // Est. Chiquinquirá
+        ],
+      },
+    },
+  };
+
+  const t0 = Date.now();
+  const opts = planTrips({
+    origin,
+    destination,
+    nearOrigin: [trunk],
+    nearDest: [trunk],
+    findNearestOfficialStop,
+    getEffectiveRouteFare,
+  });
+  printOptions('Prueba sintética snapping estación troncal S1 (sin BD)', opts, Date.now() - t0);
+  if (opts.length !== 1) {
+    throw new Error(`Prueba sintética snapping fallida: esperaba 1 opción, obtuvo ${opts.length}`);
+  }
+  const opt = opts[0];
+  if (opt.boardPoint?.nearestStop?.nombre !== 'Est. La Catorce') {
+    throw new Error(`Prueba sintética snapping fallida: esperaba abordaje en "Est. La Catorce", obtuvo "${opt.boardPoint?.nearestStop?.nombre}"`);
+  }
+  if (opt.alightPoint?.nearestStop?.nombre !== 'Est. Atlántico') {
+    throw new Error(`Prueba sintética snapping fallida: esperaba descenso en "Est. Atlántico", obtuvo "${opt.alightPoint?.nearestStop?.nombre}"`);
+  }
+  if (opt.boardPoint.walkDistance < 80 || opt.alightPoint.walkDistance < 80) {
+    throw new Error(`Prueba sintética snapping fallida: walkDistance debería reflejar distancia a la estación oficial (${opt.boardPoint.walkDistance}m / ${opt.alightPoint.walkDistance}m)`);
   }
 }
 
@@ -398,6 +504,10 @@ async function main() {
   runSyntheticTwoFareTransferVsDirectTest();
   runSyntheticTwoFareTransferBigSavingTest();
   runSyntheticTransmetroIntegratedTransferTest();
+  runSyntheticTransmetroRejectNonOfficialIntersectionTest();
+  runSyntheticTrunkStationSnappingTest();
+
+  const officialStationNames = new Set(getOfficialTransferStations().map((s) => s.nombre));
 
   if (!process.env.MONGO_URI) {
     throw new Error('MONGO_URI no definido en .env');
@@ -456,6 +566,20 @@ async function main() {
     });
     const planMs = Date.now() - tPlan;
     printOptions(`${c.name} [plan=${planMs}ms, total=${Date.now() - t0}ms]`, opts, planMs);
+    for (const o of opts) {
+      if (o.isTransfer && o.transfer?.isIntegrated) {
+        if (!o.transfer.stationName || !officialStationNames.has(o.transfer.stationName)) {
+          throw new Error(
+            `${c.name}: transbordo integrado usó estación no oficial "${o.transfer.stationName}"`
+          );
+        }
+        if (o.transfer.walkDistance !== 0 || o.transfer.walkMinutes !== 0) {
+          throw new Error(
+            `${c.name}: transbordo integrado en "${o.transfer.stationName}" debería tener walkDistance/walkMinutes = 0`
+          );
+        }
+      }
+    }
   }
 
   await mongoose.disconnect();

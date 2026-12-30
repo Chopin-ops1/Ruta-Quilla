@@ -1088,6 +1088,8 @@ export default function RouteNavigator({
                                           fontSize: 9.5,
                                           fontWeight: 700,
                                           textTransform: 'uppercase',
+                                          whiteSpace: 'nowrap',
+                                          lineHeight: 1.3,
                                         }}
                                       >
                                         1 transbordo
@@ -1103,6 +1105,8 @@ export default function RouteNavigator({
                                           color: 'var(--fare-fg)',
                                           fontSize: 9.5,
                                           fontWeight: 700,
+                                          whiteSpace: 'nowrap',
+                                          lineHeight: 1.3,
                                         }}
                                       >
                                         2 pasajes
@@ -1375,9 +1379,20 @@ export default function RouteNavigator({
                                 ...(opt.isTransfer && opt.transfer
                                   ? [
                                       {
-                                        icon: <Footprints size={12} />,
-                                        color: 'var(--caribe)',
-                                        label: `Transbordo: ${opt.transfer.walkDistance} m (~${opt.transfer.walkMinutes} min)`,
+                                        icon:
+                                          opt.transfer.isIntegrated && opt.transfer.stationName ? (
+                                            <MapPin size={12} />
+                                          ) : (
+                                            <Footprints size={12} />
+                                          ),
+                                        color:
+                                          opt.transfer.isIntegrated && opt.transfer.stationName
+                                            ? 'var(--mangle)'
+                                            : 'var(--caribe)',
+                                        label:
+                                          opt.transfer.isIntegrated && opt.transfer.stationName
+                                            ? `Transbordo integrado en ${opt.transfer.stationName}`
+                                            : `Transbordo: ${opt.transfer.walkDistance} m (~${opt.transfer.walkMinutes} min)`,
                                         sub: `Conecta con ${opt.transfer.secondRoute.name}`,
                                       },
                                       {
