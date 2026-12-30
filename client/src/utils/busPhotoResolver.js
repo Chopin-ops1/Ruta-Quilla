@@ -3,11 +3,11 @@
  * RutaQuilla - Bus Photo Resolver
  * ============================================
  *
- * Resuelve la foto de un bus con cascada limpia:
- * 1. `route.busPhotoUrl` (o `route.imagenBus`) proveniente del backend
- * 2. `busPhotoCatalog` por `externalId` / `codigo` normalizado
- * 3. `busPhotoCatalog` por operador normalizado (con alias de `operatorBrand.js`)
- * 4. Fallback inmediato a librea cromática oficial (sin imagen rota)
+ * Resuelve la foto de un bus con regla estricta 1:1 por ruta:
+ * 1. `route.busPhotoUrl` (o `route.imagenBus`) solo si `busPhotoScope === 'route'` o es Transmetro
+ * 2. `ROUTE_PHOTO_CATALOG` solo para match exacto 1:1 de ruta (nunca fallback compartido TPC)
+ * 3. `TRANSMETRO_COMMONS_META` / `OPERATOR_PHOTO_CATALOG.transmetro` (única excepción de flota)
+ * 4. Fallback inmediato a librea cromática oficial (sin reutilizar fotos con otra tablilla)
  */
 
 import { getOperatorBrand } from './operatorBrand';
@@ -75,55 +75,60 @@ export function resolveBusPhoto(route) {
     brand,
   };
 
+  const opKey =
+    route?.sistema === 'masivo'
+      ? 'transmetro'
+      : normalizeOperatorKey(operatorName);
+  const isTransmetro = opKey === 'transmetro';
+
   // 1. URL directa desde el backend (RouteModel.busPhotoUrl)
+  // Regla estricta 1:1: solo se muestra si `busPhotoScope === 'route'` o es Transmetro.
   const directUrl = route?.busPhotoUrl || route?.imagenBus || null;
   if (directUrl && !hasBusPhotoFailed(directUrl)) {
-    const isOpScope = route?.busPhotoScope === 'operator';
-    return {
-      ...baseInfo,
-      url: directUrl,
-      source: isOpScope ? 'operator' : 'route',
-      label: isOpScope
-        ? 'Referencia de empresa · Verifica la tablilla frontal'
-        : 'Foto de esta ruta',
-      credit: route?.busPhotoCredit || null,
-      creditUrl: null,
-      isReferenceOnly: isOpScope,
-    };
-  }
-
-  // 2. Catálogo por externalId / código normalizado
-  const candidateKeys = [
-    normalizeRouteCodeKey(route?.externalId),
-    normalizeRouteCodeKey(routeCode),
-    extractAmbBaseCode(routeCode),
-  ].filter(Boolean);
-
-  for (const key of candidateKeys) {
-    const entry = ROUTE_PHOTO_CATALOG[key];
-    if (entry?.url && !hasBusPhotoFailed(entry.url)) {
-      const isOpScope = entry.scope === 'operator';
+    const isExactRoute = route?.busPhotoScope === 'route';
+    if (isExactRoute || isTransmetro) {
+      const isOpScope = !isExactRoute;
       return {
         ...baseInfo,
-        url: entry.url,
+        url: directUrl,
         source: isOpScope ? 'operator' : 'route',
         label: isOpScope
-          ? 'Referencia de empresa · Verifica la tablilla frontal'
+          ? 'Flota Transmetro · Verifica el tablero LED'
           : 'Foto de esta ruta',
-        credit: entry.credit || null,
-        creditUrl: entry.creditUrl || null,
+        credit: route?.busPhotoCredit || null,
+        creditUrl: null,
         isReferenceOnly: isOpScope,
       };
     }
   }
 
-  // 3. Catálogo por operador normalizado
-  const opKey =
-    route?.sistema === 'masivo'
-      ? 'transmetro'
-      : normalizeOperatorKey(operatorName);
+  // 2. Catálogo por externalId / código normalizado (solo match exacto 1:1 para TPC/intermunicipal)
+  if (!isTransmetro) {
+    const candidateKeys = [
+      normalizeRouteCodeKey(route?.externalId),
+      normalizeRouteCodeKey(routeCode),
+      extractAmbBaseCode(routeCode),
+    ].filter(Boolean);
 
-  if (opKey === 'transmetro') {
+    for (const key of candidateKeys) {
+      const entry = ROUTE_PHOTO_CATALOG[key];
+      if (entry?.url && !hasBusPhotoFailed(entry.url)) {
+        if (entry.scope === 'operator') continue;
+        return {
+          ...baseInfo,
+          url: entry.url,
+          source: 'route',
+          label: 'Foto de esta ruta',
+          credit: entry.credit || null,
+          creditUrl: entry.creditUrl || null,
+          isReferenceOnly: false,
+        };
+      }
+    }
+  }
+
+  // 3. Única excepción de flota permitida: Transmetro (tablero LED dinámico, sin tablilla fija)
+  if (isTransmetro) {
     const tmMeta = isTransmetroFeeder(route)
       ? TRANSMETRO_COMMONS_META.buseton
       : TRANSMETRO_COMMONS_META.articulado;
@@ -132,28 +137,28 @@ export function resolveBusPhoto(route) {
         ...baseInfo,
         url: tmMeta.url,
         source: 'operator',
-        label: 'Referencia de empresa · Verifica la tablilla frontal',
+        label: 'Flota Transmetro · Verifica el tablero LED',
         credit: tmMeta.credit || null,
         creditUrl: tmMeta.creditUrl || null,
         isReferenceOnly: true,
       };
     }
+
+    const opEntry = OPERATOR_PHOTO_CATALOG.transmetro;
+    if (opEntry?.url && !hasBusPhotoFailed(opEntry.url)) {
+      return {
+        ...baseInfo,
+        url: opEntry.url,
+        source: 'operator',
+        label: 'Flota Transmetro · Verifica el tablero LED',
+        credit: opEntry.credit || null,
+        creditUrl: opEntry.creditUrl || null,
+        isReferenceOnly: true,
+      };
+    }
   }
 
-  const opEntry = opKey ? OPERATOR_PHOTO_CATALOG[opKey] : null;
-  if (opEntry?.url && !hasBusPhotoFailed(opEntry.url)) {
-    return {
-      ...baseInfo,
-      url: opEntry.url,
-      source: 'operator',
-      label: 'Referencia de empresa · Verifica la tablilla frontal',
-      credit: opEntry.credit || null,
-      creditUrl: opEntry.creditUrl || null,
-      isReferenceOnly: true,
-    };
-  }
-
-  // 4. Fallback elegante a librea cromática oficial
+  // 4. Fallback elegante a librea cromática oficial (sin reutilizar fotos con otra tablilla)
   return {
     ...baseInfo,
     url: null,

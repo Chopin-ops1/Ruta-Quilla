@@ -57,6 +57,9 @@ const DEFAULT_SOURCE_DIR = path.normalize(
 const DEFAULT_CURATED_DIR = path.normalize(
   'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/web-candidates'
 );
+const DEFAULT_EXACT_ROUTES_DIR = path.normalize(
+  'C:/Users/USER/.gemini/antigravity/brain/39017969-6623-45ab-9332-d01f0155a955/scratch/exact-routes'
+);
 const DEFAULT_SEO_CATALOG_PATH = path.resolve(
   __dirname,
   '../../client/src/data/seoRoutesCatalog.json'
@@ -230,6 +233,199 @@ const CURATED_WEB_SOURCES = [
     exactCodes: [],
     isOperatorFallback: true,
     sourceUrl: 'https://i.ytimg.com/vi/vpCvxzAA754/maxresdefault.jpg',
+  },
+];
+
+/**
+ * Catálogo de fotos exactas 1:1 verificadas visualmente (#57) para los 5 operadores
+ * principales (Alianza Sodis, Sobusa, Coolitoral, Coochofal y Cootrantico).
+ * Cada entrada se asigna a MÁXIMO UNA ruta exacta (`scope: 'route'`).
+ * Excluidas intencionalmente las 4 con overlay/obstrucción anotadas en #57/#58.
+ */
+const EXACT_ROUTE_SOURCES = [
+  // --- Alianza Sodis (+3) ---
+  {
+    localFile: 'sodis_transfer_a10b.jpg',
+    slug: 'sodis-a10b-circunvalar-k46-c84',
+    operator: 'Alianza Sodis',
+    exactCodes: ['A10B'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2024/11/sodis-transfer.jpg',
+  },
+  {
+    localFile: 'sodis_la_paz_b15.jpg',
+    slug: 'sodis-b15-la-paz-c53',
+    operator: 'Alianza Sodis',
+    exactCodes: ['B15'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/05/b15-1.jpg',
+  },
+  {
+    localFile: 'sodis_soledad2000_c21b.jpg',
+    slug: 'sodis-c21b-cordialidad-c-universitaria',
+    operator: 'Alianza Sodis',
+    exactCodes: ['C21B'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/01/c21-2.jpg',
+  },
+
+  // --- Sobusa (+4) ---
+  {
+    localFile: 'sobusa_granabastos_14_15_c11.jpg',
+    slug: 'sobusa-c11-granabastos-14-15',
+    operator: 'Sobusa',
+    exactCodes: ['C11'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/05/c11-1.jpg',
+  },
+  {
+    localFile: 'sobusa_vivero_paraiso_c12.jpg',
+    slug: 'sobusa-c12-vivero-paraiso',
+    operator: 'Sobusa',
+    exactCodes: ['C12'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/04/c12-1.jpg',
+  },
+  {
+    localFile: 'sobusa_granabastos_c72_c16.jpg',
+    slug: 'sobusa-c16-granabastos-c72-uninorte',
+    operator: 'Sobusa',
+    exactRouteName: 'Granabastos Calle 72 Uninorte',
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/04/c16-1.jpg',
+  },
+  {
+    localFile: 'sobusa_granabastos_c72_mb_c16b.jpg',
+    slug: 'sobusa-c16-granabastos-c72-manuela-beltran',
+    operator: 'Sobusa',
+    exactRouteName: 'Granabastos C-72 Uninorte Manuela Beltrán',
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/05/c16-2.jpg',
+  },
+
+  // --- Coolitoral (+6) ---
+  {
+    localFile: 'coolitoral_a1_silencio_univ.jpg',
+    slug: 'coolitoral-a1-silencio-univ',
+    operator: 'Coolitoral',
+    exactCodes: ['A1'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2024/03/a1.jpg',
+  },
+  {
+    localFile: 'coolitoral_a3_penita_univ.jpg',
+    slug: 'coolitoral-a3-penita-nogales',
+    operator: 'Coolitoral',
+    exactCodes: ['A3'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2025/01/a3.jpg',
+  },
+  {
+    localFile: 'coolitoral_a4_penita_nogales.jpg',
+    slug: 'coolitoral-a4-penita-nogales',
+    operator: 'Coolitoral',
+    exactCodes: ['A4'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2024/09/a4.jpg',
+  },
+  {
+    localFile: 'coolitoral_b1_c72_mb.jpg',
+    slug: 'coolitoral-b2-manuela-beltran-c72',
+    operator: 'Coolitoral',
+    exactRouteName: 'Manuela Beltrán - Calle 72',
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/05/b1.jpg',
+  },
+  {
+    localFile: 'coolitoral_c19_placa_amarilla.jpg',
+    slug: 'coolitoral-c19-centro-pueblo-placa-amarilla',
+    operator: 'Coolitoral',
+    exactCodes: ['C19'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2021/06/c19-1.jpg',
+  },
+  {
+    localFile: 'coolitoral_pt1_juan_mina.jpg',
+    slug: 'coolitoral-pt1-juan-mina',
+    operator: 'Coolitoral',
+    exactCodes: ['PT1'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/05/pt1-1.jpg',
+  },
+
+  // --- Coochofal (+7) ---
+  {
+    localFile: 'coochofal_c2.jpg',
+    slug: 'coochofal-c2',
+    operator: 'Coochofal',
+    exactCodes: ['C2'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/05/c2-1.jpg',
+  },
+  {
+    localFile: 'coochofal_k8_carrizal_c2b.jpg',
+    slug: 'coochofal-k8-carrizal',
+    operator: 'Coochofal',
+    exactRouteName: 'K-8 Carrizal',
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/05/c2-2.jpg',
+  },
+  {
+    localFile: 'coochofal_c3_granabastos.jpg',
+    slug: 'coochofal-c3-granabastos-robles-cedros',
+    operator: 'Coochofal',
+    exactRouteName: 'Granabastos Robles Cedros',
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2021/06/c3-1.jpg',
+  },
+  {
+    localFile: 'coochofal_c4_la_central.jpg',
+    slug: 'coochofal-c4-granabastos-c72',
+    operator: 'Coochofal',
+    exactCodes: ['C4'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/01/c4.jpg',
+  },
+  {
+    localFile: 'coochofal_k14_americas.jpg',
+    slug: 'coochofal-k14-americas',
+    operator: 'Coochofal',
+    exactRouteName: 'K-14 Américas',
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2024/09/k-14-1.jpg',
+  },
+  {
+    localFile: 'coochofal_a15_la_central_c84.jpg',
+    slug: 'coochofal-a15-la-central-c84',
+    operator: 'Coochofal',
+    exactCodes: ['A15'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2021/06/a15-2.jpg',
+  },
+  {
+    localFile: 'coochofal_a15_soledad2000.jpg',
+    slug: 'coochofal-a15b-soledad2000-c84',
+    operator: 'Coochofal',
+    exactCodes: ['A15B'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2021/06/a15-1.jpg',
+  },
+
+  // --- Cootrantico (+5) ---
+  {
+    localFile: 'cootrantico_b7_galapa.jpg',
+    slug: 'cootrantico-b4-galapa-centro',
+    operator: 'Cootrantico',
+    exactCodes: ['B4'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2024/09/b7.jpg',
+  },
+  {
+    localFile: 'cootrantico_b4_2_malvinas.jpg',
+    slug: 'cootrantico-b7-circunvalar-buenavista-malvinas',
+    operator: 'Cootrantico',
+    exactCodes: ['B7'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2024/10/b4-2.jpg',
+  },
+  {
+    localFile: 'cootrantico_b5_olivos_mequejo.jpg',
+    slug: 'cootrantico-b5-olivos-mequejo',
+    operator: 'Cootrantico',
+    exactCodes: ['B5'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2021/06/b5.jpg',
+  },
+  {
+    localFile: 'cootrantico_b6_nueva_colombia.jpg',
+    slug: 'cootrantico-b6-nueva-colombia',
+    operator: 'Cootrantico',
+    exactCodes: ['B6'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2021/06/b6.jpg',
+  },
+  {
+    localFile: 'cootrantico_b20_manga_olivos.jpg',
+    slug: 'cootrantico-b20-manga-olivos',
+    operator: 'Cootrantico',
+    exactCodes: ['B20'],
+    sourceUrl: 'https://i0.wp.com/lasrutasdebarranquilla.wordpress.com/wp-content/uploads/2023/05/b20-1.jpg',
   },
 ];
 
@@ -482,26 +678,12 @@ const FILE_CODE_OVERRIDES = {
 };
 
 /**
- * Fallbacks limpios preferidos por operador (verificados visualmente).
- * Clave: nombre de operador (se normaliza con `operatorKey()`).
- * Valor: slug WebP limpio correspondiente a una de las 22 fotos locales verificadas.
+ * Política estricta 1:1:
+ * NO se reutilizan fotos de una ruta como fallback de operador (`scope: 'operator'`)
+ * para buses TPC ni intermunicipales, porque la tablilla/placa frontal confunde al pasajero.
+ * La única excepción de flota es Transmetro (tablero LED dinámico).
  */
-const PREFERRED_OPERATOR_FALLBACK_SLUGS = {
-  'alianza sodis': 'sodis-ruta-la-manga-calle-84',
-  coochofal: 'coochofal-san-luis-santa-maria',
-  coolitoral: 'coolitoral-ruta-circular',
-  cootrantico: 'lucero-san-felipe-carrera-14',
-  cootrasol: 'cootrasol-hipodromo',
-  cootrab: 'cootrab-placa-roja',
-  cootracolsur: 'cootracolsur-malambo-carmen',
-  excolcar: 'bus-excolcar-puerto-colombia',
-  'la carolina': 'la-carolina-express',
-  sobusa: 'sobusa-kra54-uninorte',
-  transmecar: 'transmecar-c17-4160',
-  transurbar: 'transurbar-maria-modelo-manuela-beltran',
-  trasalfa: 'trasalfa-ruta-pimsa-calle-30',
-  trasalianco: 'trasalianco-ruta-concorde-aeropuerto',
-};
+const PREFERRED_OPERATOR_FALLBACK_SLUGS = {};
 
 /**
  * Equivalencias de operadores entre `rutaquilla-datos` y el catálogo de RutaQuilla.
@@ -557,6 +739,7 @@ function parseArgs(argv) {
     force: false,
     sourceDir: DEFAULT_SOURCE_DIR,
     curatedDir: DEFAULT_CURATED_DIR,
+    exactRoutesDir: DEFAULT_EXACT_ROUTES_DIR,
     outPath: DEFAULT_JSON_OUT_PATH,
     clientCatalogPath: DEFAULT_CLIENT_CATALOG_PATH,
   };
@@ -800,9 +983,9 @@ async function processImageBuffer(filePath, options = {}) {
   return processImageFromBuffer(originalBuffer, fallbackExt, options);
 }
 
-async function loadCuratedWebAssets(curatedDir) {
+async function loadCuratedWebAssets(curatedDir, sourceList = CURATED_WEB_SOURCES) {
   const assets = [];
-  for (const spec of CURATED_WEB_SOURCES) {
+  for (const spec of sourceList) {
     const localPath = path.join(curatedDir, spec.localFile);
     let rawBuffer = null;
     let sourceOrigin = 'local';
@@ -975,6 +1158,7 @@ function loadSourceInventory(sourceDir, includeFlagged) {
  */
 function buildMappingIndex(indexEntries, fileMap, curatedAssets = []) {
   const byOperatorAndCode = new Map(); // `${opKey}|${code}` -> entry+file
+  const byOperatorAndExactName = new Map(); // `${opKey}|${normName}` -> entry+file
   const byOperatorEntries = new Map(); // opKey -> Array<{ entry, file, normalizedCode, candidates }>
   const operatorCleanFallback = new Map(); // opKey -> file (preferencia: explícita o más usada/limpia)
 
@@ -1039,12 +1223,17 @@ function buildMappingIndex(indexEntries, fileMap, curatedAssets = []) {
     }
   }
 
-  // Integrar catálogo curado (10 operadores TPC urbanos + 3 intermunicipales)
+  // Integrar catálogo curado y fotos exactas 1:1 (sin fallback por operador)
   for (const asset of curatedAssets) {
     const opCanonical = normalizeOperator(asset.operator);
     const opK = operatorKey(opCanonical);
     const exactCodes = Array.isArray(asset.exactCodes) ? asset.exactCodes : [];
     const normalizedCodes = exactCodes.map((c) => normalizeRouteCode(c)).filter(Boolean);
+    const normExactName = asset.exactRouteName
+      ? normalizeTextForMatch(asset.exactRouteName)
+      : '';
+
+    if (normalizedCodes.length === 0 && !normExactName) continue;
 
     const record = {
       entry: {
@@ -1059,6 +1248,11 @@ function buildMappingIndex(indexEntries, fileMap, curatedAssets = []) {
       candidates: normalizedCodes,
     };
 
+    if (normExactName) {
+      byOperatorAndExactName.set(`${opK}|${normExactName}`, record);
+      continue;
+    }
+
     if (!byOperatorEntries.has(opK)) {
       byOperatorEntries.set(opK, []);
     }
@@ -1067,17 +1261,23 @@ function buildMappingIndex(indexEntries, fileMap, curatedAssets = []) {
     for (const code of normalizedCodes) {
       byOperatorAndCode.set(`${opK}|${code}`, record);
     }
-
-    if (asset.isOperatorFallback) {
-      operatorCleanFallback.set(opK, asset);
-    }
   }
 
-  return { byOperatorAndCode, byOperatorEntries, operatorCleanFallback };
+  // Fallback por operador desactivado para TPC e intermunicipales (solo Transmetro usa foto de flota)
+  operatorCleanFallback.clear();
+
+  return {
+    byOperatorAndCode,
+    byOperatorAndExactName,
+    byOperatorEntries,
+    operatorCleanFallback,
+  };
 }
 
 /**
  * Resuelve la foto para una ruta (compatible con documentos de MongoDB y con `seoRoutesCatalog.json`).
+ * Regla estricta 1:1: solo asigna foto a Transmetro (flota LED) o a rutas TPC/intermunicipales
+ * con coincidencia exacta única (`scope: 'route'`). Nunca reutiliza fotos compartidas ni fallback por operador.
  */
 function resolvePhotoForRoute(route, mappingIndex, publicBaseUrl, transmetroAssets) {
   const nombre = route.nombre || route.n || '';
@@ -1087,7 +1287,7 @@ function resolvePhotoForRoute(route, mappingIndex, publicBaseUrl, transmetroAsse
   const normCode = normalizeRouteCode(codigo);
   const normName = normalizeTextForMatch(nombre);
 
-  // 0. Transmetro (flota 2025 desde Wikimedia Commons servida en nuestro R2)
+  // 0. Transmetro (flota 2025 desde Wikimedia Commons servida en nuestro R2 — única excepción de flota)
   if (transmetroAssets && isTransmetroRoute(route)) {
     const isTrunk = isTransmetroTrunkCode(codigo);
     const asset = isTrunk ? transmetroAssets.articulado : transmetroAssets.buseton;
@@ -1101,48 +1301,62 @@ function resolvePhotoForRoute(route, mappingIndex, publicBaseUrl, transmetroAsse
     };
   }
 
-  // 1. Match exacto por operador + código normalizado
-  if (normCode) {
-    const exact = mappingIndex.byOperatorAndCode.get(`${opK}|${normCode}`);
-    if (exact) {
-      const isShared = exact.file.usageCountInIndex > 1;
+  // 0.5 Match exacto 1:1 por operador + nombre exacto de ruta (desambigua códigos repetidos o rutas sin código)
+  if (normName && mappingIndex.byOperatorAndExactName) {
+    const exactByName = mappingIndex.byOperatorAndExactName.get(`${opK}|${normName}`);
+    if (exactByName && exactByName.file.usageCountInIndex <= 1) {
       return {
-        file: exact.file,
-        busPhotoUrl: `${publicBaseUrl}/${exact.file.r2Key}`,
-        busPhotoScope: isShared ? 'operator' : 'route',
+        file: exactByName.file,
+        busPhotoUrl: `${publicBaseUrl}/${exactByName.file.r2Key}`,
+        busPhotoScope: 'route',
         busPhotoCredit: null,
-        matchType: isShared ? 'code_shared' : 'code_exact',
+        matchType: 'exact_route_name',
       };
     }
   }
 
-  // 2. Match por nombre/código descriptivo en entradas del mismo operador
+  // 1. Match exacto 1:1 por operador + código normalizado (rechaza fotos compartidas entre rutas)
+  if (normCode) {
+    const exact = mappingIndex.byOperatorAndCode.get(`${opK}|${normCode}`);
+    if (exact && exact.file.usageCountInIndex <= 1) {
+      return {
+        file: exact.file,
+        busPhotoUrl: `${publicBaseUrl}/${exact.file.r2Key}`,
+        busPhotoScope: 'route',
+        busPhotoCredit: null,
+        matchType: 'code_exact',
+      };
+    }
+  }
+
+  // 2. Match exacto 1:1 por nombre/código descriptivo en entradas del mismo operador
   const opEntries = mappingIndex.byOperatorEntries.get(opK) || [];
   for (const rec of opEntries) {
+    if (rec.file.usageCountInIndex > 1) continue;
     const recCodeText = normalizeTextForMatch(rec.rawCode);
     if (!recCodeText) continue;
 
-    // Coincidencia de token de código al inicio del nombre (ej. "K-8" en "K-8 Carrizal", "San Luis", "Las Terrazas")
     if (
       normName === recCodeText ||
       normName.includes(recCodeText) ||
       (recCodeText.length >= 4 && normName.includes(recCodeText))
     ) {
-      const isShared = rec.file.usageCountInIndex > 1;
       return {
         file: rec.file,
         busPhotoUrl: `${publicBaseUrl}/${rec.file.r2Key}`,
-        busPhotoScope: isShared ? 'operator' : 'route',
+        busPhotoScope: 'route',
         busPhotoCredit: null,
-        matchType: isShared ? 'name_shared' : 'name_exact',
+        matchType: 'name_exact',
       };
     }
   }
 
-  // 3. Caso especial Alianza Sodis "RUTA TRANSFER"
+  // 3. Caso especial Alianza Sodis "RUTA TRANSFER" (solo si el archivo no está excluido)
   if (opK === operatorKey('Alianza Sodis') && normName.includes('transfer')) {
-    const transferRec = opEntries.find((r) =>
-      r.file.fileName.toLowerCase().includes('transfer')
+    const transferRec = opEntries.find(
+      (r) =>
+        r.file.usageCountInIndex <= 1 &&
+        r.file.fileName.toLowerCase().includes('transfer')
     );
     if (transferRec) {
       return {
@@ -1155,18 +1369,7 @@ function resolvePhotoForRoute(route, mappingIndex, publicBaseUrl, transmetroAsse
     }
   }
 
-  // 4. Fallback por operador (librea de empresa)
-  const opFallback = mappingIndex.operatorCleanFallback.get(opK);
-  if (opFallback) {
-    return {
-      file: opFallback,
-      busPhotoUrl: `${publicBaseUrl}/${opFallback.r2Key}`,
-      busPhotoScope: 'operator',
-      busPhotoCredit: null,
-      matchType: 'operator_fallback',
-    };
-  }
-
+  // 4. Sin fallback por operador para TPC/intermunicipales: devolver null para mostrar librea cromática
   return null;
 }
 
@@ -1203,13 +1406,22 @@ function jsKey(key) {
 function generateClientCatalogSource({
   publicBaseUrl,
   resolvedAssignments,
-  mappingIndex,
+  targetRoutes = [],
   transmetroAssets,
 }) {
   const baseWithSlash = `${publicBaseUrl}/routes/`;
   const stripBase = (r2Key) => String(r2Key || '').replace(/^routes\//, '');
 
-  // 1. ROUTE_PHOTO_CATALOG: solo códigos normalizados sin ambigüedad entre operadores
+  // Contar cuántas rutas totales (con o sin foto) comparten cada código normalizado
+  // para evitar que una ruta sin foto herede por código la foto de otra ruta distinta.
+  const totalRoutesByCode = new Map();
+  for (const r of targetRoutes) {
+    const codeKey = normalizeClientRouteCodeKey(r.codigo || r.c || '');
+    if (!codeKey) continue;
+    totalRoutesByCode.set(codeKey, (totalRoutesByCode.get(codeKey) || 0) + 1);
+  }
+
+  // 1. ROUTE_PHOTO_CATALOG: solo códigos normalizados sin ambigüedad entre operadores ni variantes
   const byCode = new Map();
   for (const item of resolvedAssignments) {
     const codeKey = normalizeClientRouteCodeKey(item.codigo);
@@ -1226,12 +1438,14 @@ function generateClientCatalogSource({
     const sample = items[0];
     const isTransmetroArticulado = sample.matchType === 'transmetro_articulado_2025';
     const isSpecificMatch =
-      sample.busPhotoScope === 'route' ||
-      sample.matchType === 'code_shared' ||
-      sample.matchType === 'name_shared' ||
-      isTransmetroArticulado;
+      sample.busPhotoScope === 'route' || isTransmetroArticulado;
 
     if (!isSpecificMatch) continue;
+
+    // Para rutas TPC/intermunicipales, solo emitir si el código es globalmente único (1 sola ruta)
+    if (sample.busPhotoScope === 'route' && (totalRoutesByCode.get(codeKey) || 0) > 1) {
+      continue;
+    }
 
     routeCatalogEntries.push({
       codeKey,
@@ -1243,19 +1457,9 @@ function generateClientCatalogSource({
     });
   }
 
-  // 2. OPERATOR_PHOTO_CATALOG: 1 foto limpia real por operador (incluyendo Excolcar y Transmetro)
+  // 2. OPERATOR_PHOTO_CATALOG: ÚNICAMENTE Transmetro (flota LED sin tablilla fija).
+  // Los operadores TPC e intermunicipales NO usan fallback de operador.
   const operatorEntries = new Map();
-  for (const [, records] of mappingIndex.byOperatorEntries.entries()) {
-    if (!records.length) continue;
-    const canonicalName = records[0].operator;
-    const opK = records[0].operatorKey;
-    const fallbackFile = mappingIndex.operatorCleanFallback.get(opK);
-    if (!fallbackFile) continue;
-
-    const clientOpKey = normalizeClientOperatorKey(canonicalName);
-    if (!clientOpKey || clientOpKey === 'transmetro') continue;
-    operatorEntries.set(clientOpKey, stripBase(fallbackFile.r2Key));
-  }
 
   const lines = [];
   lines.push('/**');
@@ -1377,8 +1581,11 @@ async function run() {
   const transmetroAssets = await fetchTransmetroWikimediaAssets();
   const transmetroAssetList = Object.values(transmetroAssets);
 
-  // Cargar y convertir las 15 fotos curadas (10 operadores TPC urbanos + 3 intermunicipales)
-  const curatedAssets = await loadCuratedWebAssets(args.curatedDir);
+  // Cargar y convertir fotos curadas + fotos exactas 1:1 verificadas (#57)
+  const curatedAssets = [
+    ...(await loadCuratedWebAssets(args.curatedDir, CURATED_WEB_SOURCES)),
+    ...(await loadCuratedWebAssets(args.exactRoutesDir, EXACT_ROUTE_SOURCES)),
+  ];
 
   // Procesar imágenes locales en memoria para conocer tamaños exactos (y preparar buffers en --apply)
   let totalOriginalIncluded = 0;
@@ -1541,6 +1748,53 @@ async function run() {
       }
     }
 
+    // Validación estricta 1:1: ninguna foto TPC/intermunicipal puede asignarse a 2+ rutas distintas.
+    const tpcUsageByR2Key = new Map();
+    for (const item of resolvedAssignments) {
+      if (item.busPhotoScope !== 'route') continue;
+      if (!tpcUsageByR2Key.has(item.r2Key)) tpcUsageByR2Key.set(item.r2Key, []);
+      tpcUsageByR2Key.get(item.r2Key).push(item);
+    }
+
+    const duplicateR2Keys = new Set();
+    for (const [r2Key, items] of tpcUsageByR2Key.entries()) {
+      if (items.length > 1) {
+        duplicateR2Keys.add(r2Key);
+        console.log(
+          `\n⚠️ Foto TPC/intermunicipal ambigua descartada (${r2Key} coincidió con ${items.length} rutas):`
+        );
+        for (const it of items) {
+          console.log(`   - ${it.operador} [${it.codigo}] ${it.nombre}`);
+        }
+      }
+    }
+
+    if (duplicateR2Keys.size > 0) {
+      for (let i = resolvedAssignments.length - 1; i >= 0; i -= 1) {
+        const item = resolvedAssignments[i];
+        if (item.busPhotoScope === 'route' && duplicateR2Keys.has(item.r2Key)) {
+          resolvedAssignments.splice(i, 1);
+          scopeRouteCount -= 1;
+          unmatchedCount += 1;
+          unmatchedByOperator.set(
+            item.operador,
+            (unmatchedByOperator.get(item.operador) || 0) + 1
+          );
+          if (item.routeId && (item.prevUrl || item.prevScope || item.prevCredit)) {
+            clearedAssignments.push({
+              routeId: item.routeId,
+              operador: item.operador,
+              codigo: item.codigo,
+              nombre: item.nombre,
+              prevUrl: item.prevUrl,
+              prevScope: item.prevScope,
+              prevCredit: item.prevCredit,
+            });
+          }
+        }
+      }
+    }
+
     console.log(`\n🗺️ Reporte de mapeo contra ${routeSourceLabel}:`);
     console.log(`   - Rutas totales evaluadas:      ${targetRoutes.length}`);
     console.log(`   - Cobertura total:              ${scopeRouteCount + scopeOperatorCount}/${targetRoutes.length} (${targetRoutes.length ? (((scopeRouteCount + scopeOperatorCount) / targetRoutes.length) * 100).toFixed(1) : '0.0'}%)`);
@@ -1617,7 +1871,7 @@ async function run() {
       const catalogJs = generateClientCatalogSource({
         publicBaseUrl,
         resolvedAssignments,
-        mappingIndex,
+        targetRoutes,
         transmetroAssets,
       });
       fs.mkdirSync(path.dirname(args.clientCatalogPath), { recursive: true });
