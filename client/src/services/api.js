@@ -17,6 +17,16 @@
  */
 import { isNativeApp } from '../utils/platform';
 import { ANON_SESSION_KEY, isAnalyticsOptedOut } from '../utils/privacyConsent';
+import { AUTH_EXPIRED_EVENT } from '../utils/sessionCleanup';
+import { getOfflinePack, getOfflineRouteById } from '../utils/offlineVault';
+
+const AUTH_EXEMPT_401_ENDPOINTS = [
+  '/users/login',
+  '/users/register',
+  '/users/verify',
+  '/users/google',
+  '/users/2fa',
+];
 
 const API_BASE = import.meta.env.VITE_API_URL || (isNativeApp() ? 'https://ruta-quilla2.onrender.com/api' : '/api');
 
@@ -172,6 +182,12 @@ async function apiRequest(endpoint, options = {}, retries = 3, timeoutMs = 10000
       const data = await response.json();
 
       if (!response.ok) {
+        const isAuthEndpoint = AUTH_EXEMPT_401_ENDPOINTS.some((p) =>
+          String(endpoint || '').startsWith(p)
+        );
+        if (response.status === 401 && token && !isAuthEndpoint && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+        }
         throw { status: response.status, ...data };
       }
 
@@ -248,6 +264,10 @@ export const routesAPI = {
       return res;
     } catch (err) {
       if (isFullCatalog) {
+        const vault = await getOfflinePack();
+        if (vault?.routes?.length) {
+          return { success: true, data: vault.routes, offline: true };
+        }
         const cached = readJsonStorage(OFFLINE_ROUTES_KEY, null);
         if (Array.isArray(cached) && cached.length > 0) {
           return { success: true, data: cached, offline: true };
@@ -266,6 +286,10 @@ export const routesAPI = {
       }
       return res;
     } catch (err) {
+      const vaultRoute = await getOfflineRouteById(id);
+      if (vaultRoute) {
+        return { success: true, data: vaultRoute, offline: true };
+      }
       const geomMap = readJsonStorage(OFFLINE_GEOM_KEY, {});
       if (geomMap[id]?.route) {
         return { success: true, data: geomMap[id].route, offline: true };
@@ -436,8 +460,8 @@ export const mapsAPI = {
   /** Obtener ubicaciones patrocinadas */
   getSponsored: () => apiRequest('/maps/sponsored'),
 
-  /** Descargar mapa offline (solo premium) */
-  downloadOffline: () => apiRequest('/maps/download'),
+  /** Paquete privado de rutas/paraderos offline (exclusivo Android, IndexedDB) */
+  fetchAndroidOfflinePack: () => apiRequest('/maps/offline-pack', {}, 2, 25000),
 
   /** Autocompletado geocodificado via proxy del backend (con caché) */
   geocode: (q) => apiRequest(`/maps/geocode?q=${encodeURIComponent(q)}`, {}, 1),
@@ -464,6 +488,10 @@ export const mapsAPI = {
       }
       return res;
     } catch (err) {
+      const vault = await getOfflinePack();
+      if (vault?.transmetroStops?.length) {
+        return { success: true, data: vault.transmetroStops, offline: true };
+      }
       const cached = readJsonStorage(OFFLINE_TRANSMETRO_KEY, null);
       if (Array.isArray(cached) && cached.length > 0) {
         return { success: true, data: cached, offline: true };

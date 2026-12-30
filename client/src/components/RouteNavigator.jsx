@@ -35,6 +35,7 @@ import { useToast } from '../context/ToastContext';
 import { shareRouteSummary } from '../utils/platform';
 import { getEffectiveRouteFare, getTodayBarranquillaFare, formatCop } from '../utils/colombiaFare';
 import { getEstimatedRouteFrequency } from '../utils/routeFrequency';
+import { SESSION_CLEARED_EVENT } from '../utils/sessionCleanup';
 import { fxTap, fxSearchStart, fxRouteFound, fxPinDrop } from '../utils/soundAndHaptics';
 import {
   getRouteCategory,
@@ -325,6 +326,25 @@ export default function RouteNavigator({
       return [];
     }
   });
+
+  useEffect(() => {
+    const handleSessionCleared = () => {
+      setOrigin(null);
+      setDestination(null);
+      setOriginText('');
+      setDestText('');
+      setOriginSuggestions([]);
+      setDestSuggestions([]);
+      setShowOriginSugg(false);
+      setShowDestSugg(false);
+      setSearchHistory([]);
+      setSavedPlaces({ home: null, work: null });
+      setEditingPlaceSlot(null);
+      setExpandedOption(null);
+    };
+    window.addEventListener(SESSION_CLEARED_EVENT, handleSessionCleared);
+    return () => window.removeEventListener(SESSION_CLEARED_EVENT, handleSessionCleared);
+  }, []);
 
   const saveToHistory = useCallback((place) => {
     if (!place?.displayName) return;

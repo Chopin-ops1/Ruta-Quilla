@@ -40,14 +40,17 @@ import {
   RefreshCw,
   HelpCircle,
   Heart,
+  CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { mapsAPI, routesAPI } from '../services/api';
+import { SESSION_CLEARED_EVENT } from '../utils/sessionCleanup';
+import { getOfflinePackMeta, saveOfflinePack } from '../utils/offlineVault';
 import OperatorBadge from './OperatorBadge';
 import { getOperatorBrand, getLiveryBackground } from '../utils/operatorBrand';
 import { getRouteLength } from '../utils/geoUtils';
 import { safeColor } from '../utils/sanitize';
-import { isNativeApp, isIOSBrowser, isStandalonePWA } from '../utils/platform';
+import { isNativeApp, isAndroidPlatform, isIOSBrowser, isStandalonePWA } from '../utils/platform';
 import { DEFAULT_APK_DOWNLOAD_URL } from '../config/appVersion';
 import { getTodayBarranquillaFare, getEffectiveRouteFare, formatCop } from '../utils/colombiaFare';
 import RouteNavigator from './RouteNavigator';
@@ -759,6 +762,9 @@ export default function Sidebar({
   const [searchText, setSearchText] = useState('');
   const [expandedCompany, setExpandedCompany] = useState(null);
   const [showPremiumInfo, setShowPremiumInfo] = useState(false);
+  const [offlinePackMeta, setOfflinePackMeta] = useState(() =>
+    isAndroidPlatform() ? getOfflinePackMeta() : null
+  );
   const [downloadingOffline, setDownloadingOffline] = useState(false);
   const [offlineError, setOfflineError] = useState('');
 
@@ -799,6 +805,16 @@ export default function Sidebar({
   };
 
   const isFavorite = (routeId) => favorites.includes(routeId);
+
+  useEffect(() => {
+    const handleSessionCleared = () => {
+      setFavorites([]);
+      setSearchText('');
+      setShowPremiumInfo(false);
+    };
+    window.addEventListener(SESSION_CLEARED_EVENT, handleSessionCleared);
+    return () => window.removeEventListener(SESSION_CLEARED_EVENT, handleSessionCleared);
+  }, []);
 
   useEffect(() => {
     if (onSetOriginFromMap || onSetDestinationFromMap) {
@@ -962,23 +978,19 @@ export default function Sidebar({
   };
 
   const handleDownloadOffline = async () => {
-    if (downloadingOffline) return;
+    if (!isAndroidPlatform() || downloadingOffline || offlinePackMeta) return;
     setDownloadingOffline(true);
     setOfflineError('');
     try {
-      const geojson = await mapsAPI.downloadOffline();
-      const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/geo+json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'rutaquilla-offline.geojson';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const res = await mapsAPI.fetchAndroidOfflinePack();
+      if (!res?.data) {
+        throw new Error('Respuesta inválida del servidor.');
+      }
+      const meta = await saveOfflinePack(res.data);
+      setOfflinePackMeta(meta);
     } catch (err) {
-      console.error('Error descargando mapa offline:', err);
-      setOfflineError(err?.message || 'No se pudo descargar el mapa offline');
+      console.error('Error guardando mapa offline:', err);
+      setOfflineError(err?.message || 'No se pudo guardar el mapa offline.');
     } finally {
       setDownloadingOffline(false);
     }
@@ -1976,7 +1988,7 @@ export default function Sidebar({
                   Quilla-Pass
                 </p>
                 <p className="text-[10.5px] m-0" style={{ color: 'var(--text-muted)' }}>
-                  Sin publicidad · Descarga offline
+                  {isAndroidPlatform() ? 'Sin publicidad · Mapa offline' : 'Sin publicidad · Impulsor Quilla'}
                 </p>
               </div>
               <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
@@ -1998,20 +2010,36 @@ export default function Sidebar({
           </div>
         )}
 
-        {isPremium && (
+        {isAndroidPlatform() && isPremium && (
           <div className="p-3" style={{ borderTop: '1px solid var(--border-color)' }}>
-            <button
-              onClick={handleDownloadOffline}
-              disabled={downloadingOffline}
-              className="rq-btn-ghost w-full text-xs"
-              id="download-offline-btn"
-            >
-              <Download size={14} /> {downloadingOffline ? 'Descargando...' : 'Descargar mapa offline'}
-            </button>
-            {offlineError && (
-              <p className="text-[10.5px] mt-1.5 text-center" style={{ color: 'var(--carnaval)' }}>
-                {offlineError}
-              </p>
+            {offlinePackMeta ? (
+              <div
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[11.5px] font-semibold"
+                style={{
+                  background: 'var(--mangle-soft, rgba(16,185,129,0.14))',
+                  color: 'var(--mangle)',
+                  border: '1px solid color-mix(in srgb, var(--mangle) 30%, transparent)',
+                }}
+              >
+                <CheckCircle2 size={14} />
+                <span>Mapa offline listo · {offlinePackMeta.routeCount} rutas</span>
+              </div>
+            ) : (
+              <>
+                <button
+                  onClick={handleDownloadOffline}
+                  disabled={downloadingOffline}
+                  className="rq-btn-ghost w-full text-xs"
+                  id="download-offline-btn"
+                >
+                  <Download size={14} /> {downloadingOffline ? 'Guardando...' : 'Guardar mapa offline'}
+                </button>
+                {offlineError && (
+                  <p className="text-[10.5px] mt-1.5 text-center" style={{ color: 'var(--carnaval)' }}>
+                    {offlineError}
+                  </p>
+                )}
+              </>
             )}
           </div>
         )}

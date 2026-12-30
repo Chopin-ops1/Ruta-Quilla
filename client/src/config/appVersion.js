@@ -4,30 +4,26 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.9.15';
-export const LOCAL_ANDROID_VERSION_CODE = 42;
+export const LOCAL_APP_VERSION = '2.9.16';
+export const LOCAL_ANDROID_VERSION_CODE = 43;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
-export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.15.apk';
+export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.9.16.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.9.15 · Transbordos de Transmetro en estaciones oficiales',
-  summary: 'Ahora los transbordos y abordajes de troncales de Transmetro se indican únicamente en estaciones y portales oficiales, mostrando el nombre exacto de la estación donde debes cambiar de ruta.',
+  title: 'RutaQuilla 2.9.16 · Mayor privacidad y limpieza de sesión',
+  summary: 'Mejoramos la privacidad de tus sesiones al cerrar cuenta o expirar el acceso y ajustamos las opciones de la app en web, móvil, Android e iOS.',
   downloadUrl: DEFAULT_VERSIONED_APK_URL,
   publishedAt: '2026-12-29',
   highlights: [
     {
-      category: 'Transmetro',
-      text: 'Los transbordos integrados de Transmetro ahora se realizan únicamente en estaciones y portales oficiales (como Portal de Soledad, Joe Arroyo y las estaciones troncales), nunca en cruces intermedios.',
+      category: 'Privacidad',
+      text: 'Al cerrar sesión o cuando tu sesión expira, ahora se limpian por completo búsquedas recientes, lugares guardados, favoritos y el estado del mapa de la sesión anterior.',
     },
     {
-      category: 'Rutas',
-      text: 'Las rutas troncales y expresas ahora indican el nombre exacto de la estación oficial para subir, bajar o hacer transbordo, respetando las paradas reales de cada expreso.',
-    },
-    {
-      category: 'Mapa',
-      text: 'El pin del mapa y el paso a paso ahora muestran el nombre exacto de la estación oficial de transbordo.',
+      category: 'Android',
+      text: 'El mapa offline ahora es exclusivo de Android, se guarda de forma privada dentro de la app sin archivos externos y se conserva tras actualizar.',
     },
   ],
 };

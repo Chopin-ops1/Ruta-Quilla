@@ -5,7 +5,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
 const {
-  downloadOfflineMap,
+  getAndroidOfflinePack,
   getSponsoredLocations,
   geocodePlaces,
   reverseGeocodePoint,
@@ -83,9 +83,16 @@ router.get('/risk-zones', getRiskZones);
 // POST /api/maps/risk-zones - Agregar nueva zona de riesgo (usuario autenticado)
 router.post('/risk-zones', verifyToken, riskZoneCreateLimiter, createRiskZone);
 
-// GET /api/maps/download - Descarga de mapa offline (SOLO PREMIUM)
-// El middleware requirePremium bloquea usuarios free
-router.get('/download', verifyToken, requirePremium, downloadOfflineMap);
+// GET /api/maps/download - Descarga directa de GeoJSON/JSON deshabilitada
+router.get('/download', (_req, res) => {
+  res.status(410).json({
+    success: false,
+    message: 'La descarga directa de rutas en formato JSON fue deshabilitada.',
+  });
+});
+
+// GET /api/maps/offline-pack - Paquete privado offline exclusivo para Android (IndexedDB)
+router.get('/offline-pack', verifyToken, requirePremium, getAndroidOfflinePack);
 
 // GET /api/maps/sponsored - Ubicaciones patrocinadas (público)
 router.get('/sponsored', getSponsoredLocations);

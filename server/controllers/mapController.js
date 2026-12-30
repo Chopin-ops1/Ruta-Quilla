@@ -1222,8 +1222,56 @@ async function synthesizeSpeech(req, res) {
   }
 }
 
+/**
+ * GET /api/maps/offline-pack
+ *
+ * Paquete privado de datos offline exclusivo para la app oficial de Android.
+ * Se almacena en IndexedDB dentro del sandbox privado de la app (NO descarga archivo .json).
+ */
+async function getAndroidOfflinePack(req, res) {
+  try {
+    const clientPlatform = String(req.headers['x-rutaquilla-client'] || '').trim().toLowerCase();
+    if (clientPlatform !== 'android') {
+      return res.status(403).json({
+        success: false,
+        message: 'El mapa offline está disponible exclusivamente en la app oficial de Android.',
+      });
+    }
+
+    const routes = await Route.find({ activa: true })
+      .select('nombre codigo descripcion operador origen destino color type sistema esIntermunicipal tieneRegreso distanciaKm barriosCubiertos horarios metodosPago fare ida regreso paradas')
+      .lean();
+
+    const enrichedRoutes = routes.map((r) => ({
+      ...r,
+      fare: getEffectiveRouteFare(r),
+    }));
+
+    const stopsRes = getAllPhysicalStops();
+    const transmetroStops = Array.isArray(stopsRes?.data) ? stopsRes.data : [];
+
+    res.json({
+      success: true,
+      data: {
+        packVersion: 'v1',
+        generatedAt: new Date().toISOString(),
+        routeCount: enrichedRoutes.length,
+        routes: enrichedRoutes,
+        transmetroStops,
+      },
+    });
+  } catch (error) {
+    console.error('Error al generar paquete offline de Android:', error);
+    res.status(500).json({
+      success: false,
+      message: 'No se pudo preparar el mapa offline en este momento.',
+    });
+  }
+}
+
 module.exports = {
   downloadOfflineMap,
+  getAndroidOfflinePack,
   getSponsoredLocations,
   geocodePlaces,
   reverseGeocodePoint,

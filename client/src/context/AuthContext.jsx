@@ -17,6 +17,7 @@ import { usersAPI, mapsAPI, setToken, removeToken } from '../services/api';
 import { isNativeApp } from '../utils/platform';
 import { isAnalyticsOptedOut } from '../utils/privacyConsent';
 import { initAnalytics, identifyUser, resetAnalytics } from '../utils/analytics';
+import { clearUserSessionStorage, AUTH_EXPIRED_EVENT } from '../utils/sessionCleanup';
 
 const AuthContext = createContext(null);
 
@@ -123,6 +124,15 @@ export function AuthProvider({ children }) {
     return stored ? parseInt(stored, 10) : 0;
   });
 
+  const performSessionReset = useCallback(() => {
+    removeToken();
+    clearUserSessionStorage();
+    setUser(null);
+    setUsageCount(0);
+    setError(null);
+    resetAnalytics();
+  }, []);
+
   /**
    * Verificar sesión existente al montar el componente.
    * Si hay un token en localStorage, intenta obtener el perfil.
@@ -138,8 +148,7 @@ export function AuthProvider({ children }) {
           // Only clear session on auth errors (401/403).
           // Network errors or server errors are transient — keep the session alive.
           if (err?.status === 401 || err?.status === 403) {
-            removeToken();
-            setUser(null);
+            performSessionReset();
           } else {
             console.warn('⚠️ Error transitorio al verificar sesión, manteniendo sesión:', err?.message || err);
           }
@@ -148,7 +157,16 @@ export function AuthProvider({ children }) {
       setLoading(false);
     }
     checkSession();
-  }, []);
+  }, [performSessionReset]);
+
+  // Limpiar automáticamente si cualquier petición autenticada responde 401
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      performSessionReset();
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+  }, [performSessionReset]);
 
   /**
    * Registrar nuevo usuario.
@@ -276,14 +294,8 @@ export function AuthProvider({ children }) {
    * Cerrar sesión.
    */
   const logout = useCallback(() => {
-    removeToken();
-    setUser(null);
-    setError(null);
-    resetAnalytics();
-    // Clear app-level localStorage to fully clean the session
-    localStorage.removeItem(USAGE_KEY);
-    localStorage.removeItem('rutaquilla_favorites');
-  }, []);
+    performSessionReset();
+  }, [performSessionReset]);
 
   /**
    * Actualizar a premium (Quilla-Pass).

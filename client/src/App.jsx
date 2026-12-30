@@ -27,6 +27,7 @@ import { getCurrentPosition, startTracking, stopTracking, stopAllNativeTracking 
 import { reverseGeocode } from './services/routingService';
 import { isNativeApp, isAndroidPlatform } from './utils/platform';
 import { trackEvent } from './utils/analytics';
+import { SESSION_CLEARED_EVENT } from './utils/sessionCleanup';
 import { fxRouteFound, fxPinDrop } from './utils/soundAndHaptics';
 import { requestNavAlertPermission } from './utils/voiceGuide';
 import AndroidAppInviteBanner from './components/AndroidAppInviteBanner';
@@ -573,43 +574,61 @@ export default function App() {
     ? 146
     : 44;
 
+  const resetSessionAppState = useCallback(() => {
+    setNavigationResult(null);
+    setSelectedRoute(null);
+    setLoadingRouteId(null);
+    setFocusedStop(null);
+    setActiveOfficialVariant(null);
+    setReportTrigger(null);
+    setSelectedOptionIdx(0);
+    setIsNavigating(false);
+    setGpsTrack([]);
+    setIsCapturing(false);
+    setShowCaptureConfig(false);
+    setOriginFromMap(null);
+    setDestFromMap(null);
+    setPreviewOrigin(null);
+    setPreviewDestination(null);
+    setPinMode(null);
+    setLiveNavOption(null);
+    setLiveNavPhase(null);
+    setLiveNavState(null);
+    setNavFocusPoint(null);
+    setUserPosition(null);
+    setShowCommunity(false);
+    setSelectedReport(null);
+    setShowProfileModal(false);
+    setShowDeleteAccount(false);
+    setShowRiskZoneModal(false);
+    setRiskZoneCoords(null);
+    setNotifications([]);
+    setUnreadNotifications(0);
+    setCommunityInitialPostId(null);
+    if (window.location.pathname === '/admin') {
+      window.history.pushState({}, '', '/');
+      setCurrentPage('main');
+    }
+  }, []);
+
   /**
-   * Full state reset on logout.
-   * When the user logs out, clear all navigation/capture/app state
-   * so no residual data from the previous session is visible.
+   * Full state reset on logout or session expiration.
    */
   useEffect(() => {
     const wasAuth = prevAuthenticatedRef.current;
     prevAuthenticatedRef.current = isAuthenticated;
     if (wasAuth && !isAuthenticated) {
-      setNavigationResult(null);
-      setSelectedRoute(null);
-      setLoadingRouteId(null);
-      setFocusedStop(null);
-      setActiveOfficialVariant(null);
-      setReportTrigger(null);
-      setSelectedOptionIdx(0);
-      setIsNavigating(false);
-      setGpsTrack([]);
-      setIsCapturing(false);
-      setShowCaptureConfig(false);
-      setOriginFromMap(null);
-      setDestFromMap(null);
-      setPreviewOrigin(null);
-      setPreviewDestination(null);
-      setPinMode(null);
-      setLiveNavOption(null);
-      setLiveNavPhase(null);
-      setShowCommunity(false);
-      setSelectedReport(null);
-      // Return to main page if on admin
-      if (currentPage === 'admin') {
-        window.history.pushState({}, '', '/');
-        setCurrentPage('main');
-      }
+      resetSessionAppState();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated]);
+  }, [isAuthenticated, resetSessionAppState]);
+
+  useEffect(() => {
+    const handleSessionCleared = () => {
+      resetSessionAppState();
+    };
+    window.addEventListener(SESSION_CLEARED_EVENT, handleSessionCleared);
+    return () => window.removeEventListener(SESSION_CLEARED_EVENT, handleSessionCleared);
+  }, [resetSessionAppState]);
 
   // Redirect non-admin users away from /admin once auth finishes loading
   useEffect(() => {
