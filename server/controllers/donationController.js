@@ -18,6 +18,7 @@ const User = require('../models/UserModel');
 const Notification = require('../models/NotificationModel');
 const { logAdminAction } = require('../models/AdminLogModel');
 const { logAuthEvent, extractClientIp } = require('../middleware/security');
+const { sendTelegramAlert } = require('../services/telegramAlertService');
 const {
   SystemConfig,
   getSystemConfig,
@@ -260,11 +261,38 @@ async function handleKofiWebhook(req, res) {
         '💛 Ko-fi auto-activado',
         `${matchedUser.name} (${matchedUser.email}) donó ${formatMoney(amount, currency)}. Quilla-Pass e insignia activados automáticamente.`
       );
+      void sendTelegramAlert(
+        `donation_kofi_auto_${donation._id}`,
+        '💛 Donación Ko-fi (auto-activada)',
+        [
+          'Estado: ✅ Quilla-Pass e insignia activados automáticamente',
+          `Usuario: ${matchedUser.name} (${matchedUser.email})`,
+          `Donante Ko-fi: ${donorName}${donorEmail ? ` (${donorEmail})` : ''}`,
+          `Monto: ${formatMoney(amount, currency)}`,
+          `Vinculación: ${matchedBy === 'message_email' ? 'Correo en el mensaje' : 'Correo exacto de Ko-fi'}`,
+          ...(kofiTxId ? [`ID Tx: ${kofiTxId}`] : []),
+          ...(message ? [`Mensaje: ${message}`] : []),
+        ],
+        { bypassCooldown: true }
+      ).catch(() => {});
     } else if (!matchedUser) {
       await notifyAdmins(
         '💛 Donación Ko-fi sin cuenta vinculada',
         `${donorName} (${donorEmail || 'sin correo'}) donó ${formatMoney(amount, currency)}. Vincúlala en 1 clic desde Admin → Usuarios.`
       );
+      void sendTelegramAlert(
+        `donation_kofi_manual_${donation._id}`,
+        '💛 Donación Ko-fi (revisión manual)',
+        [
+          'Estado: ⚠️ Sin cuenta vinculada — revisa si debes activar Quilla-Pass manualmente',
+          `Donante Ko-fi: ${donorName} (${donorEmail || 'sin correo'})`,
+          `Monto: ${formatMoney(amount, currency)}`,
+          ...(kofiTxId ? [`ID Tx: ${kofiTxId}`] : []),
+          ...(message ? [`Mensaje: ${message}`] : []),
+          'Acción: Admin → Usuarios',
+        ],
+        { bypassCooldown: true }
+      ).catch(() => {});
     }
 
     return res.status(200).json({
@@ -412,6 +440,21 @@ async function submitDonationClaim(req, res) {
       '💛 Nuevo aviso de aporte',
       `${donorName} reportó ${formatMoney(rawAmount, currency)} por ${channelLabel} (${targetUser ? targetUser.email : lookupEmail}). Aprueba en Admin → Usuarios.`
     );
+    void sendTelegramAlert(
+      `donation_claim_${donation._id}`,
+      `💛 Nuevo aviso de aporte (${channelLabel})`,
+      [
+        'Estado: ⏳ Pendiente de verificación y activación de Quilla-Pass',
+        `Canal: ${channelLabel}`,
+        `Titular: ${donorName}`,
+        `Correo: ${targetUser ? `${targetUser.email} (cuenta encontrada)` : `${lookupEmail} (sin cuenta exacta aún)`}`,
+        `Monto: ${formatMoney(rawAmount, currency)}`,
+        ...(reference ? [`Referencia: ${reference}`] : []),
+        ...(message ? [`Mensaje: ${message}`] : []),
+        'Acción: Verificar pago y aprobar en Admin → Usuarios',
+      ],
+      { bypassCooldown: true }
+    ).catch(() => {});
 
     return res.status(201).json({
       success: true,
