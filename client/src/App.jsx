@@ -22,7 +22,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
 import { useToast } from './context/ToastContext';
-import { routesAPI, mapsAPI, reportAPI, usersAPI } from './services/api';
+import { routesAPI, mapsAPI, reportAPI, usersAPI, routeCommentsAPI } from './services/api';
 import { getCurrentPosition, startTracking, stopTracking, stopAllNativeTracking } from './services/gpsService';
 import { reverseGeocode } from './services/routingService';
 import { isNativeApp, isAndroidPlatform } from './utils/platform';
@@ -76,6 +76,7 @@ const SocialFollowModal = lazy(() => import('./components/SocialFollowModal'));
 const AccountDeleteModal = lazy(() => import('./components/AccountDeleteModal'));
 const ProfileModal = lazy(() => import('./components/ProfileModal'));
 const OnboardingTour = lazy(() => import('./components/OnboardingTour'));
+const RouteCommentsDrawer = lazy(() => import('./components/RouteCommentsDrawer'));
 
 const INSTALL_GUIDE_SKIP_KEY = 'rutaquilla_skip_install_guide_v1';
 
@@ -263,6 +264,8 @@ export default function App() {
   const [showIOSInstallGuide, setShowIOSInstallGuide] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [busPhotoLightbox, setBusPhotoLightbox] = useState(null);
+  const [commentsDrawerState, setCommentsDrawerState] = useState(null);
+  const [routeCommentCounts, setRouteCommentCounts] = useState({});
   const handleZoomBusPhoto = useCallback((payload) => {
     if (payload?.route) {
       setBusPhotoLightbox({
@@ -270,6 +273,34 @@ export default function App() {
         secondaryRoute: payload.secondaryRoute || null,
       });
     }
+  }, []);
+  const handleOpenRouteComments = useCallback((route, secondaryRoute = null) => {
+    if (!route?._id) return;
+    setCommentsDrawerState({ route, secondaryRoute: secondaryRoute || null });
+  }, []);
+  const handleRouteCommentCountChange = useCallback((routeId, newCount) => {
+    if (!routeId) return;
+    setRouteCommentCounts((prev) => ({
+      ...prev,
+      [routeId]: Math.max(0, Number(newCount) || 0),
+    }));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await routeCommentsAPI.getCounts();
+        if (active && res?.data && typeof res.data === 'object') {
+          setRouteCommentCounts(res.data);
+        }
+      } catch {
+        // Silencioso y no bloqueante
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -1473,6 +1504,8 @@ export default function App() {
           onPreviewDestinationChange={setPreviewDestination}
           activeReports={activeReports}
           onZoomBusPhoto={handleZoomBusPhoto}
+          routeCommentCounts={routeCommentCounts}
+          onOpenRouteComments={handleOpenRouteComments}
         />
 
         {/* Dark overlay behind sidebar on mobile */}
@@ -1960,6 +1993,8 @@ export default function App() {
           onClear={handleClearNavigation}
           onStartLiveNav={handleStartLiveNav}
           onZoomBusPhoto={handleZoomBusPhoto}
+          routeCommentCounts={routeCommentCounts}
+          onOpenRouteComments={handleOpenRouteComments}
         />
       )}
 
@@ -2013,6 +2048,21 @@ export default function App() {
           onClose={() => setBusPhotoLightbox(null)}
         />
       )}
+
+      {/* Per-route comments drawer (lazy-loaded) */}
+      <Suspense fallback={null}>
+        <RouteCommentsDrawer
+          isOpen={Boolean(commentsDrawerState?.route)}
+          route={commentsDrawerState?.route || null}
+          secondaryRoute={commentsDrawerState?.secondaryRoute || null}
+          onClose={() => setCommentsDrawerState(null)}
+          onRequireLogin={(reason) => {
+            setLoginReason(reason || 'Inicia sesión para comentar en las rutas');
+            setShowLogin(true);
+          }}
+          onCountChange={handleRouteCommentCountChange}
+        />
+      </Suspense>
 
       {/* Community toggle button — hidden during live nav, open mobile drawer, or mobile navigation result */}
       {!liveNavOption && !hideMobileMapChrome && (isDesktop || !navigationResult) && (

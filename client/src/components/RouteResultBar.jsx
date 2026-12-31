@@ -22,6 +22,7 @@ import {
   Navigation,
   CornerDownRight,
   Share2,
+  MessageCircle,
 } from 'lucide-react';
 import { shareRouteSummary } from '../utils/platform';
 import { getEffectiveRouteFare, getTodayBarranquillaFare, formatCop } from '../utils/colombiaFare';
@@ -49,6 +50,8 @@ function RouteResultBarContent({
   onClear,
   onStartLiveNav,
   onZoomBusPhoto,
+  routeCommentCounts = {},
+  onOpenRouteComments,
 }) {
   const [showDetails, setShowDetails] = useState(false);
   const [activeFilter, setActiveFilter] = useState('all');
@@ -60,6 +63,11 @@ function RouteResultBarContent({
   const selectedOpt = options[selectedOptionIdx] || options[0];
   const selectedCategory = getRouteCategory(selectedOpt);
   const selectedFreq = getEstimatedRouteFrequency(selectedOpt.route?.horarios);
+  const mainRouteId = selectedOpt.route?._id;
+  const secondRouteId = selectedOpt.isTransfer ? selectedOpt.transfer?.secondRoute?._id : null;
+  const commentCount =
+    (mainRouteId ? Number(routeCommentCounts?.[mainRouteId]) || 0 : 0) +
+    (secondRouteId ? Number(routeCommentCounts?.[secondRouteId]) || 0 : 0);
   const routeCol = selectedOpt.route.color || '#FFC21A';
   const mainRouteName =
     selectedOpt.isTransfer && selectedOpt.transfer?.secondRoute
@@ -557,6 +565,40 @@ function RouteResultBarContent({
               <span>Iniciar guía GPS</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              fxTap();
+              onOpenRouteComments?.(
+                selectedOpt.route,
+                selectedOpt.isTransfer ? selectedOpt.transfer?.secondRoute || null : null
+              );
+            }}
+            title="Comentarios de esta ruta"
+            aria-label="Comentarios de esta ruta"
+            className="rq-icon-btn rq-pressable"
+            style={{
+              height: 36,
+              minWidth: 36,
+              padding: commentCount > 0 ? '0 9px' : '0',
+              gap: 4,
+              flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MessageCircle size={14} color={commentCount > 0 ? 'var(--caribe)' : undefined} />
+            {commentCount > 0 && (
+              <span
+                className="font-mono tabular-nums"
+                style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--caribe)', lineHeight: 1 }}
+              >
+                {commentCount}
+              </span>
+            )}
+          </button>
 
           <button
             type="button"
@@ -1202,6 +1244,8 @@ export default function RouteResultBar({
   onClear,
   onStartLiveNav,
   onZoomBusPhoto,
+  routeCommentCounts = {},
+  onOpenRouteComments,
 }) {
   const options = navigationResult?.options || [];
   if (!navigationResult || options.length === 0) return null;
@@ -1217,6 +1261,8 @@ export default function RouteResultBar({
       onClear={onClear}
       onStartLiveNav={onStartLiveNav}
       onZoomBusPhoto={onZoomBusPhoto}
+      routeCommentCounts={routeCommentCounts}
+      onOpenRouteComments={onOpenRouteComments}
     />
   );
 }

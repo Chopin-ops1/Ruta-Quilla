@@ -87,20 +87,20 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.10.0', trim: true },
-      androidVersionCode: { type: Number, default: 44 },
-      title: { type: String, default: 'RutaQuilla 2.10.0 · Fotos reales de buses y acceso directo al mapa', trim: true },
+      versionName: { type: String, default: '2.11.0', trim: true },
+      androidVersionCode: { type: Number, default: 45 },
+      title: { type: String, default: 'RutaQuilla 2.11.0 · Comentarios rápidos en cada ruta', trim: true },
       summary: {
         type: String,
-        default: 'Ahora puedes ver fotos reales de los buses con zoom para identificar la tablilla, pasar directo al mapa al buscar tu ruta y limpiar tu búsqueda con un toque.',
+        default: 'Ahora puedes leer y dejar comentarios rápidos dentro de cada ruta para compartir datos útiles, alertas o conversar con respeto con otros pasajeros.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.10.0.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.11.0.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-30', trim: true },
+      publishedAt: { type: String, default: '2026-12-31', trim: true },
       highlights: {
         type: [
           {
@@ -193,24 +193,24 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.10.0',
-  androidVersionCode: 44,
-  title: 'RutaQuilla 2.10.0 · Fotos reales de buses y acceso directo al mapa',
-  summary: 'Ahora puedes ver fotos reales de los buses con zoom para identificar la tablilla, pasar directo al mapa al buscar tu ruta y limpiar tu búsqueda con un toque.',
-  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.10.0.apk',
-  publishedAt: '2026-12-30',
+  versionName: '2.11.0',
+  androidVersionCode: 45,
+  title: 'RutaQuilla 2.11.0 · Comentarios rápidos en cada ruta',
+  summary: 'Ahora puedes leer y dejar comentarios rápidos dentro de cada ruta para compartir datos útiles, alertas o conversar con respeto con otros pasajeros.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.11.0.apk',
+  publishedAt: '2026-12-31',
   highlights: [
     {
-      category: 'Buses',
-      text: 'Fotos reales de los buses (incluyendo la nueva flota de Transmetro) en tus rutas, opciones y ficha lateral, con toque para ampliar, zoom 1×/2× y pestañas Bus 1 / Bus 2.',
+      category: 'Comunidad',
+      text: 'Comentarios rápidos dentro de cada ruta: abre el muro desde la ficha de cualquier bus o desde los resultados de búsqueda (con pestañas para transbordos).',
     },
     {
-      category: 'Mapa',
-      text: 'Al buscar una ruta o elegir un punto de origen o destino desde la barra lateral, la app te lleva directo al mapa con los resultados listos.',
+      category: 'Etiquetas',
+      text: 'Marca y filtra comentarios con etiquetas rápidas: 💡 Dato útil, ⚠️ Ojo o 😄 Parche, además de ordenar por recientes o más útiles.',
     },
     {
-      category: 'Búsqueda',
-      text: 'Al pulsar X para cerrar una búsqueda, se limpia todo para marcar un nuevo punto o escribir otra dirección sin datos anteriores.',
+      category: 'Convivencia',
+      text: 'Respuestas directas, votos útiles y opción para reportar mensajes inapropiados y mantener una conversación con respeto.',
     },
   ],
 };

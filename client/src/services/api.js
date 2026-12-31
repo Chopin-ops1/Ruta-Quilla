@@ -800,6 +800,53 @@ export const marketingAPI = {
   getVideoUrl: (id) => `${API_BASE}/marketing/media/${id}/video.mp4`,
 };
 
+// ---- Route Comments (Comentarios rápidos por ruta) ----
+export const routeCommentsAPI = {
+  getCounts: () => apiRequest('/route-comments/counts'),
+  listByRoute: (routeId, { tag, sort, page, limit } = {}) => {
+    const clean = Object.fromEntries(
+      Object.entries({ tag, sort, page, limit }).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const qs = new URLSearchParams(clean).toString();
+    return apiRequest(`/route-comments/route/${routeId}${qs ? `?${qs}` : ''}`);
+  },
+  create: (routeId, { body, tag } = {}) =>
+    apiRequest(`/route-comments/route/${routeId}`, {
+      method: 'POST',
+      body: JSON.stringify({ body, ...(tag !== undefined ? { tag } : {}) }),
+    }),
+  reply: (commentId, { body } = {}) =>
+    apiRequest(`/route-comments/${commentId}/reply`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+  toggleUpvote: (commentId) =>
+    apiRequest(`/route-comments/${commentId}/upvote`, { method: 'POST' }),
+  report: (commentId, reason) =>
+    apiRequest(`/route-comments/${commentId}/report`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  remove: (commentId) =>
+    apiRequest(`/route-comments/${commentId}`, { method: 'DELETE' }),
+  removeReply: (commentId, replyId) =>
+    apiRequest(`/route-comments/${commentId}/reply/${replyId}`, { method: 'DELETE' }),
+  togglePin: (commentId) =>
+    apiRequest(`/route-comments/${commentId}/pin`, { method: 'PATCH' }),
+  adminList: ({ filter, page, limit } = {}) => {
+    const clean = Object.fromEntries(
+      Object.entries({ filter, page, limit }).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const qs = new URLSearchParams(clean).toString();
+    return apiRequest(`/route-comments/admin/moderation${qs ? `?${qs}` : ''}`);
+  },
+  adminUpdateStatus: (commentId, { status, clearReports } = {}) =>
+    apiRequest(`/route-comments/admin/${commentId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, ...(clearReports !== undefined ? { clearReports } : {}) }),
+    }),
+};
+
 // ---- Donations ----
 export const donationsAPI = {
   submitClaim: (data) =>
@@ -809,4 +856,4 @@ export const donationsAPI = {
     }, 1, 15000),
 };
 
-export default { routesAPI, usersAPI, mapsAPI, healthAPI, adminAPI, communityAPI, reportAPI, marketingAPI, donationsAPI };
+export default { routesAPI, usersAPI, mapsAPI, healthAPI, adminAPI, communityAPI, routeCommentsAPI, reportAPI, marketingAPI, donationsAPI };

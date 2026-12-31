@@ -1,6 +1,6 @@
-const SHELL_CACHE = 'rutaquilla-shell-v10';
-const API_CACHE = 'rutaquilla-api-v10';
-const ASSETS_CACHE = 'rutaquilla-assets-v10';
+const SHELL_CACHE = 'rutaquilla-shell-v11';
+const API_CACHE = 'rutaquilla-api-v11';
+const ASSETS_CACHE = 'rutaquilla-assets-v11';
 const SHELL_ASSETS = ['/', '/logo.png', '/apple-touch-icon.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

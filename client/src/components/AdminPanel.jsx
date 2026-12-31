@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Database,
   Megaphone,
+  MessageSquareWarning,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -39,6 +40,7 @@ import ReportsTab from './ReportsTab';
 import UsersTab from './admin/UsersTab';
 import SecurityAuditTab from './admin/SecurityAuditTab';
 import MarketingTab from './admin/MarketingTab';
+import RouteCommentsModerationTab from './admin/RouteCommentsModerationTab';
 
 const ADMIN_TABS = [
   {
@@ -80,6 +82,14 @@ const ADMIN_TABS = [
     short: 'Reportes',
     subtitle: 'Incidencias viales y moderación ciudadana',
     icon: AlertTriangle,
+  },
+  {
+    id: 'comments',
+    section: 'control',
+    label: 'Comentarios',
+    short: 'Coment.',
+    subtitle: 'Moderación de comentarios y reportes por ruta',
+    icon: MessageSquareWarning,
   },
   {
     id: 'users',
@@ -143,13 +153,16 @@ export default function AdminPanel({ onBack }) {
         });
       }
       setLastUpdated(new Date());
-    } catch (_) {
+    } catch {
       // silent shell refresh
     }
   }, []);
 
   useEffect(() => {
-    loadShellStatus();
+    const id = setTimeout(() => {
+      loadShellStatus();
+    }, 0);
+    return () => clearTimeout(id);
   }, [loadShellStatus, refreshTick]);
 
   const handleTriggerRefresh = () => {
@@ -431,6 +444,7 @@ export default function AdminPanel({ onBack }) {
               onReportsMutated={loadShellStatus}
             />
           )}
+          {activeTab === 'comments' && <RouteCommentsModerationTab refreshTick={refreshTick} />}
           {activeTab === 'users' && <UsersTab refreshTick={refreshTick} />}
           {activeTab === 'marketing' && <MarketingTab refreshTick={refreshTick} />}
           {activeTab === 'security' && <SecurityAuditTab refreshTick={refreshTick} />}

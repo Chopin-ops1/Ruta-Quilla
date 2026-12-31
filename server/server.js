@@ -42,6 +42,7 @@ const communityRoutes = require('./routes/communityRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const marketingRoutes = require('./routes/marketingRoutes');
 const donationRoutes = require('./routes/donationRoutes');
+const routeCommentRoutes = require('./routes/routeCommentRoutes');
 
 // Traffic tracker middleware
 const { trafficTracker, flushTelemetry, getLiveSnapshot, getTelemetryRange } = require('./middleware/trafficTracker');
@@ -353,6 +354,7 @@ app.use('/api/community', communityRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/marketing', marketingRoutes);
 app.use('/api/donations', donationRoutes);
+app.use('/api/route-comments', routeCommentRoutes);
 
 // Endpoint de ping ultraligero para health checks de Render
 // y para cron jobs de keep-alive (respuesta mínima, sin consulta a DB)

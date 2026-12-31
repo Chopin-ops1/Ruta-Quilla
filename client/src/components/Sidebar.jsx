@@ -41,6 +41,7 @@ import {
   HelpCircle,
   Heart,
   CheckCircle2,
+  MessageCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { mapsAPI, routesAPI } from '../services/api';
@@ -327,6 +328,8 @@ function SelectedRouteFicha({
   activeOfficialVariant,
   onSelectOfficialVariant,
   onZoomBusPhoto,
+  commentCount = 0,
+  onOpenComments,
 }) {
   const [showStopsList, setShowStopsList] = useState(false);
   const [stopDirFilter, setStopDirFilter] = useState('all');
@@ -711,8 +714,43 @@ function SelectedRouteFicha({
           </div>
         )}
 
-        {/* Reportar cambio o desvío en la ruta */}
-        <div className="mt-2.5 pt-2.5" style={{ borderTop: '1px solid var(--border-color)' }}>
+        {/* Comentarios y reporte de cambio o desvío */}
+        <div className="mt-2.5 pt-2.5 space-y-1.5" style={{ borderTop: '1px solid var(--border-color)' }}>
+          <button
+            type="button"
+            onClick={() => onOpenComments?.(route)}
+            className="rq-pressable w-full flex items-center justify-between gap-2 text-[11.5px] font-semibold rounded-lg cursor-pointer"
+            style={{
+              padding: '7px 10px',
+              background: 'var(--bg-surface)',
+              border: '1px solid color-mix(in srgb, var(--caribe) 32%, var(--border-color))',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <MessageCircle size={13} color="var(--caribe)" className="flex-shrink-0" />
+              <span className="truncate">Comentarios de esta ruta</span>
+              <span className="inline-flex items-center gap-0.5 flex-shrink-0" aria-hidden="true">
+                <span style={{ width: 5, height: 5, borderRadius: 999, background: '#3B8BF0' }} />
+                <span style={{ width: 5, height: 5, borderRadius: 999, background: '#E5484D' }} />
+                <span style={{ width: 5, height: 5, borderRadius: 999, background: '#FFC21A' }} />
+              </span>
+            </span>
+            {commentCount > 0 && (
+              <span
+                className="font-mono text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-full flex-shrink-0"
+                style={{
+                  background: 'var(--caribe-soft)',
+                  color: 'var(--caribe)',
+                  border: '1px solid color-mix(in srgb, var(--caribe) 28%, transparent)',
+                  lineHeight: 1.1,
+                }}
+              >
+                {commentCount}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => onReportRouteChange?.(route)}
@@ -774,6 +812,8 @@ export default function Sidebar({
   donationEnabled = true,
   requestedTab = null,
   onZoomBusPhoto,
+  routeCommentCounts = {},
+  onOpenRouteComments,
 }) {
   const { isPremium, isAuthenticated } = useAuth();
   const [filterType, setFilterType] = useState('all');
@@ -1446,6 +1486,8 @@ export default function Sidebar({
                   activeOfficialVariant={activeOfficialVariant}
                   onSelectOfficialVariant={onSelectOfficialVariant}
                   onZoomBusPhoto={onZoomBusPhoto}
+                  commentCount={Number(routeCommentCounts?.[selectedRoute._id]) || 0}
+                  onOpenComments={onOpenRouteComments}
                 />
               )}
 
