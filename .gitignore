@@ -50,6 +50,10 @@ server/data/backup_routes_pre_zigzag_fix.json
 # Presentación académica (proteger propiedad intelectual)
 presentacion/
 
+# Publicidad y videos para redes sociales (uso local/privado)
+promo-video/
+brag-output/
+
 # Seguridad adicional — prevenir leaks accidentales
 *.pem
 *.key
@@ -67,3 +71,10 @@ local.properties
 .gradle/
 release-artifacts/
 /client/android/capacitor-cordova-android-plugins/
+
+# Antigravity y herramientas locales de agentes (no subir a GitHub)
+.agents/
+.antigravityignore
+AGENTS.md
+AGENTS.md.bak*
+skills-lock.json

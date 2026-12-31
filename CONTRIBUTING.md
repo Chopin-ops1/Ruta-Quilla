@@ -9,15 +9,15 @@ Gracias por contribuir a mejorar la información y navegación del transporte p�
    - `fix/<tema>` para correcciones
    - `docs/<tema>` para documentación
 2. Instala dependencias desde la raíz con `npm run install:all` y configura `.env` tomando como base `.env.example`.
-3. Asegúrate de seguir las reglas del proyecto en [AGENTS.md](AGENTS.md).
 
 ## Estándares obligatorios
 
 ### 1. Paridad multiplataforma
-Todo cambio visual o funcional debe verificarse de forma coherente en las tres superficies:
+Todo cambio visual o funcional debe verificarse de forma coherente en las cuatro superficies:
 - **Web escritorio** (vista completa con barra lateral).
 - **Web móvil** (pantallas estrechas desde `360 px` en adelante).
 - **App Android** (Capacitor + WebView nativo, respetando `env(safe-area-inset-*)`).
+- **iOS (PWA en Pantalla de Inicio desde Safari)** (Service Worker, `safe-area`, `100dvh` y tema sincronizado).
 
 ### 2. Sistema de Diseño v4 (*Señalética de tránsito caribeña*)
 - Utiliza siempre los tokens semánticos CSS en [client/src/index.css](client/src/index.css) (`--brand`, `--fare-fg`, `--mangle`, `--carnaval`, `--caribe`, `--bg-card`, `--bg-surface`, `--text-primary`).

@@ -12,8 +12,8 @@ Describe brevemente qué se agregó, corrigió o mejoró y por qué es necesario
 
 ## Checklist de verificación
 
-- [ ] Revisado en **Web escritorio**, **Web móvil** (desde 360 px) y **App Android**
+- [ ] Revisado en **Web escritorio**, **Web móvil** (desde 360 px), **App Android** e **iOS (PWA)**
 - [ ] Contraste verificado en tema oscuro (**Noche de malecón**) y tema claro (**Arena**)
 - [ ] Sin secretos, tokens, `.env` ni keystores incluidos en el commit
-- [ ] Si aplica a una nueva versión pública, las notas para pasajeros excluyen detalles internos (`AGENTS.md`)
+- [ ] Si aplica a una nueva versión pública, las notas para pasajeros excluyen detalles internos
 - [ ] Compilación verificada (`cd client && npm run build`)
