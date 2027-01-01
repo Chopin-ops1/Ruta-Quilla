@@ -87,20 +87,20 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.11.0', trim: true },
-      androidVersionCode: { type: Number, default: 45 },
-      title: { type: String, default: 'RutaQuilla 2.11.0 · Comentarios rápidos en cada ruta', trim: true },
+      versionName: { type: String, default: '2.11.1', trim: true },
+      androidVersionCode: { type: Number, default: 46 },
+      title: { type: String, default: 'RutaQuilla 2.11.1 · ¡Feliz Año Nuevo 2027, Barranquilla!', trim: true },
       summary: {
         type: String,
-        default: 'Ahora puedes leer y dejar comentarios rápidos dentro de cada ruta para compartir datos útiles, alertas o conversar con respeto con otros pasajeros.',
+        default: 'Recibimos el 2027 contigo con una postal animada especial de Barranquilla, fuegos artificiales sobre la Ventana al Mundo y el Gran Malecón, disponible del 1 al 3 de enero.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.11.0.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.11.1.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2026-12-31', trim: true },
+      publishedAt: { type: String, default: '2027-01-01', trim: true },
       highlights: {
         type: [
           {
@@ -193,24 +193,20 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.11.0',
-  androidVersionCode: 45,
-  title: 'RutaQuilla 2.11.0 · Comentarios rápidos en cada ruta',
-  summary: 'Ahora puedes leer y dejar comentarios rápidos dentro de cada ruta para compartir datos útiles, alertas o conversar con respeto con otros pasajeros.',
-  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.11.0.apk',
-  publishedAt: '2026-12-31',
+  versionName: '2.11.1',
+  androidVersionCode: 46,
+  title: 'RutaQuilla 2.11.1 · ¡Feliz Año Nuevo 2027, Barranquilla!',
+  summary: 'Recibimos el 2027 contigo con una postal animada especial de Barranquilla, fuegos artificiales sobre la Ventana al Mundo y el Gran Malecón, disponible del 1 al 3 de enero.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.11.1.apk',
+  publishedAt: '2027-01-01',
   highlights: [
     {
+      category: 'Año Nuevo',
+      text: 'Saludo animado e interactivo de Año Nuevo 2027 (fuegos artificiales, Ventana al Mundo, Gran Malecón y bus festivo de RutaQuilla) visible una sola vez del 1 al 3 de enero en web, móvil, iOS PWA y Android.',
+    },
+    {
       category: 'Comunidad',
-      text: 'Comentarios rápidos dentro de cada ruta: abre el muro desde la ficha de cualquier bus o desde los resultados de búsqueda (con pestañas para transbordos).',
-    },
-    {
-      category: 'Etiquetas',
-      text: 'Marca y filtra comentarios con etiquetas rápidas: 💡 Dato útil, ⚠️ Ojo o 😄 Parche, además de ordenar por recientes o más útiles.',
-    },
-    {
-      category: 'Convivencia',
-      text: 'Respuestas directas, votos útiles y opción para reportar mensajes inapropiados y mantener una conversación con respeto.',
+      text: 'Gracias por moverte con RutaQuilla: arrancamos 2027 con comentarios rápidos en cada ruta y mejoras constantes para tus viajes por la ciudad.',
     },
   ],
 };

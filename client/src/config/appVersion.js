@@ -4,30 +4,26 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.11.0';
-export const LOCAL_ANDROID_VERSION_CODE = 45;
+export const LOCAL_APP_VERSION = '2.11.1';
+export const LOCAL_ANDROID_VERSION_CODE = 46;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
-export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.11.0.apk';
+export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.11.1.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.11.0 · Comentarios rápidos en cada ruta',
-  summary: 'Ahora puedes leer y dejar comentarios rápidos dentro de cada ruta para compartir datos útiles, alertas o conversar con respeto con otros pasajeros.',
+  title: 'RutaQuilla 2.11.1 · ¡Feliz Año Nuevo 2027, Barranquilla!',
+  summary: 'Recibimos el 2027 contigo con una postal animada especial de Barranquilla, fuegos artificiales sobre la Ventana al Mundo y el Gran Malecón, disponible del 1 al 3 de enero.',
   downloadUrl: DEFAULT_VERSIONED_APK_URL,
-  publishedAt: '2026-12-31',
+  publishedAt: '2027-01-01',
   highlights: [
     {
+      category: 'Año Nuevo',
+      text: 'Saludo animado e interactivo de Año Nuevo 2027 (fuegos artificiales, Ventana al Mundo, Gran Malecón y bus festivo de RutaQuilla) visible una sola vez del 1 al 3 de enero en web, móvil, iOS PWA y Android.',
+    },
+    {
       category: 'Comunidad',
-      text: 'Comentarios rápidos dentro de cada ruta: abre el muro desde la ficha de cualquier bus o desde los resultados de búsqueda (con pestañas para transbordos).',
-    },
-    {
-      category: 'Etiquetas',
-      text: 'Marca y filtra comentarios con etiquetas rápidas: 💡 Dato útil, ⚠️ Ojo o 😄 Parche, además de ordenar por recientes o más útiles.',
-    },
-    {
-      category: 'Convivencia',
-      text: 'Respuestas directas, votos útiles y opción para reportar mensajes inapropiados y mantener una conversación con respeto.',
+      text: 'Gracias por moverte con RutaQuilla: arrancamos 2027 con comentarios rápidos en cada ruta y mejoras constantes para tus viajes por la ciudad.',
     },
   ],
 };

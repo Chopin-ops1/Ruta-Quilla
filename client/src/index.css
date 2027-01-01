@@ -2885,6 +2885,55 @@ textarea::placeholder,
   transform: scale(0.97);
 }
 
+/* ---- Saludo de Año Nuevo 2027 (1-3 ene) ---- */
+@keyframes rqNyFireworkPulse {
+  0% { transform: scale(0.3); opacity: 0; }
+  25% { opacity: 1; }
+  65% { transform: scale(1.08); opacity: 0.85; }
+  100% { transform: scale(1.24); opacity: 0; }
+}
+
+@keyframes rqNyConfettiFall {
+  0% { transform: translateY(-10px) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.9; }
+  85% { opacity: 0.7; }
+  100% { transform: translateY(38px) rotate(32deg); opacity: 0; }
+}
+
+@keyframes rqNyYearGlow {
+  0%, 100% { transform: scale(0.985); opacity: 0.92; }
+  50% { transform: scale(1.025); opacity: 1; }
+}
+
+@keyframes rqNyBurstRing {
+  0% { transform: scale(0.25); opacity: 0.95; }
+  100% { transform: scale(2.15); opacity: 0; }
+}
+
+.rq-ny-firework {
+  animation: rqNyFireworkPulse 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rq-ny-confetti {
+  animation: rqNyConfettiFall 4.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rq-ny-year-glow {
+  animation: rqNyYearGlow 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rq-ny-burst-ring {
+  animation: rqNyBurstRing 0.95s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 /* ---- BusPhotoThumb (CLS=0, sin sticky hover en táctil) ---- */
 .rq-bus-thumb {
   position: relative;
@@ -2980,7 +3029,11 @@ textarea::placeholder,
   .rq-xmas-star,
   .rq-xmas-bus,
   .rq-xmas-garland,
-  .rq-xmas-spark-burst {
+  .rq-xmas-spark-burst,
+  .rq-ny-firework,
+  .rq-ny-confetti,
+  .rq-ny-year-glow,
+  .rq-ny-burst-ring {
     animation: none !important;
   }
   *, *::before, *::after {

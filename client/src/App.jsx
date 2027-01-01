@@ -72,6 +72,7 @@ const FaqModal = lazy(() => import('./components/FaqModal'));
 const DonationModal = lazy(() => import('./components/DonationModal'));
 const DailyCommunityModal = lazy(() => import('./components/DailyCommunityModal'));
 const ChristmasGreetingModal = lazy(() => import('./components/ChristmasGreetingModal'));
+const NewYearGreetingModal = lazy(() => import('./components/NewYearGreetingModal'));
 const SocialFollowModal = lazy(() => import('./components/SocialFollowModal'));
 const AccountDeleteModal = lazy(() => import('./components/AccountDeleteModal'));
 const ProfileModal = lazy(() => import('./components/ProfileModal'));
@@ -171,6 +172,7 @@ export default function App() {
   const [showDonation, setShowDonation] = useState(false);
   const [dailyReminderOpen, setDailyReminderOpen] = useState(false);
   const [christmasGreetingOpen, setChristmasGreetingOpen] = useState(false);
+  const [newYearGreetingOpen, setNewYearGreetingOpen] = useState(false);
   const [showSocialModal, setShowSocialModal] = useState(false);
   const [socialReminderOpen, setSocialReminderOpen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -1749,6 +1751,7 @@ export default function App() {
           showDonation ||
           showProfileModal ||
           christmasGreetingOpen ||
+          newYearGreetingOpen ||
           dailyReminderOpen ||
           socialReminderOpen ||
           showSocialModal ||
@@ -1779,6 +1782,7 @@ export default function App() {
           showDonation ||
           showProfileModal ||
           christmasGreetingOpen ||
+          newYearGreetingOpen ||
           dailyReminderOpen ||
           socialReminderOpen ||
           showSocialModal ||
@@ -1854,6 +1858,7 @@ export default function App() {
             showFaq ||
             showDonation ||
             showProfileModal ||
+            newYearGreetingOpen ||
             dailyReminderOpen ||
             socialReminderOpen ||
             showSocialModal ||
@@ -1870,6 +1875,33 @@ export default function App() {
           onVisibilityChange={setChristmasGreetingOpen}
         />
 
+        <NewYearGreetingModal
+          blocked={Boolean(
+            loading ||
+            authLoading ||
+            (isNativeApp() && !isAuthenticated) ||
+            showLogin ||
+            showLegal ||
+            showFaq ||
+            showDonation ||
+            showProfileModal ||
+            christmasGreetingOpen ||
+            dailyReminderOpen ||
+            socialReminderOpen ||
+            showSocialModal ||
+            showRiskZoneModal ||
+            releaseModal.open ||
+            showInstallGuide ||
+            showIOSInstallGuide ||
+            showCommunity ||
+            showOnboarding ||
+            liveNavOption ||
+            isCapturing ||
+            currentPage === 'admin'
+          )}
+          onVisibilityChange={setNewYearGreetingOpen}
+        />
+
         <DailyCommunityModal
           reminderConfig={publicConfig?.dailyReminder}
           donationConfig={publicConfig?.donation}
@@ -1884,6 +1916,7 @@ export default function App() {
             showFaq ||
             showDonation ||
             christmasGreetingOpen ||
+            newYearGreetingOpen ||
             socialReminderOpen ||
             showSocialModal ||
             showRiskZoneModal ||
@@ -1915,6 +1948,7 @@ export default function App() {
             showFaq ||
             showDonation ||
             christmasGreetingOpen ||
+            newYearGreetingOpen ||
             dailyReminderOpen ||
             showRiskZoneModal ||
             releaseModal.open ||
