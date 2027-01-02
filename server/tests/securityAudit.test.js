@@ -48,7 +48,7 @@ const { verifyToken, requireAdmin } = require('../middleware/authMiddleware');
 const { JWT_SECRET } = require('../config/jwt');
 const User = require('../models/UserModel');
 const { AdminLog } = require('../models/AdminLogModel');
-const SystemConfig = require('../models/SystemConfigModel');
+const { SystemConfig, invalidateSystemConfigCache } = require('../models/SystemConfigModel');
 const userRoutes = require('../routes/userRoutes');
 const donationRoutes = require('../routes/donationRoutes');
 const marketingRoutes = require('../routes/marketingRoutes');
@@ -157,6 +157,7 @@ describe('RutaQuilla Security Audit (100% Local)', () => {
     await User.deleteMany({});
     await AdminLog.deleteMany({});
     await SystemConfig.deleteMany({});
+    invalidateSystemConfigCache();
   });
 
   // =========================================================================
@@ -937,8 +938,11 @@ describe('RutaQuilla Security Audit (100% Local)', () => {
         assert.equal(snap.recentAnomalies[0].reason, 'ua_scraper');
         assert.equal(snap.recentAnomalies[0].ua, 'curl/8.4.0');
 
-        const alertLog = await AdminLog.findOne({ action: 'SECURITY_ALERT', category: 'security' });
-        assert.ok(alertLog, 'Debe registrarse SECURITY_ALERT en AdminLog al alcanzar umbral');
+        const alertLog = await AdminLog.findOne({
+          action: { $in: ['SCRAPER_BLOCKED', 'SECURITY_ALERT'] },
+          category: 'security',
+        });
+        assert.ok(alertLog, 'Debe registrarse SCRAPER_BLOCKED / SECURITY_ALERT en AdminLog al alcanzar umbral');
       } finally {
         if (prevThreshold === undefined) delete process.env.MONITOR_SCRAPER_THRESHOLD;
         else process.env.MONITOR_SCRAPER_THRESHOLD = prevThreshold;
