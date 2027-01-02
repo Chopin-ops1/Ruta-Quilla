@@ -24,10 +24,12 @@ const CapturedRoute = require('../models/CapturedRouteModel');
 const CompositeRoute = require('../models/CompositeRouteModel');
 const ForumPost = require('../models/ForumPostModel');
 const RiskZone = require('../models/RiskZoneModel');
+const RouteComment = require('../models/RouteCommentModel');
+const Donation = require('../models/DonationModel');
 const Notification = require('../models/NotificationModel');
 const { getSystemConfig } = require('../models/SystemConfigModel');
 
-const LEGAL_POLICY_VERSION = '2026-12-24';
+const LEGAL_POLICY_VERSION = '2027-01-02';
 const ALLOWED_SURFACES = new Set(['web_desktop', 'web_mobile', 'android']);
 const { logAdminAction } = require('../models/AdminLogModel');
 const { generateVerificationCode, sendVerificationEmail, sendPasswordResetEmail, sendAdminLoginOtpEmail, verifyConnection, isEmailDeliveryReady } = require('../services/emailService');
@@ -72,7 +74,7 @@ function buildTraceableConsent(req, method = 'register_form') {
     historyEntries: [docEntry('terms'), docEntry('privacy')],
   };
 }
-const { isR2Configured, getR2PublicOrigin, uploadObject } = require('../services/r2StorageService');
+const { isR2Configured, getR2PublicOrigin, uploadObject, deleteObject } = require('../services/r2StorageService');
 
 const { JWT_SECRET, JWT_EXPIRES_IN, ADMIN_JWT_EXPIRES_IN } = require('../config/jwt');
 
@@ -1722,6 +1724,289 @@ async function googleAuth(req, res) {
   }
 }
 
+function extractOwnedR2AvatarKey(avatarUrl) {
+  const raw = String(avatarUrl || '').trim();
+  if (!raw || !/^https:\/\//i.test(raw)) return null;
+  try {
+    const parsed = new URL(raw);
+    const origin = parsed.origin.toLowerCase();
+    const r2Origin = String(getR2PublicOrigin() || '').toLowerCase();
+    if (origin !== 'https://media.rutaquilla.me' && (!r2Origin || origin !== r2Origin)) {
+      return null;
+    }
+    const key = parsed.pathname.replace(/^\/+/, '');
+    if (!key.startsWith('avatars/') || key.includes('..') || key.length <= 'avatars/'.length) {
+      return null;
+    }
+    return key;
+  } catch {
+    return null;
+  }
+}
+
+async function cleanupUserReferences(user) {
+  const userId = user?._id || user;
+  if (!userId) return;
+
+  await Promise.all([
+    Report.updateMany(
+      { userId },
+      { $set: { userName: 'Usuario eliminado' }, $pull: { confirmedBy: userId } }
+    ),
+    Report.updateMany(
+      { confirmedBy: userId },
+      { $pull: { confirmedBy: userId } }
+    ),
+    CapturedRoute.updateMany(
+      { userId },
+      { $set: { userName: 'Usuario eliminado' } }
+    ),
+    CompositeRoute.updateMany(
+      { 'segments.userId': userId },
+      { $set: { 'segments.$[elem].userName': 'Usuario eliminado' } },
+      { arrayFilters: [{ 'elem.userId': userId }] }
+    ),
+    ForumPost.updateMany(
+      { authorId: userId },
+      { $set: { authorName: 'Usuario eliminado', authorAvatar: '' } }
+    ),
+    ForumPost.updateMany(
+      { 'replies.authorId': userId },
+      { $set: { 'replies.$[elem].authorName': 'Usuario eliminado', 'replies.$[elem].authorAvatar': '' } },
+      { arrayFilters: [{ 'elem.authorId': userId }] }
+    ),
+    RouteComment.updateMany(
+      { authorId: userId },
+      {
+        $set: {
+          authorName: 'Usuario eliminado',
+          authorAvatar: '',
+          authorNameColor: '',
+          authorAvatarFrame: 'none',
+          authorFlair: '',
+        },
+      }
+    ),
+    RouteComment.updateMany(
+      { 'replies.authorId': userId },
+      {
+        $set: {
+          'replies.$[elem].authorName': 'Usuario eliminado',
+          'replies.$[elem].authorAvatar': '',
+          'replies.$[elem].authorNameColor': '',
+          'replies.$[elem].authorAvatarFrame': 'none',
+          'replies.$[elem].authorFlair': '',
+        },
+      },
+      { arrayFilters: [{ 'elem.authorId': userId }] }
+    ),
+    RiskZone.updateMany(
+      { createdBy: userId },
+      { $set: { createdByName: 'Usuario eliminado' } }
+    ),
+    Donation.updateMany(
+      { userId },
+      {
+        $set: {
+          userId: null,
+          userEmail: '',
+          donorEmail: '',
+          userName: 'Usuario eliminado',
+          donorName: 'Aportante anónimo',
+          'legalConsent.ip': '',
+        },
+      }
+    ),
+    Notification.deleteMany({ userId }),
+  ]);
+
+  const affectedComments = await RouteComment.find({
+    $or: [{ upvotes: userId }, { 'reports.userId': userId }],
+  }).select('_id upvotes reports');
+
+  if (affectedComments.length > 0) {
+    const userIdStr = String(userId);
+    const ops = affectedComments.map((comment) => {
+      const nextUpvotes = (comment.upvotes || []).filter((id) => String(id) !== userIdStr);
+      const nextReports = (comment.reports || []).filter((r) => String(r.userId) !== userIdStr);
+      return {
+        updateOne: {
+          filter: { _id: comment._id },
+          update: {
+            $set: {
+              upvotes: nextUpvotes,
+              upvoteCount: nextUpvotes.length,
+              reports: nextReports,
+              reportCount: nextReports.length,
+            },
+          },
+        },
+      };
+    });
+    await RouteComment.bulkWrite(ops);
+  }
+
+  const avatarKey = extractOwnedR2AvatarKey(user?.avatar);
+  if (avatarKey) {
+    await deleteObject(avatarKey).catch(() => {});
+  }
+}
+
+/**
+ * GET /api/users/me/data-export
+ * Portabilidad y consulta de datos personales (Art. 8 y 14, Ley 1581 de 2012).
+ */
+async function exportOwnData(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const userId = req.user?._id;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Sesión no válida' });
+    }
+
+    const userDoc = await User.findById(userId).select('+consentHistory').lean();
+    if (!userDoc) {
+      return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+    }
+
+    const {
+      password,
+      verificationCode,
+      verificationCodeExpiry,
+      verificationAttempts,
+      resetCode,
+      resetCodeExpiry,
+      resetAttempts,
+      loginOtpCode,
+      loginOtpExpiry,
+      loginOtpAttempts,
+      failedLoginAttempts,
+      lockUntil,
+      __v,
+      ...safeProfile
+    } = userDoc;
+
+    const [
+      reports,
+      capturedRoutes,
+      routeComments,
+      commentsWithOwnReplies,
+      forumPosts,
+      postsWithOwnReplies,
+      riskZones,
+      donations,
+    ] = await Promise.all([
+      Report.find({ userId })
+        .select('type description locationName routeName routeCodigo confirmations dismissals status createdAt expiresAt')
+        .sort({ createdAt: -1 })
+        .lean(),
+      CapturedRoute.find({ userId })
+        .select('routeName company direction pointCount averageAccuracy durationSeconds status adminNotes createdAt reviewedAt')
+        .sort({ createdAt: -1 })
+        .lean(),
+      RouteComment.find({ authorId: userId })
+        .select('routeId tag body upvoteCount status reportCount isPinned createdAt updatedAt')
+        .sort({ createdAt: -1 })
+        .lean(),
+      RouteComment.find({ 'replies.authorId': userId })
+        .select('routeId replies')
+        .sort({ createdAt: -1 })
+        .lean(),
+      ForumPost.find({ authorId: userId })
+        .select('category title body routeRef upvoteCount isPinned isResolved status createdAt updatedAt')
+        .sort({ createdAt: -1 })
+        .lean(),
+      ForumPost.find({ 'replies.authorId': userId })
+        .select('title replies')
+        .sort({ createdAt: -1 })
+        .lean(),
+      RiskZone.find({ createdBy: userId })
+        .select('name category severity description scheduleNote radiusMeters active verified createdAt')
+        .sort({ createdAt: -1 })
+        .lean(),
+      Donation.find({ userId })
+        .select('channel status amount currency donorName donorEmail reference message matchedBy legalConsent createdAt updatedAt')
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
+
+    const userIdStr = String(userId);
+    const routeCommentReplies = [];
+    for (const comment of commentsWithOwnReplies) {
+      for (const reply of comment.replies || []) {
+        if (String(reply.authorId) === userIdStr) {
+          routeCommentReplies.push({
+            _id: reply._id,
+            commentId: comment._id,
+            routeId: comment.routeId,
+            body: reply.body,
+            createdAt: reply.createdAt,
+          });
+        }
+      }
+    }
+
+    const forumReplies = [];
+    for (const post of postsWithOwnReplies) {
+      for (const reply of post.replies || []) {
+        if (String(reply.authorId) === userIdStr) {
+          forumReplies.push({
+            _id: reply._id,
+            postId: post._id,
+            postTitle: post.title,
+            body: reply.body,
+            upvoteCount: reply.upvoteCount || 0,
+            createdAt: reply.createdAt,
+          });
+        }
+      }
+    }
+
+    await logAdminAction({
+      req,
+      action: 'USER_DATA_EXPORT',
+      category: 'user',
+      targetType: 'User',
+      targetId: userId,
+      summary: 'Exportación de datos personales solicitada por el titular (Ley 1581/2012)',
+      adminEmailOverride: 'self-service',
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        meta: {
+          responsible: 'RutaQuilla',
+          contact: 'privacidad@rutaquilla.me',
+          law: 'Ley 1581 de 2012 y Decreto 1377 de 2013 (Colombia)',
+          exportedAt: new Date().toISOString(),
+          policyVersion: LEGAL_POLICY_VERSION,
+        },
+        profile: {
+          ...safeProfile,
+          consentHistory: Array.isArray(safeProfile.consentHistory) ? safeProfile.consentHistory : [],
+        },
+        activity: {
+          reports,
+          capturedRoutes,
+          routeComments,
+          routeCommentReplies,
+          forumPosts,
+          forumReplies,
+          riskZones,
+          donations,
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Error exportando datos propios:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'No pudimos generar la exportación de tus datos. Intenta más tarde.',
+    });
+  }
+}
+
 /**
  * DELETE /api/users/me
  * Permite al titular suprimir su cuenta y anonimizar su nombre en aportes comunitarios
@@ -1800,39 +2085,7 @@ async function deleteOwnAccount(req, res) {
       }
     }
 
-    await Promise.all([
-      Report.updateMany(
-        { userId: user._id },
-        { $set: { userName: 'Usuario eliminado' }, $pull: { confirmedBy: user._id } }
-      ),
-      Report.updateMany(
-        { confirmedBy: user._id },
-        { $pull: { confirmedBy: user._id } }
-      ),
-      CapturedRoute.updateMany(
-        { userId: user._id },
-        { $set: { userName: 'Usuario eliminado' } }
-      ),
-      CompositeRoute.updateMany(
-        { 'segments.userId': user._id },
-        { $set: { 'segments.$[elem].userName': 'Usuario eliminado' } },
-        { arrayFilters: [{ 'elem.userId': user._id }] }
-      ),
-      ForumPost.updateMany(
-        { authorId: user._id },
-        { $set: { authorName: 'Usuario eliminado', authorAvatar: '' } }
-      ),
-      ForumPost.updateMany(
-        { 'replies.authorId': user._id },
-        { $set: { 'replies.$[elem].authorName': 'Usuario eliminado', 'replies.$[elem].authorAvatar': '' } },
-        { arrayFilters: [{ 'elem.authorId': user._id }] }
-      ),
-      RiskZone.updateMany(
-        { createdBy: user._id },
-        { $set: { createdByName: 'Usuario eliminado' } }
-      ),
-      Notification.deleteMany({ userId: user._id }),
-    ]);
+    await cleanupUserReferences(user);
 
     await User.findByIdAndDelete(user._id);
 
@@ -1872,6 +2125,8 @@ module.exports = {
   upgradeToPremium,
   forgotPassword,
   resetPassword,
+  exportOwnData,
   deleteOwnAccount,
+  cleanupUserReferences,
   sanitizeAvatarInput,
 };

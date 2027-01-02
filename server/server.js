@@ -47,6 +47,7 @@ const routeCommentRoutes = require('./routes/routeCommentRoutes');
 // Traffic tracker middleware
 const { trafficTracker, flushTelemetry, getLiveSnapshot, getTelemetryRange } = require('./middleware/trafficTracker');
 const { startSocialScheduler } = require('./services/socialScheduler');
+const { startDataRetentionScheduler, stopDataRetentionScheduler } = require('./services/dataRetentionService');
 const {
   recordSecurityEvent,
   sendTelegramAlert,
@@ -645,6 +646,7 @@ async function startServer() {
     // Paso 2: Poblar datos de demostración
     await seedDatabase();
     startSocialScheduler();
+    startDataRetentionScheduler();
     startResourceMonitor();
 
     if (isProduction) {
@@ -686,6 +688,7 @@ async function startServer() {
     const gracefulShutdown = async (signal) => {
       console.log(`\n${signal} recibido. Cerrando servidor...`);
       stopResourceMonitor();
+      stopDataRetentionScheduler();
       server.close(async () => {
         await flushTelemetry();
         await disconnectDatabase();

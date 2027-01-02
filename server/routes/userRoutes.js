@@ -4,7 +4,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
-const { getFormToken, register, verifyEmail, verifyLogin2FA, resendCode, login, googleAuth, getProfile, updateProfile, getMyNotifications, markNotificationsRead, upgradeToPremium, forgotPassword, resetPassword, deleteOwnAccount } = require('../controllers/userController');
+const { getFormToken, register, verifyEmail, verifyLogin2FA, resendCode, login, googleAuth, getProfile, updateProfile, getMyNotifications, markNotificationsRead, upgradeToPremium, forgotPassword, resetPassword, exportOwnData, deleteOwnAccount } = require('../controllers/userController');
 const { verifyToken, requireAdmin } = require('../middleware/authMiddleware');
 
 const registerLimiter = rateLimit({
@@ -38,6 +38,18 @@ const otpSendLimiter = rateLimit({
     success: false,
     code: 'OTP_SEND_RATE_LIMIT',
     message: 'Has solicitado demasiados códigos seguidos. Espera unos minutos e intenta de nuevo.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const dataExportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 5 : 30,
+  message: {
+    success: false,
+    code: 'DATA_EXPORT_RATE_LIMIT',
+    message: 'Has solicitado demasiadas exportaciones de datos. Espera unos minutos e intenta de nuevo.',
   },
   standardHeaders: true,
   legacyHeaders: false,
@@ -81,6 +93,9 @@ router.get('/notifications', verifyToken, getMyNotifications);
 
 // PATCH /api/users/notifications/read - Marcar notificaciones como leídas
 router.patch('/notifications/read', verifyToken, markNotificationsRead);
+
+// GET /api/users/me/data-export - Portabilidad / Consulta de datos (Art. 8 y 14, Ley 1581/2012)
+router.get('/me/data-export', verifyToken, dataExportLimiter, exportOwnData);
 
 // DELETE /api/users/me - Eliminación definitiva de cuenta por el titular (Ley 1581/2012)
 router.delete('/me', verifyToken, deleteOwnAccount);

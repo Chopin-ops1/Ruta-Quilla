@@ -27,6 +27,7 @@ const { getMapCacheStats, clearMapCaches } = require('./mapController');
 const { generateVerificationCode, sendVerificationEmail, verifySmtpStatus, isEmailConfigured } = require('../services/emailService');
 const { getR2Status } = require('../services/r2StorageService');
 const { checkDomainMx, analyzeUserAccount } = require('../services/emailSecurityService');
+const { cleanupUserReferences } = require('./userController');
 
 /**
  * GET /api/admin/dashboard
@@ -792,6 +793,7 @@ async function deleteUserAdmin(req, res) {
       return res.status(403).json({ success: false, message: 'No está permitido eliminar cuentas de administrador' });
     }
 
+    await cleanupUserReferences(target);
     await User.deleteOne({ _id: target._id });
 
     await logAdminAction({
