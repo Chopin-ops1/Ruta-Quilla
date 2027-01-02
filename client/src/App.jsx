@@ -531,6 +531,7 @@ export default function App() {
     showIOSInstallGuide,
     showRiskZoneModal,
     releaseModal.open,
+    isDeepLinkEntry,
   ]);
 
   const handleStartTutorial = useCallback(() => {
@@ -1730,6 +1731,10 @@ export default function App() {
             isOpen={showProfileModal}
             onClose={() => setShowProfileModal(false)}
             onDeleteAccount={() => setShowDeleteAccount(true)}
+            onShowLegal={(tab) => {
+              setShowProfileModal(false);
+              setShowLegal(tab || 'privacy');
+            }}
           />
         )}
 

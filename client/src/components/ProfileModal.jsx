@@ -17,10 +17,12 @@ import {
   Compass,
   Palette,
   SlidersHorizontal,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
+import { usersAPI } from '../services/api';
 import {
   fxTap,
   isSoundMuted,
@@ -47,7 +49,7 @@ import {
 import { UserAvatar, StyledUserName, UserFlairIcon } from './UserAvatar';
 import { ProfileBannerSvg } from './BarranquillaIllustrations';
 
-function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }) {
+function ProfileModalInner({ user, onClose, onDeleteAccount, onShowLegal, updateUserProfile }) {
   const {
     isDark,
     appAccent,
@@ -75,6 +77,57 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
   const [bio, setBio] = useState(user?.bio || '');
   const [compressing, setCompressing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportData = async () => {
+    if (exporting) return;
+    fxTap();
+    setExporting(true);
+    try {
+      const res = await usersAPI.exportMyData();
+      const payload = res?.data ?? res;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const filename = `rutaquilla-mis-datos-${dateStr}.json`;
+      const jsonText = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.canShare === 'function' &&
+        typeof navigator.share === 'function' &&
+        typeof File === 'function'
+      ) {
+        try {
+          const file = new File([blob], filename, { type: 'application/json' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: 'Mis datos personales — RutaQuilla',
+              files: [file],
+            });
+            toast.success('Copia JSON de tus datos lista para guardar o compartir.');
+            return;
+          }
+        } catch (shareErr) {
+          if (shareErr?.name === 'AbortError') return;
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.rel = 'noopener';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast.success('Descarga iniciada: ' + filename);
+    } catch (err) {
+      toast.error(err?.message || 'No pudimos exportar tus datos. Intenta de nuevo.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // Preferencias locales de viaje y app (M2, M4)
   const [activeVoiceId, setActiveVoiceId] = useState(() => getVoiceProfile());
@@ -959,6 +1012,67 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
               </div>
             </div>
 
+            <div
+              className="rounded-2xl p-3.5 space-y-2.5"
+              style={{
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-color)',
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <Shield size={14} color="var(--caribe)" />
+                <p className="text-[12.5px] font-bold m-0" style={{ color: 'var(--text-primary)' }}>
+                  Privacidad y Habeas Data (Ley 1581)
+                </p>
+              </div>
+              <p className="text-[11.5px] m-0 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                Descarga una copia portátil en JSON con tus datos de cuenta, aportes y registros de consentimiento.
+              </p>
+              <button
+                type="button"
+                onClick={handleExportData}
+                disabled={exporting}
+                className="rq-btn-secondary rq-pressable w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12px] font-bold"
+                style={{
+                  borderRadius: 12,
+                  opacity: exporting ? 0.7 : 1,
+                  cursor: exporting ? 'wait' : 'pointer',
+                }}
+              >
+                {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} color="var(--caribe)" />}
+                {exporting ? 'Preparando copia...' : 'Descargar mis datos (JSON)'}
+              </button>
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {[
+                  { id: 'privacy', label: 'Privacidad' },
+                  { id: 'terms', label: 'Términos' },
+                  { id: 'cookies', label: 'Cookies' },
+                  { id: 'licenses', label: 'Licencias' },
+                ].map((doc) => (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => {
+                      fxTap();
+                      onShowLegal?.(doc.id);
+                    }}
+                    className="rq-chip rq-pressable"
+                    style={{
+                      padding: '4px 10px',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: 'var(--text-secondary)',
+                      background: 'var(--bg-card)',
+                      borderColor: 'var(--border-color)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {doc.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {user?.role !== 'admin' && onDeleteAccount && (
               <div
                 className="rounded-2xl p-3.5"
@@ -998,7 +1112,7 @@ function ProfileModalInner({ user, onClose, onDeleteAccount, updateUserProfile }
   );
 }
 
-export default function ProfileModal({ isOpen, onClose, onDeleteAccount }) {
+export default function ProfileModal({ isOpen, onClose, onDeleteAccount, onShowLegal }) {
   const { user, updateUserProfile } = useAuth();
   if (!isOpen || !user) return null;
   const resetKey = `${user.id || user._id || ''}-${user.avatar || ''}-${user.nameColor || ''}-${user.avatarFrame || ''}-${user.profileBanner || ''}-${user.profileFlair || ''}`;
@@ -1008,6 +1122,7 @@ export default function ProfileModal({ isOpen, onClose, onDeleteAccount }) {
       user={user}
       onClose={onClose}
       onDeleteAccount={onDeleteAccount}
+      onShowLegal={onShowLegal}
       updateUserProfile={updateUserProfile}
     />
   );
