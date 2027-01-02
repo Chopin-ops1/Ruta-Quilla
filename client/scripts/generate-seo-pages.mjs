@@ -1644,7 +1644,7 @@ for (const d of DESTINATION_GUIDES) {
 }
 
 // ---- 4. SITEMAP.XML ----
-for (const legal of ['/privacidad.html', '/terminos.html', '/cookies.html']) {
+for (const legal of ['/privacidad.html', '/terminos.html', '/cookies.html', '/licencias.html']) {
   sitemapUrls.push({ loc: `${SITE_URL}${legal}`, priority: '0.3', changefreq: 'monthly' });
 }
 
