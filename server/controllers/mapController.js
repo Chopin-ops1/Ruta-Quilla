@@ -1250,6 +1250,7 @@ async function getAndroidOfflinePack(req, res) {
     const stopsRes = getAllPhysicalStops();
     const transmetroStops = Array.isArray(stopsRes?.data) ? stopsRes.data : [];
 
+    res.setHeader('Cache-Control', 'private, no-store');
     res.json({
       success: true,
       data: {

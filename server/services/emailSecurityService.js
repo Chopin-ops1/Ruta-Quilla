@@ -73,7 +73,16 @@ const DEMO_DOMAINS = new Set(['rutaquilla.com', 'example.com', 'test.com', 'inva
 
 // Caché DNS MX (6 horas) y Nonces de tokens anti-bot consumidos
 const MX_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const MAX_MX_CACHE = 2000;
 const mxCache = new Map();
+
+function setMxCache(domain, value) {
+  if (mxCache.size >= MAX_MX_CACHE) {
+    const oldestKey = mxCache.keys().next().value;
+    if (oldestKey !== undefined) mxCache.delete(oldestKey);
+  }
+  mxCache.set(domain, { ts: Date.now(), value });
+}
 const usedNonces = new Map();
 const MAX_NONCE_CACHE = 5000;
 
@@ -229,7 +238,7 @@ async function checkDomainMx(rawDomain) {
       status: valid ? 'VALID_MX' : 'NO_MX',
       count: Array.isArray(mxRecords) ? mxRecords.length : 0,
     };
-    mxCache.set(domain, { ts: Date.now(), value });
+    setMxCache(domain, value);
     return value;
   } catch (err) {
     clearTimeout(timer);
@@ -238,7 +247,7 @@ async function checkDomainMx(rawDomain) {
       return { domain, valid: null, status: 'TIMEOUT', count: 0 };
     }
     const value = { domain, valid: false, status: 'NO_MX', code, count: 0 };
-    mxCache.set(domain, { ts: Date.now(), value });
+    setMxCache(domain, value);
     return value;
   }
 }

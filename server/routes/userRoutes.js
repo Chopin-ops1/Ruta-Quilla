@@ -19,6 +19,30 @@ const registerLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const otpVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 15 : 60,
+  message: {
+    success: false,
+    code: 'OTP_VERIFY_RATE_LIMIT',
+    message: 'Demasiados intentos de verificación de código. Espera unos minutos e intenta de nuevo.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const otpSendLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 8 : 40,
+  message: {
+    success: false,
+    code: 'OTP_SEND_RATE_LIMIT',
+    message: 'Has solicitado demasiados códigos seguidos. Espera unos minutos e intenta de nuevo.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // GET /api/users/form-token - Token HMAC anti-bot de un solo uso
 router.get('/form-token', getFormToken);
 
@@ -26,19 +50,19 @@ router.get('/form-token', getFormToken);
 router.post('/register', registerLimiter, register);
 
 // POST /api/users/verify - Verificar email con código (público)
-router.post('/verify', verifyEmail);
+router.post('/verify', otpVerifyLimiter, verifyEmail);
 
 // POST /api/users/verify-2fa - Verificar OTP 2FA de acceso Admin (público)
-router.post('/verify-2fa', verifyLogin2FA);
+router.post('/verify-2fa', otpVerifyLimiter, verifyLogin2FA);
 
 // POST /api/users/resend-code - Reenviar código de verificación (público)
-router.post('/resend-code', resendCode);
+router.post('/resend-code', otpSendLimiter, resendCode);
 
 // POST /api/users/forgot-password - Solicitar código de recuperación (público)
-router.post('/forgot-password', forgotPassword);
+router.post('/forgot-password', otpSendLimiter, forgotPassword);
 
 // POST /api/users/reset-password - Restablecer contraseña con código OTP (público)
-router.post('/reset-password', resetPassword);
+router.post('/reset-password', otpVerifyLimiter, resetPassword);
 
 // POST /api/users/login - Inicio de sesión (público)
 router.post('/login', login);

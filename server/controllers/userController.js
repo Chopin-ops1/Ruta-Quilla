@@ -876,8 +876,12 @@ async function login(req, res) {
     const isMatch = await user.comparePassword(password);
 
     if (!isMatch) {
-      const nextAttempts = (user.failedLoginAttempts || 0) + 1;
-      if (nextAttempts >= 5) {
+      const updated = await User.findOneAndUpdate(
+        { _id: user._id },
+        { $inc: { failedLoginAttempts: 1 } },
+        { new: true }
+      ).select('+failedLoginAttempts');
+      if ((updated?.failedLoginAttempts || 0) >= 5) {
         const lockUntil = new Date(Date.now() + 15 * 60 * 1000);
         await User.updateOne(
           { _id: user._id },
@@ -886,18 +890,14 @@ async function login(req, res) {
         logAuthEvent('LOGIN_LOCKOUT_TRIGGERED', normalizedEmail, req.ip, false);
         void logAdminAction({
           req,
-          action: user.role === 'admin' ? 'ADMIN_LOGIN_LOCKOUT' : 'USER_LOGIN_LOCKOUT',
+          action: 'AUTH_LOCKOUT',
           category: 'security',
           targetType: 'User',
           targetId: user._id,
-          summary: `Bloqueo temporal por intentos fallidos en cuenta ${user.role === 'admin' ? 'admin' : 'usuario'} (${normalizedEmail})`,
+          summary: `Bloqueo temporal por 5 intentos fallidos en cuenta ${user.role === 'admin' ? 'admin' : 'usuario'} (${normalizedEmail})`,
+          metadata: { isAdmin: user.role === 'admin', reason: 'bad_password' },
           adminEmailOverride: normalizedEmail,
         }).catch(() => {});
-      } else {
-        await User.updateOne(
-          { _id: user._id },
-          { $set: { failedLoginAttempts: nextAttempts } }
-        );
       }
       logAuthEvent('LOGIN_FAIL_BAD_PASSWORD', normalizedEmail, req.ip, false);
       return res.status(401).json({
@@ -1493,11 +1493,12 @@ async function verifyLogin2FA(req, res) {
         logAuthEvent('ADMIN_2FA_BRUTE_FORCE', normalizedEmail, req.ip, false);
         void logAdminAction({
           req,
-          action: 'ADMIN_2FA_BRUTE_FORCE',
+          action: 'ADMIN_2FA_FAILED',
           category: 'security',
           targetType: 'User',
           targetId: user._id,
           summary: `Bloqueo por 5 intentos fallidos de 2FA Admin (${normalizedEmail})`,
+          metadata: { reason: 'max_attempts_exceeded' },
           adminEmailOverride: normalizedEmail,
         }).catch(() => {});
         return res.status(429).json({
@@ -1770,18 +1771,27 @@ async function deleteOwnAccount(req, res) {
       }
       const matches = await user.comparePassword(password);
       if (!matches) {
-        const nextAttempts = (user.failedLoginAttempts || 0) + 1;
-        if (nextAttempts >= 5) {
+        const updated = await User.findOneAndUpdate(
+          { _id: user._id },
+          { $inc: { failedLoginAttempts: 1 } },
+          { new: true }
+        ).select('+failedLoginAttempts');
+        if ((updated?.failedLoginAttempts || 0) >= 5) {
           await User.updateOne(
             { _id: user._id },
             { $set: { failedLoginAttempts: 0, lockUntil: new Date(Date.now() + 15 * 60 * 1000) } }
           );
           logAuthEvent('DELETE_ACCOUNT_LOCKOUT', user.email, req.ip, false);
-        } else {
-          await User.updateOne(
-            { _id: user._id },
-            { $set: { failedLoginAttempts: nextAttempts } }
-          );
+          void logAdminAction({
+            req,
+            action: 'AUTH_LOCKOUT',
+            category: 'security',
+            targetType: 'User',
+            targetId: user._id,
+            summary: `Bloqueo temporal por 5 intentos fallidos al eliminar cuenta (${user.email})`,
+            metadata: { reason: 'delete_account_bad_password' },
+            adminEmailOverride: user.email,
+          }).catch(() => {});
         }
         return res.status(401).json({
           success: false,

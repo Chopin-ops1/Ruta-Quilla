@@ -35,6 +35,30 @@ const routeCommentWriteLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const routeCommentUpvoteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 40 : 120,
+  message: {
+    success: false,
+    code: 'ROUTE_COMMENT_UPVOTE_RATE_LIMIT',
+    message: 'Demasiados votos seguidos. Espera unos minutos antes de continuar.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const routeCommentReportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 10 : 40,
+  message: {
+    success: false,
+    code: 'ROUTE_COMMENT_REPORT_RATE_LIMIT',
+    message: 'Has enviado muchos reportes seguidos. Espera unos minutos antes de continuar.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Rutas estáticas primero para evitar conflictos con parámetros
 router.get('/counts', getCounts);
 router.get('/admin/moderation', verifyToken, requireAdmin, adminListModeration);
@@ -47,8 +71,8 @@ router.post('/route/:routeId', validateObjectId, verifyToken, routeCommentWriteL
 // Rutas por commentId / replyId
 router.post('/:commentId/reply', validateObjectId, verifyToken, routeCommentWriteLimiter, addReply);
 router.delete('/:commentId/reply/:replyId', validateObjectId, verifyToken, deleteReply);
-router.post('/:commentId/upvote', validateObjectId, verifyToken, toggleUpvote);
-router.post('/:commentId/report', validateObjectId, verifyToken, reportComment);
+router.post('/:commentId/upvote', validateObjectId, verifyToken, routeCommentUpvoteLimiter, toggleUpvote);
+router.post('/:commentId/report', validateObjectId, verifyToken, routeCommentReportLimiter, reportComment);
 router.patch('/:commentId/pin', validateObjectId, verifyToken, requireAdmin, togglePin);
 router.delete('/:commentId', validateObjectId, verifyToken, deleteComment);
 
