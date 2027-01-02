@@ -4,26 +4,34 @@ import { isNativeApp } from '../utils/platform';
 
 const NativeUpdater = registerPlugin('NativeUpdater');
 
-export const LOCAL_APP_VERSION = '2.11.1';
-export const LOCAL_ANDROID_VERSION_CODE = 46;
+export const LOCAL_APP_VERSION = '2.12.0';
+export const LOCAL_ANDROID_VERSION_CODE = 47;
 export const DEFAULT_APK_DOWNLOAD_URL = 'https://rutaquilla.me/downloads/RutaQuilla.apk';
-export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.11.1.apk';
+export const DEFAULT_VERSIONED_APK_URL = 'https://app.rutaquilla.me/downloads/RutaQuilla-2.12.0.apk';
 
 export const DEFAULT_RELEASE_NOTES = {
   versionName: LOCAL_APP_VERSION,
   androidVersionCode: LOCAL_ANDROID_VERSION_CODE,
-  title: 'RutaQuilla 2.11.1 · ¡Feliz Año Nuevo 2027, Barranquilla!',
-  summary: 'Recibimos el 2027 contigo con una postal animada especial de Barranquilla, fuegos artificiales sobre la Ventana al Mundo y el Gran Malecón, disponible del 1 al 3 de enero.',
+  title: 'RutaQuilla 2.12.0 · Tus datos, licencias y más transparencia',
+  summary: 'Actualizamos nuestras políticas de privacidad, términos y cookies, estrenamos una sección de licencias y añadimos herramientas para descargar o eliminar tus datos desde tu cuenta.',
   downloadUrl: DEFAULT_VERSIONED_APK_URL,
-  publishedAt: '2027-01-01',
+  publishedAt: '2027-01-02',
   highlights: [
     {
-      category: 'Año Nuevo',
-      text: 'Saludo animado e interactivo de Año Nuevo 2027 (fuegos artificiales, Ventana al Mundo, Gran Malecón y bus festivo de RutaQuilla) visible una sola vez del 1 al 3 de enero en web, móvil, iOS PWA y Android.',
+      category: 'Privacidad',
+      text: 'Descarga una copia de tus datos personales en formato JSON desde Mi perfil → Cuenta, cuando quieras y en cualquier plataforma.',
     },
     {
-      category: 'Comunidad',
-      text: 'Gracias por moverte con RutaQuilla: arrancamos 2027 con comentarios rápidos en cada ruta y mejoras constantes para tus viajes por la ciudad.',
+      category: 'Cuenta',
+      text: 'Al eliminar tu cuenta se anonimizan tus comentarios, votos, reportes y aportes, y se borra tu foto de perfil para proteger tu privacidad.',
+    },
+    {
+      category: 'Legal',
+      text: 'Políticas de privacidad, términos y cookies actualizadas al 2 de enero de 2027, con información más clara sobre proveedores, retención y Quilla-Pass.',
+    },
+    {
+      category: 'Licencias',
+      text: 'Nueva sección de Licencias dentro de la app y en la web con los componentes open source, sus licencias y atribuciones.',
     },
   ],
 };

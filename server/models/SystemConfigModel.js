@@ -87,20 +87,20 @@ const SystemConfigSchema = new mongoose.Schema(
       default: [],
     },
     appRelease: {
-      versionName: { type: String, default: '2.11.1', trim: true },
-      androidVersionCode: { type: Number, default: 46 },
-      title: { type: String, default: 'RutaQuilla 2.11.1 · ¡Feliz Año Nuevo 2027, Barranquilla!', trim: true },
+      versionName: { type: String, default: '2.12.0', trim: true },
+      androidVersionCode: { type: Number, default: 47 },
+      title: { type: String, default: 'RutaQuilla 2.12.0 · Tus datos, licencias y más transparencia', trim: true },
       summary: {
         type: String,
-        default: 'Recibimos el 2027 contigo con una postal animada especial de Barranquilla, fuegos artificiales sobre la Ventana al Mundo y el Gran Malecón, disponible del 1 al 3 de enero.',
+        default: 'Actualizamos nuestras políticas de privacidad, términos y cookies, estrenamos una sección de licencias y añadimos herramientas para descargar o eliminar tus datos desde tu cuenta.',
         trim: true,
       },
       downloadUrl: {
         type: String,
-        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.11.1.apk',
+        default: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.12.0.apk',
         trim: true,
       },
-      publishedAt: { type: String, default: '2027-01-01', trim: true },
+      publishedAt: { type: String, default: '2027-01-02', trim: true },
       highlights: {
         type: [
           {
@@ -193,20 +193,28 @@ let cachedConfig = null;
 let cachedAt = 0;
 
 const DEFAULT_APP_RELEASE = {
-  versionName: '2.11.1',
-  androidVersionCode: 46,
-  title: 'RutaQuilla 2.11.1 · ¡Feliz Año Nuevo 2027, Barranquilla!',
-  summary: 'Recibimos el 2027 contigo con una postal animada especial de Barranquilla, fuegos artificiales sobre la Ventana al Mundo y el Gran Malecón, disponible del 1 al 3 de enero.',
-  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.11.1.apk',
-  publishedAt: '2027-01-01',
+  versionName: '2.12.0',
+  androidVersionCode: 47,
+  title: 'RutaQuilla 2.12.0 · Tus datos, licencias y más transparencia',
+  summary: 'Actualizamos nuestras políticas de privacidad, términos y cookies, estrenamos una sección de licencias y añadimos herramientas para descargar o eliminar tus datos desde tu cuenta.',
+  downloadUrl: 'https://app.rutaquilla.me/downloads/RutaQuilla-2.12.0.apk',
+  publishedAt: '2027-01-02',
   highlights: [
     {
-      category: 'Año Nuevo',
-      text: 'Saludo animado e interactivo de Año Nuevo 2027 (fuegos artificiales, Ventana al Mundo, Gran Malecón y bus festivo de RutaQuilla) visible una sola vez del 1 al 3 de enero en web, móvil, iOS PWA y Android.',
+      category: 'Privacidad',
+      text: 'Descarga una copia de tus datos personales en formato JSON desde Mi perfil → Cuenta, cuando quieras y en cualquier plataforma.',
     },
     {
-      category: 'Comunidad',
-      text: 'Gracias por moverte con RutaQuilla: arrancamos 2027 con comentarios rápidos en cada ruta y mejoras constantes para tus viajes por la ciudad.',
+      category: 'Cuenta',
+      text: 'Al eliminar tu cuenta se anonimizan tus comentarios, votos, reportes y aportes, y se borra tu foto de perfil para proteger tu privacidad.',
+    },
+    {
+      category: 'Legal',
+      text: 'Políticas de privacidad, términos y cookies actualizadas al 2 de enero de 2027, con información más clara sobre proveedores, retención y Quilla-Pass.',
+    },
+    {
+      category: 'Licencias',
+      text: 'Nueva sección de Licencias dentro de la app y en la web con los componentes open source, sus licencias y atribuciones.',
     },
   ],
 };
