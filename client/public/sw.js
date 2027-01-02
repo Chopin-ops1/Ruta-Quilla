@@ -1,6 +1,6 @@
-const SHELL_CACHE = 'rutaquilla-shell-v12';
-const API_CACHE = 'rutaquilla-api-v12';
-const ASSETS_CACHE = 'rutaquilla-assets-v12';
+const SHELL_CACHE = 'rutaquilla-shell-v13';
+const API_CACHE = 'rutaquilla-api-v13';
+const ASSETS_CACHE = 'rutaquilla-assets-v13';
 const SHELL_ASSETS = ['/', '/logo.png', '/apple-touch-icon.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -55,8 +55,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with cache fallback ONLY for public GET /api/routes and /api/maps/transmetro-stops
-  if (url.pathname === '/api/routes' || url.pathname === '/api/maps/transmetro-stops') {
+  // Network-first with cache fallback ONLY for public unauthenticated GET /api/routes and /api/maps/transmetro-stops
+  if (
+    !request.headers.get('Authorization') &&
+    (url.pathname === '/api/routes' || url.pathname === '/api/maps/transmetro-stops')
+  ) {
     event.respondWith(
       fetch(request)
         .then((res) => {

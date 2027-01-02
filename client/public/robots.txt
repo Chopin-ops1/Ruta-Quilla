@@ -54,5 +54,6 @@ Disallow: /api/
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /*.map$
 
 Sitemap: https://rutaquilla.me/sitemap.xml

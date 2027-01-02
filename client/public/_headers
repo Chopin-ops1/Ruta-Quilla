@@ -16,7 +16,12 @@
 /manifest.webmanifest
   Cache-Control: no-cache
 
+/*.map
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
+
 /*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

@@ -81,6 +81,18 @@ services:
       - path: /index.html
         name: Cache-Control
         value: no-cache
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+      - path: /manifest.webmanifest
+        name: Cache-Control
+        value: no-cache
+      - path: /*.map
+        name: Cache-Control
+        value: no-store
+      - path: /*.map
+        name: X-Robots-Tag
+        value: noindex, nofollow, noarchive
       - path: /*
         name: Strict-Transport-Security
         value: max-age=31536000; includeSubDomains

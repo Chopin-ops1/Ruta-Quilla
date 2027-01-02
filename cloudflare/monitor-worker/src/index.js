@@ -24,16 +24,34 @@ function getBogotaTime() {
   return new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' });
 }
 
+const SECURITY_HEADERS = {
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'no-store',
+};
+
+function jsonResponse(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...SECURITY_HEADERS,
+    },
+  });
+}
+
 function timingSafeEqualString(a, b) {
   const enc = new TextEncoder();
   const ab = enc.encode(String(a || ''));
   const bb = enc.encode(String(b || ''));
-  if (ab.length !== bb.length || ab.length === 0) return false;
-  let diff = 0;
-  for (let i = 0; i < ab.length; i += 1) {
-    diff |= ab[i] ^ bb[i];
+  const maxLen = Math.max(ab.length, bb.length);
+  let diff = ab.length ^ bb.length;
+  for (let i = 0; i < maxLen; i += 1) {
+    diff |= (ab[i] || 0) ^ (bb[i] || 0);
   }
-  return diff === 0;
+  return bb.length > 0 && diff === 0;
 }
 
 function getUrls(env) {
@@ -271,30 +289,31 @@ export default {
     const provided = request.headers.get('x-monitor-secret') || '';
 
     if (!secret) {
-      return Response.json(
-        { ok: false, error: 'MONITOR_SECRET no configurado' },
-        { status: 503 }
-      );
+      return jsonResponse({ ok: false, error: 'MONITOR_SECRET no configurado' }, 503);
     }
 
     if (!timingSafeEqualString(provided, secret)) {
-      return Response.json({ ok: false, error: 'No autorizado' }, { status: 401 });
+      return jsonResponse({ ok: false, error: 'No autorizado' }, 401);
     }
 
     if (request.method !== 'GET') {
-      return Response.json({ ok: false, error: 'Método no permitido' }, { status: 405 });
+      return jsonResponse({ ok: false, error: 'Método no permitido' }, 405);
     }
 
-    if (url.pathname === '/run-check') {
-      const result = await runHealthCheck(env);
-      return Response.json(result);
-    }
+    try {
+      if (url.pathname === '/run-check') {
+        const result = await runHealthCheck(env);
+        return jsonResponse(result, 200);
+      }
 
-    if (url.pathname === '/run-daily') {
-      const result = await runDailyReport(env);
-      return Response.json(result);
-    }
+      if (url.pathname === '/run-daily') {
+        const result = await runDailyReport(env);
+        return jsonResponse(result, 200);
+      }
 
-    return Response.json({ ok: false, error: 'Ruta no encontrada' }, { status: 404 });
+      return jsonResponse({ ok: false, error: 'Ruta no encontrada' }, 404);
+    } catch {
+      return jsonResponse({ ok: false, error: 'Error interno del monitor' }, 500);
+    }
   },
 };

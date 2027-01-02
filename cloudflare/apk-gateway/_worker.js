@@ -14,7 +14,32 @@
 
 const GITHUB_REPO = 'Chopin-ops1/Ruta-Quilla';
 const APK_ASSET_NAME = 'RutaQuilla.apk';
-const VERSION_ROUTE = /^\/downloads\/RutaQuilla(?:-(\d+\.\d+\.\d+))?\.apk$/;
+const VERSION_ROUTE = /^\/downloads\/RutaQuilla(?:-(\d{1,4}\.\d{1,4}\.\d{1,4}))?\.apk$/;
+const VALID_RANGE_HEADER = /^bytes=\d*-\d*(?:,\s*\d*-\d*)*$/;
+
+const SECURITY_HEADERS = {
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+};
+
+function buildApkHeaders(cacheControl, upstreamHeaders) {
+  const headers = new Headers({
+    'Content-Type': 'application/vnd.android.package-archive',
+    'Content-Disposition': `attachment; filename="${APK_ASSET_NAME}"`,
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': cacheControl,
+    ...SECURITY_HEADERS,
+  });
+
+  for (const name of ['Content-Range', 'Content-Length', 'ETag']) {
+    const value = upstreamHeaders?.get(name);
+    if (value) headers.set(name, value);
+  }
+
+  return headers;
+}
 
 function buildUpstreamUrl(version) {
   if (!version) {
@@ -29,7 +54,7 @@ function textResponse(message, status, extraHeaders = {}) {
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',
       'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
+      ...SECURITY_HEADERS,
       ...extraHeaders,
     },
   });
@@ -62,6 +87,9 @@ export default {
     const cacheKey = new Request(canonicalUrl, { method: 'GET' });
     const cache = typeof caches !== 'undefined' ? caches.default : null;
     const rangeHeader = request.headers.get('Range');
+    if (rangeHeader && !VALID_RANGE_HEADER.test(rangeHeader.trim())) {
+      return textResponse('Encabezado Range inválido.', 400);
+    }
 
     if (request.method === 'HEAD') {
       if (cache) {
@@ -92,24 +120,7 @@ export default {
         return textResponse('No se pudo obtener la actualización.', 502);
       }
 
-      const headers = new Headers({
-        'Content-Type': 'application/vnd.android.package-archive',
-        'Content-Disposition': `attachment; filename="${APK_ASSET_NAME}"`,
-        'Accept-Ranges': 'bytes',
-        'Cache-Control': cacheControl,
-        'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer',
-      });
-
-      const contentLength = upstream.headers.get('Content-Length');
-      if (contentLength) {
-        headers.set('Content-Length', contentLength);
-      }
-
-      const etag = upstream.headers.get('ETag');
-      if (etag) {
-        headers.set('ETag', etag);
-      }
+      const headers = buildApkHeaders(cacheControl, upstream.headers);
 
       return new Response(null, { status: 200, headers });
     }
@@ -147,6 +158,7 @@ export default {
           headers: {
             'Content-Range': upstream.headers.get('Content-Range') || 'bytes */*',
             'Cache-Control': 'no-store',
+            ...SECURITY_HEADERS,
           },
         });
       }
@@ -158,29 +170,7 @@ export default {
         return textResponse('No se pudo obtener la actualización.', 502);
       }
 
-      const headers = new Headers({
-        'Content-Type': 'application/vnd.android.package-archive',
-        'Content-Disposition': `attachment; filename="${APK_ASSET_NAME}"`,
-        'Accept-Ranges': 'bytes',
-        'Cache-Control': cacheControl,
-        'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer',
-      });
-
-      const contentRange = upstream.headers.get('Content-Range');
-      if (contentRange) {
-        headers.set('Content-Range', contentRange);
-      }
-
-      const contentLength = upstream.headers.get('Content-Length');
-      if (contentLength) {
-        headers.set('Content-Length', contentLength);
-      }
-
-      const etag = upstream.headers.get('ETag');
-      if (etag) {
-        headers.set('ETag', etag);
-      }
+      const headers = buildApkHeaders(cacheControl, upstream.headers);
 
       return new Response(upstream.body, {
         status: upstream.status,
@@ -216,24 +206,8 @@ export default {
       return textResponse('No se pudo obtener la actualización.', 502);
     }
 
-    const headers = new Headers({
-      'Content-Type': 'application/vnd.android.package-archive',
-      'Content-Disposition': `attachment; filename="${APK_ASSET_NAME}"`,
-      'Accept-Ranges': 'bytes',
-      'Cache-Control': cacheControl,
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'no-referrer',
-    });
-
+    const headers = buildApkHeaders(cacheControl, upstream.headers);
     const contentLength = upstream.headers.get('Content-Length');
-    if (contentLength) {
-      headers.set('Content-Length', contentLength);
-    }
-
-    const etag = upstream.headers.get('ETag');
-    if (etag) {
-      headers.set('ETag', etag);
-    }
 
     const response = new Response(upstream.body, {
       status: 200,
