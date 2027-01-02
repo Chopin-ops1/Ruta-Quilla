@@ -151,7 +151,10 @@ async function handleKofiWebhook(req, res) {
 
     const cfg = await getSystemConfig();
     const expectedToken = String(
-      cfg.donation?.kofiWebhookToken || process.env.KOFI_WEBHOOK_TOKEN || ''
+      cfg.donation?.kofiWebhookToken ||
+      process.env.KOFI_WEBHOOK_TOKEN ||
+      process.env.KOFI_VERIFICATION_TOKEN ||
+      ''
     ).trim();
 
     if (!expectedToken) {
@@ -595,7 +598,7 @@ async function approveDonationAdmin(req, res) {
     await logAdminAction({
       req,
       action: 'donation_approved',
-      category: 'users',
+      category: 'user',
       summary: `Aporte ${formatMoney(lockedDonation.amount, lockedDonation.currency)} (${lockedDonation.channel}) aprobado para ${targetUser.email}`,
       metadata: {
         donationId: String(lockedDonation._id),
@@ -643,7 +646,7 @@ async function rejectDonationAdmin(req, res) {
     await logAdminAction({
       req,
       action: 'donation_rejected',
-      category: 'users',
+      category: 'user',
       summary: `Aporte ${formatMoney(donation.amount, donation.currency)} (${donation.channel}) rechazado`,
       metadata: {
         donationId: String(donation._id),

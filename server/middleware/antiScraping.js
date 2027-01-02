@@ -11,6 +11,7 @@
 
 const { logAdminAction } = require('../models/AdminLogModel');
 const { recordSecurityEvent } = require('../services/telegramAlertService');
+const { extractClientIp } = require('./security');
 
 const ALLOWED_CLIENT_PLATFORMS = new Set(['web_desktop', 'web_mobile', 'android']);
 
@@ -18,10 +19,13 @@ const SCRAPER_UA_RE = /(?:\b(?:curl|wget|python-requests|python-urllib|aiohttp|h
 
 const PROTECTED_DATA_PREFIXES = [
   '/api/routes',
+  '/api/route-comments',
   '/api/maps/transmetro-stops',
   '/api/maps/road-safety',
   '/api/maps/risk-zones',
   '/api/maps/pois',
+  '/api/maps/sponsored',
+  '/api/maps/offline-pack',
   '/api/community',
   '/api/reports',
 ];
@@ -106,9 +110,18 @@ function antiScrapingGuard(req, res, next) {
 
   const isProduction = process.env.NODE_ENV === 'production';
   const ua = String(req.headers['user-agent'] || '').trim();
+  const rawOrigin = req.headers.origin;
+  const originHeader = rawOrigin !== undefined ? String(rawOrigin || '') : '';
+  const clientIp = extractClientIp(req) || 'desconocida';
 
   if (SCRAPER_UA_RE.test(ua)) {
-    recordSecurityEvent('scraper_block', { ip: req.ip, path: urlPath });
+    recordSecurityEvent('scraper_block', {
+      ip: clientIp,
+      path: urlPath,
+      reason: 'ua_scraper',
+      ua,
+      origin: originHeader,
+    });
     return res.status(403).json({
       success: false,
       code: 'ACCESS_DENIED',
@@ -117,7 +130,13 @@ function antiScrapingGuard(req, res, next) {
   }
 
   if (isProduction && ua.length < 8) {
-    recordSecurityEvent('scraper_block', { ip: req.ip, path: urlPath });
+    recordSecurityEvent('scraper_block', {
+      ip: clientIp,
+      path: urlPath,
+      reason: 'ua_corto',
+      ua,
+      origin: originHeader,
+    });
     return res.status(403).json({
       success: false,
       code: 'ACCESS_DENIED',
@@ -127,10 +146,15 @@ function antiScrapingGuard(req, res, next) {
 
   if (isProduction && isProtectedDataPath(urlPath)) {
     const allowedOrigins = getAllowedOrigins();
-    const rawOrigin = req.headers.origin;
 
     if (rawOrigin !== undefined && !allowedOrigins.has(normalizeOrigin(rawOrigin))) {
-      recordSecurityEvent('scraper_block', { ip: req.ip, path: urlPath });
+      recordSecurityEvent('scraper_block', {
+        ip: clientIp,
+        path: urlPath,
+        reason: 'origin_no_permitido',
+        ua,
+        origin: originHeader,
+      });
       return res.status(403).json({
         success: false,
         code: 'ACCESS_DENIED',
@@ -144,8 +168,29 @@ function antiScrapingGuard(req, res, next) {
     const hasValidReferer = isAllowedReferer(req.headers.referer, allowedOrigins, req.headers.host);
     const isSameOriginFetch = String(req.headers['sec-fetch-site'] || '').toLowerCase() === 'same-origin';
 
-    if (!hasValidClientHeader || (!hasValidOrigin && !hasValidReferer && !isSameOriginFetch)) {
-      recordSecurityEvent('scraper_block', { ip: req.ip, path: urlPath });
+    if (!hasValidClientHeader) {
+      recordSecurityEvent('scraper_block', {
+        ip: clientIp,
+        path: urlPath,
+        reason: 'sin_header_cliente',
+        ua,
+        origin: originHeader,
+      });
+      return res.status(403).json({
+        success: false,
+        code: 'ACCESS_DENIED',
+        message: 'Acceso no permitido',
+      });
+    }
+
+    if (!hasValidOrigin && !hasValidReferer && !isSameOriginFetch) {
+      recordSecurityEvent('scraper_block', {
+        ip: clientIp,
+        path: urlPath,
+        reason: 'sin_origin_ni_referer',
+        ua,
+        origin: originHeader,
+      });
       return res.status(403).json({
         success: false,
         code: 'ACCESS_DENIED',
@@ -198,7 +243,7 @@ function routeHarvestingGuard(req, res, next) {
   }
 
   const now = Date.now();
-  const ip = String(req.ip || req.socket?.remoteAddress || 'unknown').trim() || 'unknown';
+  const ip = extractClientIp(req) || 'unknown';
   const routeId = String(req.params?.id || '').trim();
   const entry = getOrCreateTracker(ip, now);
 

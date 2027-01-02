@@ -80,6 +80,17 @@ adminLogSchema.index({ category: 1, createdAt: -1 });
 const AdminLog = mongoose.models.AdminLog || mongoose.model('AdminLog', adminLogSchema);
 
 /**
+ * Normaliza la IP del cliente priorizando req.ip (resuelta vía trust proxy)
+ * y limpiando el prefijo IPv4-mapped IPv6 (::ffff:).
+ */
+function normalizeClientIp(req) {
+  if (!req) return '';
+  const candidate = req.ip || req.socket?.remoteAddress || req.connection?.remoteAddress || '';
+  const raw = String(Array.isArray(candidate) ? candidate[0] : candidate).split(',')[0].trim();
+  return raw.replace(/^::ffff:/i, '').slice(0, 80);
+}
+
+/**
  * Helper no bloqueante para registrar acciones administrativas y de seguridad.
  */
 async function logAdminAction({
@@ -95,8 +106,7 @@ async function logAdminAction({
   try {
     if (!action) return null;
     const safeCategory = CATEGORIES.includes(category) ? category : 'system';
-    const rawIp = req?.ip || req?.headers?.['x-forwarded-for'] || '';
-    const ip = String(Array.isArray(rawIp) ? rawIp[0] : rawIp).split(',')[0].trim().slice(0, 80);
+    const ip = normalizeClientIp(req);
 
     return await AdminLog.create({
       action: String(action).slice(0, 80),
