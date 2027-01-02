@@ -19,7 +19,19 @@ const kofiWebhookLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const donationClaimLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 10 : 40,
+  message: {
+    success: false,
+    message: 'Has enviado muchos avisos de aporte recientemente. Intenta más tarde.',
+    code: 'DONATION_CLAIM_RATE_LIMIT',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 router.post('/kofi-webhook', kofiWebhookLimiter, handleKofiWebhook);
-router.post('/claim', optionalAuth, submitDonationClaim);
+router.post('/claim', donationClaimLimiter, optionalAuth, submitDonationClaim);
 
 module.exports = router;

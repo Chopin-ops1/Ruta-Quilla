@@ -10,7 +10,8 @@
 const mongoose = require('mongoose');
 const RouteComment = require('../models/RouteCommentModel');
 const Route = require('../models/RouteModel');
-const { isValidObjectId } = require('../middleware/security');
+const { logAdminAction } = require('../models/AdminLogModel');
+const { isValidObjectId, cleanPlainText } = require('../middleware/security');
 
 const VALID_TAGS = new Set(RouteComment.VALID_TAGS || ['dato', 'ojo', 'parche']);
 const VALID_REPORT_REASONS = new Set(RouteComment.VALID_REPORT_REASONS || ['ofensivo', 'spam', 'falso', 'otro']);
@@ -181,7 +182,7 @@ async function createComment(req, res) {
       return res.status(400).json({ success: false, message: 'ID de ruta inválido', code: 'INVALID_ID' });
     }
 
-    const cleanBody = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+    const cleanBody = cleanPlainText(req.body?.body, 400, { stripAngles: true });
     if (cleanBody.length < 2 || cleanBody.length > 400) {
       return res.status(400).json({
         success: false,
@@ -238,7 +239,7 @@ async function createComment(req, res) {
  */
 async function addReply(req, res) {
   try {
-    const cleanBody = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+    const cleanBody = cleanPlainText(req.body?.body, 280, { stripAngles: true });
     if (cleanBody.length < 2 || cleanBody.length > 280) {
       return res.status(400).json({
         success: false,
@@ -401,6 +402,17 @@ async function deleteComment(req, res) {
     await RouteComment.deleteOne({ _id: comment._id });
     invalidateCountsCache();
 
+    if (isAdmin && !isOwner) {
+      await logAdminAction({
+        req,
+        action: 'ROUTE_COMMENT_DELETE',
+        category: 'moderation',
+        targetType: 'RouteComment',
+        targetId: comment._id,
+        summary: `Comentario de ruta eliminado por administrador (estado previo: ${comment.status})`,
+      });
+    }
+
     return res.json({ success: true, message: 'Comentario eliminado' });
   } catch (error) {
     console.error('Error eliminando comentario:', error);
@@ -433,6 +445,18 @@ async function deleteReply(req, res) {
     reply.deleteOne();
     await comment.save();
 
+    if (isAdmin && !isOwner) {
+      await logAdminAction({
+        req,
+        action: 'ROUTE_COMMENT_REPLY_DELETE',
+        category: 'moderation',
+        targetType: 'RouteComment',
+        targetId: comment._id,
+        summary: `Respuesta eliminada por administrador en comentario ${comment._id}`,
+        metadata: { replyId: String(req.params.replyId) },
+      });
+    }
+
     return res.json({ success: true, message: 'Respuesta eliminada' });
   } catch (error) {
     console.error('Error eliminando respuesta:', error);
@@ -453,6 +477,16 @@ async function togglePin(req, res) {
 
     comment.isPinned = !comment.isPinned;
     await comment.save();
+
+    await logAdminAction({
+      req,
+      action: 'ROUTE_COMMENT_PIN_TOGGLE',
+      category: 'moderation',
+      targetType: 'RouteComment',
+      targetId: comment._id,
+      summary: `Comentario ${comment.isPinned ? 'fijado' : 'desfijado'} en ruta ${comment.routeId}`,
+      metadata: { isPinned: comment.isPinned },
+    });
 
     return res.json({
       success: true,
@@ -566,6 +600,16 @@ async function adminUpdateStatus(req, res) {
 
     await comment.save();
     invalidateCountsCache();
+
+    await logAdminAction({
+      req,
+      action: 'ROUTE_COMMENT_STATUS_UPDATE',
+      category: 'moderation',
+      targetType: 'RouteComment',
+      targetId: comment._id,
+      summary: `Estado de comentario actualizado a ${comment.status}${clearReports ? ' (reportes limpiados)' : ''}`,
+      metadata: { status: comment.status, clearReports },
+    });
 
     return res.json({
       success: true,
