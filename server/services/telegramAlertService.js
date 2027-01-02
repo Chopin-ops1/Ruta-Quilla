@@ -13,6 +13,7 @@
  */
 
 const mongoose = require('mongoose');
+const { logAdminAction } = require('../models/AdminLogModel');
 
 const WINDOW_5M_MS = 5 * 60 * 1000;
 const WINDOW_24H_MS = 24 * 60 * 60 * 1000;
@@ -62,6 +63,7 @@ const SECURITY_RULES = {
 };
 
 const alertCooldowns = new Map();
+const adminLogCooldowns = new Map();
 const eventBuckets = new Map();
 const recentAnomalies = [];
 
@@ -193,10 +195,16 @@ function recordSecurityEvent(type, meta = {}) {
 
   const sanitizedIp = sanitizeShort(meta.ip || 'desconocida', 45);
   const sanitizedPath = sanitizeShort(meta.path || '', 80);
+  const sanitizedReason = sanitizeShort(meta.reason || '', 40);
+  const sanitizedUa = sanitizeShort(meta.ua || '', 80);
+  const sanitizedOrigin = sanitizeShort(meta.origin || '', 60);
   recentAnomalies.unshift({
     type,
     ip: sanitizedIp,
     path: sanitizedPath,
+    reason: sanitizedReason || undefined,
+    ua: sanitizedUa || undefined,
+    origin: sanitizedOrigin || undefined,
     status: Number.isFinite(Number(meta.status)) ? Number(meta.status) : undefined,
     at: new Date(now).toISOString(),
   });
@@ -216,11 +224,43 @@ function recordSecurityEvent(type, meta = {}) {
 
   const threshold = getPositiveEnvNumber(rule.envThreshold, rule.defaultThreshold);
   if (count5m >= threshold) {
-    void sendTelegramAlert(rule.alertKey, rule.title, [
+    const alertLines = [
       `Eventos en últimos 5 min: ${count5m} (umbral: ${threshold})`,
       sanitizedPath ? `Última ruta: ${sanitizedPath}` : 'Ruta: N/A',
       `Última IP: ${sanitizedIp}`,
-    ]).catch(() => {});
+    ];
+    if (sanitizedReason) alertLines.push(`Motivo: ${sanitizedReason}`);
+    if (sanitizedUa) alertLines.push(`UA: ${sanitizedUa}`);
+    if (sanitizedOrigin) alertLines.push(`Origin: ${sanitizedOrigin}`);
+
+    void sendTelegramAlert(rule.alertKey, rule.title, alertLines).catch(() => {});
+
+    const cooldownMs = getPositiveEnvNumber('TELEGRAM_ALERT_COOLDOWN_MS', 15 * 60 * 1000);
+    const lastAdminLogAt = adminLogCooldowns.get(rule.alertKey) || 0;
+    if (mongoose.connection?.readyState === 1 && now - lastAdminLogAt >= cooldownMs) {
+      adminLogCooldowns.set(rule.alertKey, now);
+      const adminAction = type === 'scraper_block' || type === 'route_harvest'
+        ? 'SCRAPER_BLOCKED'
+        : 'SECURITY_ALERT';
+      void logAdminAction({
+        action: adminAction,
+        category: 'security',
+        targetType: rule.alertKey,
+        summary: `${rule.title} (${count5m} eventos/5m, IP: ${sanitizedIp}${sanitizedReason ? `, motivo: ${sanitizedReason}` : ''})`,
+        adminEmailOverride: 'security-monitor',
+        metadata: {
+          alertKey: rule.alertKey,
+          eventType: type,
+          count5m,
+          threshold,
+          ip: sanitizedIp,
+          path: sanitizedPath,
+          reason: sanitizedReason || undefined,
+          ua: sanitizedUa || undefined,
+          origin: sanitizedOrigin || undefined,
+        },
+      }).catch(() => {});
+    }
   }
 }
 
@@ -326,6 +366,7 @@ function getSystemMetricsSnapshot() {
 
 function _resetStateForTests() {
   alertCooldowns.clear();
+  adminLogCooldowns.clear();
   eventBuckets.clear();
   recentAnomalies.length = 0;
   stopResourceMonitor();

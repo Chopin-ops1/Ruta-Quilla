@@ -11,6 +11,7 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const TelemetryBucket = require('../models/TelemetryBucketModel');
+const { extractClientIp } = require('./security');
 
 const FLUSH_INTERVAL_MS = 20 * 1000;
 const SLOW_REQUEST_MS = 1000;
@@ -73,7 +74,7 @@ function getVisitorKey(req) {
   if (/^[a-zA-Z0-9_-]{8,64}$/.test(rawSid)) {
     return `sid:${rawSid}`;
   }
-  const ip = String(req.ip || req.headers?.['x-forwarded-for'] || 'unknown').split(',')[0].trim();
+  const ip = extractClientIp(req) || 'unknown';
   const ua = String(req.headers?.['user-agent'] || '').slice(0, 120);
   const hash = crypto.createHash('sha256').update(`${ip}|${ua}`).digest('hex').slice(0, 16);
   return `anon:${hash}`;

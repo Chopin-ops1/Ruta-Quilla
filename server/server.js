@@ -55,12 +55,18 @@ const {
   getSystemMetricsSnapshot,
   getSecurityMetricsSnapshot,
 } = require('./services/telegramAlertService');
-const { stripDangerousKeys, preventParamPollution, noStoreHeaders } = require('./middleware/security');
+const {
+  TRUSTED_PROXIES,
+  stripDangerousKeys,
+  preventParamPollution,
+  noStoreHeaders,
+  extractClientIp,
+} = require('./middleware/security');
 const { apiRobotsHeader, antiScrapingGuard } = require('./middleware/antiScraping');
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+app.set('trust proxy', TRUSTED_PROXIES);
 const PORT = process.env.PORT || 5000;
 
 // Monitor de respuestas 429 (rate limit) y 5xx para alertas en Telegram
@@ -70,12 +76,12 @@ app.use((req, res, next) => {
     if (res.statusCode === 429) {
       const isAuth = urlPath.startsWith('/api/users/');
       recordSecurityEvent(isAuth ? 'auth_rate_limit' : 'rate_limit', {
-        ip: req.ip,
+        ip: extractClientIp(req),
         path: urlPath,
       });
     } else if (res.statusCode >= 500) {
       recordSecurityEvent('server_error_5xx', {
-        ip: req.ip,
+        ip: extractClientIp(req),
         path: urlPath,
         status: res.statusCode,
       });
@@ -445,7 +451,37 @@ app.get('/downloads/RutaQuilla.apk', (req, res) => {
 // Servir Frontend en Producción (si existe client/dist)
 // ============================================
 const clientDistIndex = path.join(__dirname, '..', 'client', 'dist', 'index.html');
+function isBlockedStaticPath(rawPath) {
+  let decoded = String(rawPath || '');
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    return true;
+  }
+  const normalized = decoded.replace(/\\/g, '/').split('?')[0];
+  return normalized.split('/').some((seg) => {
+    if (!seg) return false;
+    const lower = seg.toLowerCase();
+    return (
+      lower.startsWith('.') ||
+      lower.endsWith('.map') ||
+      lower.startsWith('.env') ||
+      lower.startsWith('.git')
+    );
+  });
+}
+
 if (process.env.NODE_ENV === 'production' && fs.existsSync(clientDistIndex)) {
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    if (isBlockedStaticPath(req.path)) {
+      return res.status(404).json({
+        success: false,
+        message: 'Endpoint no encontrado',
+      });
+    }
+    return next();
+  });
   app.use(express.static(path.join(__dirname, '..', 'client', 'dist'), {
     dotfiles: 'deny',
     setHeaders: (res, filePath) => {
@@ -459,6 +495,12 @@ if (process.env.NODE_ENV === 'production' && fs.existsSync(clientDistIndex)) {
     },
   }));
   app.get('*', (req, res) => {
+    if (isBlockedStaticPath(req.path)) {
+      return res.status(404).json({
+        success: false,
+        message: 'Endpoint no encontrado',
+      });
+    }
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(clientDistIndex);
   });
@@ -505,10 +547,11 @@ app.use((err, req, res, next) => {
     });
   }
   console.error('Error no manejado:', err);
+  const isDev = process.env.NODE_ENV === 'development';
   res.status(500).json({
     success: false,
     message: 'Error interno del servidor',
-    error: process.env.NODE_ENV === 'development' ? err.message : undefined,
+    ...(isDev ? { error: err.message } : {}),
   });
 });
 
@@ -684,6 +727,10 @@ async function startServer() {
   }
 }
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
 
 module.exports = app;
+module.exports.app = app;
+module.exports.startServer = startServer;

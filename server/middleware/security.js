@@ -6,6 +6,41 @@
 const mongoose = require('mongoose');
 
 /**
+ * Proxies confiables para Express (`app.set('trust proxy', TRUSTED_PROXIES)`):
+ * - Rangos internos (loopback, linklocal, uniquelocal) para balanceador interno de Render (10.x.x.x).
+ * - Rangos oficiales IPv4/IPv6 de Cloudflare para resolver la IP pública real sin permitir spoofing.
+ */
+const TRUSTED_PROXIES = [
+  'loopback',
+  'linklocal',
+  'uniquelocal',
+  // Cloudflare IPv4
+  '173.245.48.0/20',
+  '103.21.244.0/22',
+  '103.22.200.0/22',
+  '103.31.4.0/22',
+  '141.101.64.0/18',
+  '108.162.192.0/18',
+  '190.93.240.0/20',
+  '188.114.96.0/20',
+  '197.234.240.0/22',
+  '198.41.128.0/17',
+  '162.158.0.0/15',
+  '104.16.0.0/13',
+  '104.24.0.0/14',
+  '172.64.0.0/13',
+  '131.0.72.0/22',
+  // Cloudflare IPv6
+  '2400:cb00::/32',
+  '2606:4700::/32',
+  '2803:f800::/32',
+  '2405:b500::/32',
+  '2405:8100::/32',
+  '2a06:98c0::/29',
+  '2c0f:f248::/32',
+];
+
+/**
  * Validate that a string is a valid MongoDB ObjectId.
  * Returns true if valid, false otherwise.
  */
@@ -135,11 +170,12 @@ function noStoreHeaders(req, res, next) {
 
 /**
  * Extract normalized client IP address from Express request (max 80 chars).
+ * Relies on `req.ip` resolved via `trust proxy` (never reads raw X-Forwarded-For).
  */
 function extractClientIp(req) {
-  const raw = req?.ip || req?.headers?.['x-forwarded-for'] || '';
+  const raw = req?.ip || req?.socket?.remoteAddress || '';
   const first = String(Array.isArray(raw) ? raw[0] : raw).split(',')[0].trim();
-  return first.slice(0, 80);
+  return first.replace(/^::ffff:/i, '').slice(0, 80);
 }
 
 /**
@@ -156,6 +192,7 @@ function cleanPlainText(str, maxLen = 200, { stripAngles = false } = {}) {
 }
 
 module.exports = {
+  TRUSTED_PROXIES,
   isValidObjectId,
   validateObjectId,
   escapeRegex,
