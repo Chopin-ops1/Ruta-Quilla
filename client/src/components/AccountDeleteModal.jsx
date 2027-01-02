@@ -128,8 +128,8 @@ function AccountDeleteModalContent({ onClose }) {
           >
             <AlertTriangle size={16} color="var(--carnaval)" className="flex-shrink-0 mt-0.5" />
             <div>
-              Esta acción es irreversible: se eliminarán tu perfil, correo, Quilla XP y sesiones activas, y se
-              anonimizará tu nombre en reportes, capturas y publicaciones del foro.
+              Esta acción es irreversible: se eliminarán tu perfil, correo, foto de perfil subida, Quilla XP y sesiones
+              activas, y se anonimizará tu nombre en comentarios de rutas, reportes, capturas y publicaciones del foro.
             </div>
           </div>
 
@@ -144,7 +144,7 @@ function AccountDeleteModalContent({ onClose }) {
               placeholder="ELIMINAR"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
-              className="rq-input w-full px-3 py-2 text-xs font-mono"
+              className="rq-input w-full px-3 py-2 text-[16px] sm:text-xs font-mono"
             />
           </div>
 
@@ -160,7 +160,7 @@ function AccountDeleteModalContent({ onClose }) {
                 placeholder="Tu contraseña"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="rq-input w-full px-3 py-2 text-xs"
+                className="rq-input w-full px-3 py-2 text-[16px] sm:text-xs"
               />
             </div>
           )}

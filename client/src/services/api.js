@@ -447,6 +447,9 @@ export const usersAPI = {
       body: JSON.stringify({ userId, role }),
     }),
 
+  /** Exportar copia portátil de datos personales (Derecho de acceso - Ley 1581/2012) */
+  exportMyData: () => apiRequest('/users/me/data-export'),
+
   /** Eliminar cuenta propia (Derecho de supresión - Ley 1581/2012) */
   deleteAccount: (data) =>
     apiRequest('/users/me', {
