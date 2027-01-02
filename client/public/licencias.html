@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; base-uri 'self'; form-action 'none'" />
+    <title>Licencias y Atribuciones — RutaQuilla</title>
+    <meta
+      name="description"
+      content="Atribuciones cartográficas, licencias de código abierto y créditos fotográficos comunitarios utilizados por RutaQuilla."
+    />
+    <link rel="canonical" href="https://rutaquilla.me/licencias.html" />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <style>
+      :root {
+        --bg: #0d1014;
+        --surface: #14171c;
+        --border: rgba(242, 239, 232, 0.12);
+        --text: #f2efe8;
+        --muted: #a6a39d;
+        --brand: #ffc21a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+      }
+      header {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: calc(14px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 14px calc(20px + env(safe-area-inset-left));
+      }
+      .wrap { max-width: 860px; margin: 0 auto; }
+      .header-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--text);
+        text-decoration: none;
+        font-weight: 800;
+        font-size: 18px;
+      }
+      .brand img { width: 30px; height: 30px; border-radius: 8px; }
+      nav {
+        display: flex;
+        gap: 14px;
+        font-size: 13.5px;
+        flex-wrap: wrap;
+      }
+      nav a[aria-current="page"] {
+        font-weight: 700;
+        text-decoration: underline;
+      }
+      main {
+        padding: 32px calc(20px + env(safe-area-inset-right)) 60px calc(20px + env(safe-area-inset-left));
+      }
+      h1 { margin: 0 0 8px; font-size: 28px; color: var(--brand); line-height: 1.25; }
+      .updated { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+      section {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px 22px;
+        margin-bottom: 16px;
+      }
+      h2 { margin: 0 0 10px; font-size: 17px; color: var(--text); }
+      p, li { color: var(--muted); font-size: 14.5px; }
+      p { margin: 0 0 10px; }
+      p:last-child { margin-bottom: 0; }
+      ul { margin: 8px 0 0; padding-left: 20px; }
+      li { margin-bottom: 6px; }
+      code {
+        background: rgba(242, 239, 232, 0.08);
+        border-radius: 4px;
+        padding: 1px 5px;
+        font-size: 0.9em;
+        color: var(--text);
+      }
+      a { color: var(--brand); }
+      .table-wrap { overflow-x: auto; margin-top: 10px; }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+        min-width: 480px;
+      }
+      th, td {
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th { color: var(--text); font-weight: 700; }
+      td { color: var(--muted); }
+      tr:last-child td { border-bottom: none; }
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 20px calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+        text-align: center;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      @media (max-width: 600px) {
+        h1 { font-size: 23px; }
+        section { padding: 16px 16px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap header-row">
+        <a class="brand" href="https://rutaquilla.me/">
+          <img src="/logo.png" alt="RutaQuilla" />
+          <span>RutaQuilla</span>
+        </a>
+        <nav aria-label="Navegación legal">
+          <a href="https://rutaquilla.me/">Ir al mapa</a>
+          <a href="https://rutaquilla.me/privacidad.html">Privacidad</a>
+          <a href="https://rutaquilla.me/terminos.html">Términos y Reembolsos</a>
+          <a href="https://rutaquilla.me/cookies.html">Cookies</a>
+          <a href="https://rutaquilla.me/licencias.html" aria-current="page">Licencias y Atribuciones</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <h1>Licencias y Atribuciones</h1>
+      <p class="updated">Última actualización: 2 de enero de 2027 · Barranquilla, Colombia</p>
+
+      <section>
+        <h2>1. Atribuciones cartográficas y datos abiertos</h2>
+        <p>
+          La visualización de mapas, búsqueda de lugares y cálculo de trayectos en RutaQuilla se apoyan en proyectos de
+          datos abiertos y servicios cartográficos sin envío de datos personales identificables (PII):
+        </p>
+        <ul>
+          <li><strong>OpenStreetMap:</strong> © colaboradores de OpenStreetMap, bajo licencia <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>.</li>
+          <li><strong>OpenFreeMap:</strong> teselas vectoriales abiertas basadas en datos de OpenStreetMap y OpenMapTiles.</li>
+          <li><strong>CARTO:</strong> mapas base y estilos de referencia (© CARTO, © OpenStreetMap contributors).</li>
+          <li><strong>Photon / Nominatim / OSRM / Valhalla:</strong> geocodificación y motores de enrutamiento basados en OpenStreetMap.</li>
+          <li><strong>datos.gov.co:</strong> datos públicos abiertos de la República de Colombia empleados como referencia informativa.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>2. Licencias de software de código abierto</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Componente</th>
+                <th>Licencia</th>
+                <th>Uso en RutaQuilla</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>MapLibre GL JS</strong></td>
+                <td>BSD-3-Clause</td>
+                <td>Renderizado de mapas vectoriales interactivos</td>
+              </tr>
+              <tr>
+                <td><strong>React / React DOM</strong></td>
+                <td>MIT</td>
+                <td>Interfaz web y vistas de la aplicación</td>
+              </tr>
+              <tr>
+                <td><strong>Capacitor</strong></td>
+                <td>MIT</td>
+                <td>Empaquetado nativo para la aplicación Android</td>
+              </tr>
+              <tr>
+                <td><strong>Lucide</strong></td>
+                <td>ISC</td>
+                <td>Iconografía de la interfaz</td>
+              </tr>
+              <tr>
+                <td><strong>Motion</strong></td>
+                <td>MIT</td>
+                <td>Animaciones y transiciones de interfaz</td>
+              </tr>
+              <tr>
+                <td><strong>Tailwind CSS</strong></td>
+                <td>MIT</td>
+                <td>Estilos utilitarios y diseño responsivo</td>
+              </tr>
+              <tr>
+                <td><strong>RutaQuilla</strong></td>
+                <td>MIT</td>
+                <td>Código fuente del proyecto ciudadano</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2>3. Créditos fotográficos comunitarios</h2>
+        <p>
+          Las fotografías de referencia de buses urbanos e intermunicipales aportadas por la comunidad conservan la
+          atribución de su autor mediante el campo de crédito (<code>busPhotoCredit</code>) dentro de la ficha de cada ruta.
+        </p>
+        <p>
+          Si eres autor o titular de una fotografía publicada y deseas corregir su crédito o solicitar su retiro,
+          escribe a <a href="mailto:privacidad@rutaquilla.me">privacidad@rutaquilla.me</a> indicando el nombre de la
+          ruta o la referencia de la imagen.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      RutaQuilla · Barranquilla, Colombia ·
+      <a href="https://rutaquilla.me/">Volver a RutaQuilla</a> ·
+      <a href="https://rutaquilla.me/privacidad.html">Privacidad</a> ·
+      <a href="https://rutaquilla.me/terminos.html">Términos y Reembolsos</a> ·
+      <a href="https://rutaquilla.me/cookies.html">Cookies</a> ·
+      <a href="https://rutaquilla.me/licencias.html">Licencias y Atribuciones</a>
+    </footer>
+  </body>
+</html>
